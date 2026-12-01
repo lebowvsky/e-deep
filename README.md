@@ -110,5 +110,8 @@ dans `deploy/.env.prod`. Caddy émet alors des certificats de sa CA interne :
 `curl -k https://localhost/api/health`, et l'admin sur `https://admin.localhost`, protégé par une
 basic auth. `$DC down -v` supprime tout, données comprises.
 
+Les sauvegardes de la base (quotidiennes, chiffrées par `age`, copiées sur OVH Object Storage) et
+leur restauration sont décrites dans [ARCHITECTURE.md §12](./ARCHITECTURE.md#12-déploiement).
+
 Les variables, la barrière admin et les points restants (CI + GHCR, sauvegardes, durcissement du VPS)
 sont décrits dans [ARCHITECTURE.md §12](./ARCHITECTURE.md#12-déploiement) et au §11.
