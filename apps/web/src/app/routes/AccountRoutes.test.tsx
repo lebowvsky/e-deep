@@ -299,8 +299,10 @@ describe('/settings', () => {
     expect(await heading(LANDING_TITLE)).toBeTruthy();
     expect(router.state.location.pathname).toBe('/');
     const notice = screen.getByText('Ton compte et ton carnet ont été supprimés.');
-    // Read first, the page from its top: the page left was scrolled down to the deletion.
-    expect(document.activeElement).toBe(notice.closest('[role="status"]'));
+    // Read first, the page from its top: the page left was scrolled down to the deletion. Both come
+    // from the landing's effects, which run just after the render the heading query resolves on:
+    // checked at once, the focus could still be on <body> (with the dialog's scroll lock).
+    await waitFor(() => expect(document.activeElement).toBe(notice.closest('[role="status"]')));
     expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
     expect(authClient.session).toBeNull();
     expect(told).toHaveBeenCalledOnce();
