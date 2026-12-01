@@ -1,0 +1,11 @@
+# Daily at 03:30 UTC; a run missed while the server was off happens at the next boot.
+[Unit]
+Description=Daily E-Deep database backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

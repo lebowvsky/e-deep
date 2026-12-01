@@ -1,0 +1,15 @@
+# Encrypted database backup (deploy/backup/edeep-backup.sh, ARCHITECTURE.md §12).
+# Installed to /etc/systemd/system/ with its timer; see §12 for the commands.
+[Unit]
+Description=E-Deep encrypted database backup
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+ExecStart=/home/ubuntu/e-deep/deploy/backup/edeep-backup.sh
+Nice=10
+IOSchedulingClass=idle
