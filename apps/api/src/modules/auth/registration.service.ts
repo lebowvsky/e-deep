@@ -61,6 +61,11 @@ export class RegistrationService {
     private readonly authEvents: AuthEventsService,
   ) {}
 
+  /** Whether the sign-up is open (`REGISTRATION_ENABLED`), for the front to offer it or not (D75). */
+  isOpen(): boolean {
+    return this.settings.registrationEnabled;
+  }
+
   /**
    * @throws {RegistrationClosedError} when `REGISTRATION_ENABLED` is off.
    * @throws {DomainValidationError} for the email or the password (`fieldErrors.password`).

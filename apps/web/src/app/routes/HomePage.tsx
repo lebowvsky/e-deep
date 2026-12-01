@@ -11,8 +11,8 @@ import { LandingNotice } from '@/features/home/components/LandingNotice';
 import { ProductPreview } from '@/features/home/components/ProductPreview';
 import { StepsSection } from '@/features/home/components/StepsSection';
 import { APP_NAME, pageTitle } from '@/shared/config/app';
-import { useAppConfig } from '@/shared/config/appConfigContext';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
+import { useRegistrationOpen } from '@/shared/session/hooks/useRegistrationOpen';
 import { ButtonLink } from '@/shared/ui/Button';
 import { LoginPage } from './LoginPage';
 import { SignupPage } from './SignupPage';
@@ -45,7 +45,7 @@ export function HomePage() {
   // Route patterns rather than `pathname`: `/signup/` is `/signup` too.
   const isSignup = useMatch('/signup') !== null;
   const isLogin = useMatch('/login') !== null;
-  const { features } = useAppConfig();
+  const signupOpen = useRegistrationOpen();
   const isDesktop = useMediaQuery(DESKTOP_UP);
   const prefersReducedMotion = useMediaQuery(REDUCED_MOTION);
   const [email, setEmail] = useState('');
@@ -89,7 +89,7 @@ export function HomePage() {
         }
         actions={
           !isDesktop &&
-          (features.signup ? (
+          (signupOpen ? (
             <>
               <ButtonLink to="/signup" variant="primary" size="xl">
                 Créer mon carnet

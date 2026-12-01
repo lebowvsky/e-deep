@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import type { DataRouter } from 'react-router';
 import { RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { appConfig } from '@/shared/config/app';
 import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
 import { sessionKeys } from '@/shared/session/api/meApi';
 import { createAuthBroadcast } from '@/shared/session/lib/authBroadcast';
@@ -65,7 +64,6 @@ function renderApp(path: string, authClient: FakeAuthClient, get = carnetApi(aut
       client={fakeApiClient({ get })}
       queryClient={app.queryClient}
       authServices={app.authServices}
-      config={{ ...appConfig, features: { ...appConfig.features, signup: true } }}
       me={null}
     >
       <ToastProvider>

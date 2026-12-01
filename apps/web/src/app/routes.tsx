@@ -1,10 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { Outlet, type RouteObject } from 'react-router';
-import type { FeatureFlags } from '@/shared/config/app';
 import { LEGAL_PAGES, BETA_CONTACT_MESSAGE } from '@/shared/config/publicPages';
 import type { AuthServices } from '@/shared/session/authServices';
 import type { SessionLoaderDependencies } from '@/shared/session/lib/loadSession';
-import { redirectIfAuthenticated } from '@/shared/session/lib/redirectIfAuthenticated';
+import { publicEntryLoader } from '@/shared/session/lib/publicEntry';
 import { requireOnboardingStep, requireSession } from '@/shared/session/lib/requireSession';
 import { requireSignupOpen } from '@/shared/session/lib/requireSignupOpen';
 import { PublicLayout } from './layout/PublicLayout';
@@ -81,19 +80,13 @@ export interface RouteDependencies {
   queryClient: QueryClient;
   /** The session services of the hooks (the logout action needs all of them). */
   authServices: AuthServices;
-  /** What the product offers today (`features.signup`: is `/signup` open). */
-  features: Pick<FeatureFlags, 'signup'>;
 }
 
 /**
  * The route table (React Router data mode, D20). The session loaders and the logout action (D41)
  * get the query client and the auth services injected: the app passes its own, the tests theirs.
  */
-export function createRoutes({
-  queryClient,
-  authServices,
-  features,
-}: RouteDependencies): RouteObject[] {
+export function createRoutes({ queryClient, authServices }: RouteDependencies): RouteObject[] {
   const session: SessionLoaderDependencies = { queryClient, authClient: authServices.authClient };
 
   return [
@@ -102,15 +95,15 @@ export function createRoutes({
       // from one to the other (the e-mail typed survives a change of tab). A signed-in diver goes
       // on to `next` or to their onboarding page.
       id: 'public-entry',
-      loader: redirectIfAuthenticated(session),
+      loader: publicEntryLoader(session),
       HydrateFallback: SessionPending,
       errorElement: <RouteErrorPage />,
       Component: HomePage,
       children: [
         { index: true },
         { path: '/login' },
-        // Closed beta (D39): to `/login`, `next` kept.
-        { path: '/signup', loader: requireSignupOpen(features) },
+        // Sign-up closed (the API's `REGISTRATION_ENABLED`, D39, D75): to `/login`, `next` kept.
+        { path: '/signup', loader: requireSignupOpen(session) },
       ],
     },
     {

@@ -11,6 +11,7 @@ export function lazyAuthClient(load: () => Promise<AuthClient>): AuthClient {
   return {
     me: (options) => client().then((c) => c.me(options)),
     login: (request) => client().then((c) => c.login(request)),
+    registrationStatus: (options) => client().then((c) => c.registrationStatus(options)),
     signup: (request) => client().then((c) => c.signup(request)),
     logout: () => client().then((c) => c.logout()),
     completeOnboarding: (request) => client().then((c) => c.completeOnboarding(request)),

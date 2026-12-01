@@ -12,6 +12,7 @@ import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
 import { AuthError, type AuthClient, type AuthFailure } from '../authClient';
 import { isCertificationLevelListResponse } from './certificationLevelsApi';
 import { isMeResponse } from './meApi';
+import { isRegistrationStatusResponse } from './registrationApi';
 
 /** The failure an HTTP error stands for, `null` when it is not an expected auth refusal. */
 export function toAuthFailure(error: ApiError): AuthFailure | null {
@@ -60,6 +61,8 @@ export function createHttpAuthClient(apiClient: ApiClient): AuthClient {
       mapped(() => apiClient.post('me/onboarding', request, isMeResponse)),
     grantConsent: (request: ConsentGrantRequest) =>
       mapped(() => apiClient.post('me/consents', request, isMeResponse)),
+    registrationStatus: (options) =>
+      mapped(() => apiClient.get('auth/registration', isRegistrationStatusResponse, options)),
     certificationLevels: (options) =>
       mapped(() =>
         apiClient.get('certification-levels', isCertificationLevelListResponse, options),

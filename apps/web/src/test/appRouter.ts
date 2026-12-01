@@ -1,7 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createMemoryRouter } from 'react-router';
 import { createRoutes } from '@/app/routes';
-import type { FeatureFlags } from '@/shared/config/app';
 import type { AuthClient } from '@/shared/session/authClient';
 import type { AuthServices } from '@/shared/session/authServices';
 import { createAuthBroadcast } from '@/shared/session/lib/authBroadcast';
@@ -14,8 +13,6 @@ export interface TestAppRouterOptions {
   /** The whole auth services (the app's wiring, `createAppSession`); `authClient` is ignored then. */
   authServices?: AuthServices;
   queryClient?: QueryClient;
-  /** Sign-up open by default; `{ signup: false }` for the closed beta. */
-  features?: Pick<FeatureFlags, 'signup'>;
 }
 
 /** Auth services around `authClient` that talk to no other tab and keep nothing on the device. */
@@ -38,10 +35,9 @@ export function createTestAppRouter(
     authClient = createFakeAuthClient(),
     authServices = testAuthServices(authClient),
     queryClient = createTestQueryClient(),
-    features = { signup: true },
   }: TestAppRouterOptions = {},
 ) {
-  const router = createMemoryRouter(createRoutes({ queryClient, authServices, features }), {
+  const router = createMemoryRouter(createRoutes({ queryClient, authServices }), {
     initialEntries: [path],
   });
   return { router, queryClient, authClient: authServices.authClient, authServices };

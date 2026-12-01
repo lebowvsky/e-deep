@@ -136,7 +136,7 @@ export const fakes = {
     signOut: jest.fn(),
     signOutEverywhere: jest.fn(),
   },
-  registration: { register: jest.fn() },
+  registration: { register: jest.fn(), isOpen: jest.fn() },
   accounts: { identityOf: jest.fn(), changePassword: jest.fn(), deleteAccount: jest.fn() },
   onboarding: onboardingFakes,
   consents: { grant: jest.fn() },

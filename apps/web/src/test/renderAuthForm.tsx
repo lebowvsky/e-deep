@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { appConfig, type AppConfig } from '@/shared/config/app';
+import { sessionKeys } from '@/shared/session/api/meApi';
 import type { AuthClient } from '@/shared/session/authClient';
 import { createAuthBroadcast } from '@/shared/session/lib/authBroadcast';
 import { createFakeAuthClient } from '@/shared/session/mocks/fakeAuthClient';
@@ -11,8 +11,9 @@ import { createTestQueryClient } from './queryClient';
 import { TestProviders } from './TestProviders';
 
 export interface RenderAuthFormOptions {
-  /** No session, the sign-up open, by default. */
+  /** No session by default. */
   authClient?: AuthClient;
+  /** Whether the API says the sign-up is open (D75), already in the cache: open by default. */
   signup?: boolean;
 }
 
@@ -31,7 +32,8 @@ export function renderAuthForm(
   }: RenderAuthFormOptions = {},
 ) {
   const queryClient = createTestQueryClient();
-  const config: AppConfig = { ...appConfig, features: { ...appConfig.features, signup } };
+  // As the public entry's loader leaves it before the first render.
+  queryClient.setQueryData(sessionKeys.registration(), { open: signup });
   const router = createMemoryRouter(
     [
       {
@@ -50,7 +52,6 @@ export function renderAuthForm(
     <TestProviders
       client={fakeApiClient({})}
       queryClient={queryClient}
-      config={config}
       me={null}
       authServices={{
         authClient,

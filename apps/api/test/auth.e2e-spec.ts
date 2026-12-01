@@ -232,6 +232,17 @@ describe('/api/auth and /api/admin/auth (e2e)', () => {
 
   const server = () => sameOrigin(app);
 
+  describe('GET /api/auth/registration', () => {
+    it.each([true, false])('200 { open: %s }, no-store, without a session', async (open) => {
+      fakes.registration.isOpen.mockReturnValue(open);
+
+      const response = await server().get('/api/auth/registration').expect(200);
+
+      expect(response.body).toStrictEqual({ open });
+      expect(response.headers['cache-control']).toBe('no-store');
+    });
+  });
+
   describe('POST /api/auth/register', () => {
     it('201: signs the diver up and in, MeResponse with onboarding profile-required', async () => {
       fakes.registration.register.mockResolvedValue({
