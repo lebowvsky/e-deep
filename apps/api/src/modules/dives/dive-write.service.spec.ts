@@ -150,6 +150,7 @@ describe('DiveWriteService', () => {
           id: BUDDY_ID,
           firstName: 'Lucas',
           lastName: 'Bernard',
+          linkedDiverId: null,
           certificationLevelId: N3_ID,
           baseUpdatedAt: null,
           deletedAt: null,

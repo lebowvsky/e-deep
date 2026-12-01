@@ -75,6 +75,8 @@ function detailRow(values: Partial<DiveDetailRow> = {}): DiveDetailRow {
     suit_type: 'WET',
     suit_thickness_mm: '3.0',
     weight_kg: '4.5',
+    shared_by_first_name: null,
+    shared_by_last_name: null,
     created_at: new Date('2026-07-14T20:00:00.000Z'),
     updated_at: new Date('2026-07-15T08:00:00.000Z'),
     ...values,
@@ -298,6 +300,7 @@ describe('DiveLogService', () => {
           { label: 'Napoléon', count: 1 },
           { label: 'Raies pastenague', count: null },
         ],
+        sharedBy: null,
         createdAt: '2026-07-14T20:00:00.000Z',
         updatedAt: '2026-07-15T08:00:00.000Z',
       } satisfies DiveDetail);

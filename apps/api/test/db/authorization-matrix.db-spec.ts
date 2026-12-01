@@ -58,6 +58,9 @@ interface Ids {
   readonly diverB: string;
 }
 
+/** A proposal id that exists for nobody. */
+const UNKNOWN_SHARE = '01900000-0000-7000-8000-0000000000cc';
+
 /** Shaped like an invitation token, but nobody's. */
 const UNKNOWN_TOKEN = 'A'.repeat(43);
 
@@ -127,6 +130,13 @@ const MATRIX: Readonly<Record<string, MatrixEntry>> = {
   'GET /api/blocks': { kind: 'logbook', path: fixed('/api/blocks') },
   'POST /api/blocks': { kind: 'logbook', path: fixed('/api/blocks') },
   'DELETE /api/blocks/:diverId': { kind: 'logbook', path: ({ diverB }) => `/api/blocks/${diverB}` },
+  // Dive proposals (D80).
+  'GET /api/shares': { kind: 'logbook', path: fixed('/api/shares') },
+  'GET /api/shares/:id': { kind: 'logbook', path: fixed(`/api/shares/${UNKNOWN_SHARE}`) },
+  'POST /api/shares/:id/decline': {
+    kind: 'logbook',
+    path: fixed(`/api/shares/${UNKNOWN_SHARE}/decline`),
+  },
   'PUT /api/buddies/:id/link': {
     kind: 'logbook',
     path: ({ buddyB }) => `/api/buddies/${buddyB}/link`,

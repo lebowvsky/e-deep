@@ -683,6 +683,14 @@ describe('connections between divers (db)', () => {
   });
 
   describe('migration AddDiverConnections', () => {
+    async function lastMigrationName(): Promise<string | undefined> {
+      const [row] = await selectRows<{ name: string }>(
+        dataSource,
+        'SELECT name FROM migrations ORDER BY id DESC LIMIT 1',
+      );
+      return row?.name;
+    }
+
     afterEach(async () => {
       await dataSource.runMigrations({ transaction: 'each' });
     });
@@ -692,6 +700,10 @@ describe('connections between divers (db)', () => {
       await fixtures.connection(first.id, second.id);
       await handles.update(first.id, { handle: 'marine_r', discoverable: true });
 
+      // The later migrations first (AddDiveShares), then AddDiverConnections.
+      while ((await lastMigrationName()) !== 'AddDiverConnections1796161696931') {
+        await dataSource.undoLastMigration({ transaction: 'all' });
+      }
       await dataSource.undoLastMigration({ transaction: 'all' });
 
       const tables = await selectRows<{ name: string }>(

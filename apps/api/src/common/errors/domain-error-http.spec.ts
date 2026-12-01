@@ -21,6 +21,7 @@ import {
   OnboardingCompleteError,
   OnboardingRequiredError,
   RegistrationClosedError,
+  ShareUnavailableError,
   SiteInUseError,
   TooManyAttemptsError,
   TooManyObservationsError,
@@ -43,6 +44,7 @@ describe('toDomainErrorResponse', () => {
     [new MergeIntoSelfError(), 422],
     [new HandleTakenError(), 409],
     [new TooManyPendingRequestsError(), 409],
+    [new ShareUnavailableError(), 409],
     [new UnsupportedContractValueError(), 500],
     [new UnauthenticatedError(), 401],
     [new InvalidCredentialsError(), 401],
@@ -58,7 +60,7 @@ describe('toDomainErrorResponse', () => {
   });
 
   it('maps every code', () => {
-    expect(Object.keys(DOMAIN_ERROR_STATUS)).toHaveLength(23);
+    expect(Object.keys(DOMAIN_ERROR_STATUS)).toHaveLength(24);
   });
 
   it('keeps the retry delay out of the body, rounded up to a whole second', () => {

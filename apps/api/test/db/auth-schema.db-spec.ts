@@ -16,7 +16,7 @@ interface NameRow {
 }
 
 /** The last migration: every revert test migrates up to it again. */
-const LATEST_MIGRATION = 'AddDiverConnections1796161696931';
+const LATEST_MIGRATION = 'AddDiveShares1796164402126';
 
 describe('auth schema', () => {
   let dataSource: DataSource;
@@ -385,8 +385,9 @@ describe('auth schema', () => {
      * The `Diver` entity maps their columns: insert the divers a test needs before calling it.
      */
     async function revertLaterMigrations(): Promise<void> {
-      await dataSource.undoLastMigration({ transaction: 'all' });
-      expect(await lastMigration()).toBe('AddStaffTotp1795734645682');
+      while ((await lastMigration()) !== 'AddStaffTotp1795734645682') {
+        await dataSource.undoLastMigration({ transaction: 'all' });
+      }
     }
 
     // Leaves the schema migrated for the next suites, even when a test fails midway.

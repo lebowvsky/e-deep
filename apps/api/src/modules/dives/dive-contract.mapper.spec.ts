@@ -60,6 +60,8 @@ const DETAIL_ROW: DiveDetailRow = {
   suit_type: null,
   suit_thickness_mm: null,
   weight_kg: null,
+  shared_by_first_name: null,
+  shared_by_last_name: null,
   created_at: new Date('2026-03-02T08:00:00.123Z'),
   updated_at: new Date('2026-03-05T10:15:00.456Z'),
 };
@@ -194,9 +196,20 @@ describe('toDiveDetail', () => {
       suitThicknessMm: null,
       weightKg: null,
       observations: [],
+      sharedBy: null,
       createdAt: '2026-03-02T08:00:00.123Z',
       updatedAt: '2026-03-05T10:15:00.456Z',
     } satisfies DiveDetail);
+  });
+
+  it('names the sender of the proposal the dive was recorded from (D80)', () => {
+    const detail = toDiveDetail(
+      { ...DETAIL_ROW, shared_by_first_name: 'Lucas', shared_by_last_name: null },
+      [],
+      [],
+    );
+
+    expect(detail.sharedBy).toEqual({ firstName: 'Lucas', lastName: null });
   });
 
   it('converts the numeric columns to numbers, zeros included, and keeps the other values', () => {

@@ -9,6 +9,7 @@ export interface DiveWriteRequestOverrides {
   readonly buddies?: DiveWriteRequest['buddies'];
   readonly observations?: DiveWriteRequest['observations'];
   readonly baseUpdatedAt?: string | null;
+  readonly fromShareId?: string | null;
 }
 
 /**
@@ -59,5 +60,6 @@ export function diveWriteRequest(overrides: DiveWriteRequestOverrides = {}): Div
     site: { id: siteId, name: 'La Vesse', isNew: false, ...overrides.site },
     buddies: overrides.buddies ?? [],
     baseUpdatedAt: overrides.baseUpdatedAt ?? null,
+    ...(overrides.fromShareId === undefined ? {} : { fromShareId: overrides.fromShareId }),
   };
 }
