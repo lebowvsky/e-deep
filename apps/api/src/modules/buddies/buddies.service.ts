@@ -22,13 +22,15 @@ import { DiveBuddy } from '../dives/dive-buddy.entity';
 import { Buddy, BUDDY_LINK_UNIQUE_INDEX } from './buddy.entity';
 
 /**
- * Every field is required, `null` included (D-22). No `linkedDiverId`: the link to an account is
- * written by the server only, through an accepted connection (RG-45, `linkIn`); a write keeps it.
+ * Every field is required, `null` included (D-22), but `linkedDiverId`: absent keeps the stored
+ * link (`NULL` for a new contact); a diver must pass `assertLinkableDiverIn` (RG-45), `null`
+ * unlinks.
  */
 export interface BuddyWrite extends SyncedWrite {
   readonly id: string;
   readonly firstName: string;
   readonly lastName: string;
+  readonly linkedDiverId?: string | null;
   /** Current level declared by the owner (D-21); any existing level, even deactivated. */
   readonly certificationLevelId: string | null;
 }
@@ -65,9 +67,8 @@ export class BuddiesService {
   }
 
   /**
-   * `upsert` within the caller's transaction (e.g. a dive written with its new buddies, D-24). The
-   * link to an account keeps its server value (`NULL` for a new contact): a device can neither set
-   * nor restore a link (RG-45).
+   * `upsert` within the caller's transaction (e.g. a dive written with its new buddies, D-24). A
+   * new link is checked by `assertLinkableDiverIn` (RG-45), whatever the channel.
    */
   async upsertIn(
     manager: EntityManager,
@@ -88,6 +89,11 @@ export class BuddiesService {
       return { status: 'rejected', current: existing };
     }
     await assertExistingLevel(manager, write.certificationLevelId);
+    const linkedDiverId =
+      write.linkedDiverId === undefined ? (existing?.linkedDiverId ?? null) : write.linkedDiverId;
+    if (linkedDiverId !== null && linkedDiverId !== existing?.linkedDiverId) {
+      await assertLinkableDiverIn(manager, ownerId, linkedDiverId);
+    }
 
     try {
       await upsertOwnedRow(manager, Buddy, 'ownerId', {
@@ -95,7 +101,7 @@ export class BuddiesService {
         ownerId,
         firstName: write.firstName,
         lastName: write.lastName,
-        linkedDiverId: existing?.linkedDiverId ?? null,
+        linkedDiverId,
         certificationLevelId: write.certificationLevelId,
         deletedAt: write.deletedAt,
       });
@@ -111,10 +117,11 @@ export class BuddiesService {
   }
 
   /**
-   * Links a live contact of the owner to `diverId`, or unlinks it (`null`). The caller has checked
-   * the accepted connection (RG-45). Advances `updated_at` (trigger), so the change is pulled.
+   * Links a live contact of the owner to `diverId`, or unlinks it (`null`). Advances `updated_at`
+   * (trigger), so the change is pulled.
    *
    * @returns the contact, or `null` when it is not a live contact of the owner.
+   * @throws {InvalidReferenceError} when `diverId` cannot be linked (`assertLinkableDiverIn`).
    * @throws {BuddyLinkConflictError} when another live contact of the owner is linked to `diverId`.
    */
   async linkIn(
@@ -129,6 +136,9 @@ export class BuddiesService {
     });
     if (buddy === null) {
       return null;
+    }
+    if (diverId !== null) {
+      await assertLinkableDiverIn(manager, ownerId, diverId);
     }
     try {
       await manager.update(Buddy, { id: buddy.id }, { linkedDiverId: diverId });
@@ -147,9 +157,10 @@ export class BuddiesService {
 
   /**
    * A new contact of the owner linked to `diverId` (id drawn by the server, UUIDv7), or the live
-   * contact already linked to it. The caller has checked the accepted connection (RG-45).
+   * contact already linked to it.
    *
    * @returns the contact and whether it was created.
+   * @throws {InvalidReferenceError} when `diverId` cannot be linked (`assertLinkableDiverIn`).
    */
   async createLinkedIn(
     manager: EntityManager,
@@ -157,6 +168,7 @@ export class BuddiesService {
     diverId: string,
     names: LinkedContactNames,
   ): Promise<{ readonly buddy: Buddy; readonly created: boolean }> {
+    await assertLinkableDiverIn(manager, ownerId, diverId);
     const existing = await this.findLinkedIn(manager, ownerId, diverId);
     if (existing !== null) {
       return { buddy: existing, created: false };
@@ -213,6 +225,39 @@ export class BuddiesService {
       .createQueryBuilder(Buddy, 'buddy')
       .where('buddy.ownerId = :ownerId', { ownerId });
     return pullPage(query, cursor, limit);
+  }
+}
+
+/**
+ * RG-45, the one rule of a link, whatever writes it (link route, contact created from a connection,
+ * dive write, synchronisation): a contact is only linked to another diver with whom its owner has
+ * an **accepted** connection, and no block either way. Answered like an unknown reference (D-24).
+ *
+ * @throws {InvalidReferenceError}
+ */
+export async function assertLinkableDiverIn(
+  manager: EntityManager,
+  ownerId: string,
+  diverId: string,
+): Promise<void> {
+  const [row] = await queryRows<{ linkable: boolean }>(
+    manager,
+    `SELECT $1::uuid <> $2::uuid
+         AND EXISTS (
+           SELECT 1 FROM diver_connections c
+            WHERE c.status = 'accepted'
+              AND c.diver_a_id = LEAST($1::uuid, $2::uuid)
+              AND c.diver_b_id = GREATEST($1::uuid, $2::uuid)
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM diver_blocks k
+            WHERE (k.blocker_id = $1 AND k.blocked_id = $2)
+               OR (k.blocker_id = $2 AND k.blocked_id = $1)
+         ) AS linkable`,
+    [ownerId, diverId],
+  );
+  if (row?.linkable !== true) {
+    throw new InvalidReferenceError();
   }
 }
 

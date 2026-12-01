@@ -129,6 +129,14 @@ const CONSTRAINTS = [
   'fk_diver_blocks__blocker_id',
   'fk_diver_blocks__blocked_id',
   'ck_diver_blocks__not_self',
+  'pk_dive_shares',
+  'fk_dive_shares__source_event_id',
+  'fk_dive_shares__recipient_id',
+  'fk_dive_shares__result_event_id',
+  'uq_dive_shares__source_event_id_recipient_id',
+  'ck_dive_shares__status',
+  'ck_dive_shares__result_needs_accepted',
+  'ck_dive_shares__responded_at',
 ];
 
 /** Every migration, in the order they are played. */
@@ -143,6 +151,7 @@ const MIGRATIONS = [
   'AddAccountCreatedAuthEvent1795505541116',
   'AddStaffTotp1795734645682',
   'AddDiverConnections1796161696931',
+  'AddDiveShares1796164402126',
 ];
 
 const INDEXES: Record<string, string> = {
@@ -167,6 +176,10 @@ const INDEXES: Record<string, string> = {
   idx_consents__diver_id: '(diver_id)',
   idx_diver_connections__diver_b_id: '(diver_b_id)',
   idx_diver_blocks__blocked_id: '(blocked_id)',
+  idx_dive_shares__recipient_id_created_at_pending:
+    "(recipient_id, created_at) WHERE (status = 'pending'::text)",
+  idx_dive_shares__recipient_id: '(recipient_id)',
+  idx_dive_shares__result_event_id: '(result_event_id) WHERE (result_event_id IS NOT NULL)',
 };
 
 const TRIGGERS = [
@@ -326,6 +339,7 @@ describe('dive log schema migrations', () => {
       'sessions.id': 'uuidv7()',
       'consents.id': 'uuidv7()',
       'auth_events.id': 'uuidv7()',
+      'dive_shares.id': 'uuidv7()',
       'dive_sites.id': null,
       'buddies.id': null,
       'dive_events.id': null,

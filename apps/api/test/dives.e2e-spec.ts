@@ -71,6 +71,8 @@ const ROW: DiveDetailRow = {
   suit_type: 'WET',
   suit_thickness_mm: '5.0',
   weight_kg: null,
+  shared_by_first_name: null,
+  shared_by_last_name: null,
   created_at: new Date('2026-07-14T20:00:00.000Z'),
   updated_at: new Date('2026-07-16T07:30:00.000Z'),
 };
@@ -264,6 +266,7 @@ describe('/api/dives (e2e)', () => {
           { label: 'Napoléon', count: 1 },
           { label: 'Raies pastenague', count: null },
         ],
+        sharedBy: null,
         createdAt: '2026-07-14T20:00:00.000Z',
         updatedAt: '2026-07-16T07:30:00.000Z',
       } satisfies DiveDetail);

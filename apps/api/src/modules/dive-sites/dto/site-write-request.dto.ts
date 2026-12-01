@@ -1,4 +1,5 @@
 import type {
+  DiveWriteSiteDetails,
   SiteCreateRequest,
   SiteMergeRequest,
   SiteOrigin,
@@ -20,21 +21,14 @@ const DEPTH_SCALE = 1;
 const MAX_DEPTH_M = 350;
 const ACCESS_NOTES_LENGTH = { min: 1, max: 2000 } as const;
 
+type SitePlace = SitePlaceDto;
 type SiteWrite = SiteWriteRequestDto;
 
 /**
- * Body of `PUT /api/sites/:id`, every field required, `null` only where the column allows it
- * (D-22). `id` must equal the route id (checked by the controller).
+ * Where a site is and what it is: the fields shared by the sites API and the details of a site
+ * created from a dive proposal (`DiveWriteSite.details`, D80), with the same rules (D-23, D-27).
  */
-export class SiteWriteRequestDto implements SiteWriteRequest {
-  @Required()
-  @IsUUID('all')
-  id: string;
-
-  @Required()
-  @IsText(TEXT_LENGTH.min, TEXT_LENGTH.max)
-  name: string;
-
+export class SitePlaceDto implements DiveWriteSiteDetails {
   @Nullable()
   @IsText(TEXT_LENGTH.min, TEXT_LENGTH.max)
   locality: string | null;
@@ -52,19 +46,33 @@ export class SiteWriteRequestDto implements SiteWriteRequest {
   @IsNumeric(COORDINATE_SCALE)
   @Min(LATITUDE.min)
   @Max(LATITUDE.max)
-  @PairedWith<SiteWrite>('longitude')
+  @PairedWith<SitePlace>('longitude')
   latitude: number | null;
 
   @Nullable()
   @IsNumeric(COORDINATE_SCALE)
   @Min(LONGITUDE.min)
   @Max(LONGITUDE.max)
-  @PairedWith<SiteWrite>('latitude')
+  @PairedWith<SitePlace>('latitude')
   longitude: number | null;
 
   @Nullable()
   @IsIn(SITE_TYPES)
   type: SiteType | null;
+}
+
+/**
+ * Body of `PUT /api/sites/:id`, every field required, `null` only where the column allows it
+ * (D-22). `id` must equal the route id (checked by the controller).
+ */
+export class SiteWriteRequestDto extends SitePlaceDto implements SiteWriteRequest {
+  @Required()
+  @IsUUID('all')
+  id: string;
+
+  @Required()
+  @IsText(TEXT_LENGTH.min, TEXT_LENGTH.max)
+  name: string;
 
   /** RG-32: at most the maximum depth when both are entered (`ck_dive_sites__depth_range`). */
   @Nullable()

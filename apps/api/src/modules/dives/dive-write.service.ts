@@ -14,6 +14,13 @@ import { Buddy } from '../buddies/buddy.entity';
 import { BuddiesService } from '../buddies/buddies.service';
 import { CertificationLevel } from '../certification-levels/certification-level.entity';
 import { DiveSite } from '../dive-sites/dive-site.entity';
+import {
+  acceptShareIn,
+  assertAcceptable,
+  assertAcceptedInto,
+  lockShareIn,
+} from '../dive-shares/share-acceptance';
+import { reconcileSharesIn } from '../dive-shares/share-reconciliation';
 import { DiveSitesService, resolveMergedSiteIn } from '../dive-sites/dive-sites.service';
 import { diveNotFound, DiveLogService } from './dive-log.service';
 import { isSameDiveWrite, toDiveWrite } from './dive-write.mapper';
@@ -58,7 +65,10 @@ export class DiveWriteService {
    * @throws {IdentifierConflictError} when the id is already taken: different content, a deleted
    *   dive or another diver's event, indistinguishable on purpose.
    * @throws {InvalidReferenceError} for a site or buddy unknown or another diver's, including one
-   *   to create under another diver's id (D-24: indistinguishable).
+   *   to create under another diver's id (D-24: indistinguishable), or a new contact linked to a
+   *   diver who is not an accepted connection (RG-45).
+   * @throws {ShareUnavailableError} for a `fromShareId` that this dive cannot accept (D80): the
+   *   whole creation is refused, the proposal stays as it was.
    * @throws {DomainError} from the services.
    */
   create(diverId: DiverId, request: DiveWriteRequest): Promise<DiveCreation> {
@@ -70,23 +80,35 @@ export class DiveWriteService {
       if (lookup.status === 'foreign') {
         throw new IdentifierConflictError();
       }
+      // Locked after the dive's id: two acceptances of one proposal run one after the other.
+      const fromShareId = request.fromShareId ?? null;
+      const share = fromShareId === null ? null : await lockShareIn(manager, fromShareId);
       if (lookup.status === 'own') {
         const { dive } = lookup;
         const write = withSite(toDiveWrite(request, dive.participation), siteId);
         if (!isLive(dive) || !isSameDiveWrite(write, dive)) {
           throw new IdentifierConflictError();
         }
+        if (fromShareId !== null) {
+          assertAcceptedInto(share, diverId, request.event.id);
+        }
         return {
           outcome: 'replayed',
           saved: await this.diveLog.numberOfIn(manager, diverId, request.event.id),
         };
       }
+      const accepted = fromShareId === null ? null : assertAcceptable(share, diverId);
       await this.writeContacts(manager, diverId, request);
       await this.writeDive(
         manager,
         diverId,
         withSite(toDiveWrite(request, { id: randomUUID(), certificationLevelId: null }), siteId),
       );
+      if (accepted !== null) {
+        await acceptShareIn(manager, accepted.id, request.event.id);
+        // Now that this dive comes from the proposal, it proposes nothing back to its source (RG-51).
+        await reconcileSharesIn(manager, diverId, request.event.id);
+      }
       return {
         outcome: 'created',
         saved: await this.diveLog.numberOfIn(manager, diverId, request.event.id),
@@ -135,9 +157,10 @@ export class DiveWriteService {
   }
 
   /**
-   * A site known by its name only (D-23), created from the dive form (`quick`, RG-34). Already the
-   * diver's (a retried creation, a site enriched since, or merged since: the dive is then
-   * redirected to its target, RG-36): left as is.
+   * A site created from the dive form (`quick`, RG-34): known by its name only (D-23), or with the
+   * details of a proposal's site (D80, checked by the rules of the sites API). Already the diver's
+   * (a retried creation, a site enriched since, or merged since: the dive is then redirected to
+   * its target, RG-36): left as is.
    *
    * @throws {InvalidReferenceError} when the id is another diver's site.
    */
@@ -151,18 +174,19 @@ export class DiveWriteService {
       assertOwnedBy(existing.ownerId, diverId);
       return;
     }
+    const details = site.details ?? null;
     await this.sites.upsertIn(
       manager,
       diverId,
       {
         id: site.id,
         name: site.name,
-        locality: null,
-        region: null,
-        area: null,
-        latitude: null,
-        longitude: null,
-        type: null,
+        locality: details?.locality ?? null,
+        region: details?.region ?? null,
+        area: details?.area ?? null,
+        latitude: details?.latitude ?? null,
+        longitude: details?.longitude ?? null,
+        type: details?.type ?? null,
         depthMinM: null,
         depthMaxM: null,
         accessNotes: null,
@@ -175,9 +199,12 @@ export class DiveWriteService {
   }
 
   /**
-   * A buddy known by its name (and level). Already the diver's: left as is, like a site.
+   * A buddy known by its name (and level), linked to a connection when `linkedDiverId` says so
+   * (checked by `assertLinkableDiverIn`, RG-45). Already the diver's: left as is, like a site.
    *
-   * @throws {InvalidReferenceError} when the id is another diver's buddy, or the level unknown.
+   * @throws {InvalidReferenceError} when the id is another diver's buddy, the level unknown, or the
+   *   diver to link not an accepted connection.
+   * @throws {BuddyLinkConflictError} when another live contact is linked to that diver.
    */
   private async createBuddy(
     manager: EntityManager,
@@ -196,6 +223,7 @@ export class DiveWriteService {
         id: buddy.id,
         firstName: buddy.firstName,
         lastName: buddy.lastName,
+        linkedDiverId: buddy.linkedDiverId ?? null,
         certificationLevelId:
           buddy.levelCode === null ? null : await levelIdOf(manager, buddy.levelCode),
         baseUpdatedAt: null,

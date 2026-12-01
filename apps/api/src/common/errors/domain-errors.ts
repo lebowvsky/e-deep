@@ -215,6 +215,18 @@ export class TooManyPendingRequestsError extends DomainError {
   }
 }
 
+/**
+ * The proposal cannot be accepted (D80): unknown, another diver's, declined, accepted towards
+ * another dive, or its dive deleted. One code for all, on purpose; also a refusal of an accepted one.
+ */
+export class ShareUnavailableError extends DomainError {
+  readonly code = 'share-unavailable';
+  constructor() {
+    super('Dive proposal unavailable');
+    this.name = ShareUnavailableError.name;
+  }
+}
+
 /** A body over the size limit of the parser. */
 export class PayloadTooLargeError extends DomainError {
   readonly code = 'payload-too-large';

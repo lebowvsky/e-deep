@@ -3,6 +3,7 @@ import type {
   ApiValidationErrorResponse,
   DiveWriteParticipation,
   DiveWriteRequest,
+  DiveWriteSiteDetails,
 } from '@e-deep/shared';
 import { BadRequestException } from '@nestjs/common';
 import { diveWriteRequest } from '../../../../test/support/dive-write-request';
@@ -407,5 +408,61 @@ describe('DiveWriteRequestDto', () => {
 
     expect(dto).toBeInstanceOf(DiveWriteRequestDto);
     expect(dto).toEqual(request);
+  });
+});
+
+describe('DiveWriteRequestDto: fields of a dive proposal (D80)', () => {
+  const details: DiveWriteSiteDetails = {
+    locality: 'Calvi',
+    region: 'Corse',
+    area: 'Méditerranée',
+    latitude: 42.58,
+    longitude: 8.725,
+    type: 'tombant',
+  };
+
+  it('accepts a request without them (an older front, D73) or with them all', async () => {
+    expect(await fieldErrorsOf(bodyOf(diveWriteRequest()))).toEqual({});
+    expect(
+      await fieldErrorsOf(
+        bodyOf(
+          diveWriteRequest({
+            site: { isNew: true, details },
+            fromShareId: '01900000-0000-7000-8000-0000000000cc',
+          }),
+        ),
+      ),
+    ).toEqual({});
+  });
+
+  it('checks the site details with the rules of the sites API', async () => {
+    const body = bodyOf(
+      diveWriteRequest({
+        site: { isNew: true, details: { ...details, longitude: null, type: 'reef' } as never },
+      }),
+    );
+
+    expect(await fieldErrorsOf(body)).toEqual({
+      // The half entered carries the error (as on the sites API).
+      'site.details.latitude': ['pair'],
+      'site.details.type': ['in'],
+    });
+  });
+
+  it('refuses a malformed proposal id or linked diver', async () => {
+    const body = bodyOf(diveWriteRequest({ fromShareId: 'nope' }));
+    (body['buddies'] as unknown[]).push({
+      id: '01900000-0000-7000-8000-0000000000b1',
+      firstName: 'Lucas',
+      lastName: 'Bernard',
+      levelCode: null,
+      isNew: true,
+      linkedDiverId: 'nope',
+    });
+
+    expect(await fieldErrorsOf(body)).toEqual({
+      fromShareId: ['uuid'],
+      'buddies.0.linkedDiverId': ['uuid'],
+    });
   });
 });

@@ -32,6 +32,7 @@ export const DOMAIN_ERROR_STATUS = {
   'onboarding-complete': HttpStatus.CONFLICT,
   'handle-taken': HttpStatus.CONFLICT,
   'too-many-pending-requests': HttpStatus.CONFLICT,
+  'share-unavailable': HttpStatus.CONFLICT,
   'payload-too-large': HttpStatus.PAYLOAD_TOO_LARGE,
   'unsupported-media-type': HttpStatus.UNSUPPORTED_MEDIA_TYPE,
   // With a `Retry-After` header (`domainErrorHeaders`).

@@ -60,12 +60,23 @@ const SUMMARY_COLUMNS = `
 /**
  * The detail joins the event and the participation again (by primary key) for the columns the list
  * does not need, so `NUMBERED_LIVE_DIVES`, shared with the list, keeps its weight (D-25). `l` is the
- * diver's level snapshot (D-09).
+ * diver's level snapshot (D-09). `sender` is the profile of whoever proposed the dive (D80): the
+ * creator of the source event of the proposal accepted into this one (`idx_dive_shares__result_event_id`);
+ * none when the sender's account was deleted (cascade).
  */
 const DETAIL_JOINS = `
   JOIN dive_events de ON de.id = n.id
   JOIN dive_participations dp ON dp.id = n.participation_id
-  JOIN certification_levels l ON l.id = dp.certification_level_id`;
+  JOIN certification_levels l ON l.id = dp.certification_level_id
+  LEFT JOIN LATERAL (
+    SELECT sd.first_name, sd.last_name
+      FROM dive_shares sh
+      JOIN dive_events se ON se.id = sh.source_event_id
+      JOIN divers sd ON sd.id = se.creator_id
+     WHERE sh.result_event_id = n.id
+     ORDER BY sh.responded_at, sh.id
+     LIMIT 1
+  ) sender ON true`;
 
 const DETAIL_COLUMNS = `${SUMMARY_COLUMNS},
   n.visibility_m, n.has_decompression, n.stops_ok,
@@ -75,7 +86,8 @@ const DETAIL_COLUMNS = `${SUMMARY_COLUMNS},
   dp.surface_water_temperature_c, dp.safety_stop_duration_min, dp.safety_stop_depth_m,
   dp.is_repetitive, dp.o2_percent, dp.tank_volume_l, dp.tank_material, dp.start_pressure_bar,
   dp.end_pressure_bar, dp.suit_type, dp.suit_thickness_mm, dp.weight_kg,
-  dp.created_at, GREATEST(de.updated_at, dp.updated_at) AS updated_at`;
+  dp.created_at, GREATEST(de.updated_at, dp.updated_at) AS updated_at,
+  sender.first_name AS shared_by_first_name, sender.last_name AS shared_by_last_name`;
 
 /** Same body for every "not a live dive of yours" case (absent, deleted, another diver's). */
 export function diveNotFound(): NotFoundException {

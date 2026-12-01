@@ -8,6 +8,7 @@ import { ConnectionsModule } from './modules/connections/connections.module';
 import { ConsentsModule } from './modules/consents/consents.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { CertificationLevelsModule } from './modules/certification-levels/certification-levels.module';
+import { DiveSharesModule } from './modules/dive-shares/dive-shares.module';
 import { DiveSitesModule } from './modules/dive-sites/dive-sites.module';
 import { DiversModule } from './modules/divers/divers.module';
 import { DivesModule } from './modules/dives/dives.module';
@@ -28,6 +29,7 @@ export const APPLICATION_MODULES = [
   BuddiesModule,
   ConnectionsModule,
   DivesModule,
+  DiveSharesModule,
   DashboardModule,
   AccountsModule,
   AuthModule,

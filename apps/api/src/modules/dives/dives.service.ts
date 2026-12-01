@@ -17,6 +17,7 @@ import type { PullPage, SyncCursor, SyncWriteResult } from '../../common/sync/sy
 import { Buddy, BUDDY_LINK_UNIQUE_INDEX } from '../buddies/buddy.entity';
 import { CertificationLevel } from '../certification-levels/certification-level.entity';
 import { DiveSite } from '../dive-sites/dive-site.entity';
+import { reconcileSharesIn } from '../dive-shares/share-reconciliation';
 import { resolveMergedSiteIn } from '../dive-sites/dive-sites.service';
 import { assertCompleteDiver } from '../divers/complete-diver';
 import { Diver } from '../divers/diver.entity';
@@ -65,6 +66,7 @@ export class DivesService {
    *   linked account is already linked to another live contact (`BuddyLinkConflictError`).
    * - The dive team is replaced by `buddyIds` (a set: case and order do not matter), the
    *   observations by `observations` (position = index, labels trimmed).
+   * - The dive proposals of the dive follow its team (RG-51, `reconcileSharesIn`).
    *
    * @throws {FullSyncRequiredError} | {IdentifierConflictError} | {InvalidReferenceError} |
    *   {BuddyLinkConflictError} | {DuplicateObservationError} | {TooManyObservationsError}
@@ -173,6 +175,8 @@ export class DivesService {
     const participationId = existingParticipation?.id ?? participation.id;
     await replaceDiveTeam(manager, diverId, participationId, buddyIds);
     await replaceObservations(manager, participationId, observations);
+    // After the dive team, which it reads (RG-51); a rejected (stale) write returned above.
+    await reconcileSharesIn(manager, diverId, event.id);
 
     return { status: 'applied', current: await loadDiveOrFail(manager, diverId, event.id) };
   }
