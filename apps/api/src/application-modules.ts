@@ -13,6 +13,7 @@ import { DiveSitesModule } from './modules/dive-sites/dive-sites.module';
 import { DiversModule } from './modules/divers/divers.module';
 import { DivesModule } from './modules/dives/dives.module';
 import { HealthModule } from './modules/health/health.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 
 /**
  * Every module of the application but the infrastructure (`ConfigModule.forRoot`, which reads and
@@ -30,6 +31,7 @@ export const APPLICATION_MODULES = [
   ConnectionsModule,
   DivesModule,
   DiveSharesModule,
+  NotificationsModule,
   DashboardModule,
   AccountsModule,
   AuthModule,

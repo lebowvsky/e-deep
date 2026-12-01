@@ -88,6 +88,7 @@ export type {
   ShareSummary,
   ShareTeamMember,
 } from './shares.js';
+export type { NotificationCountResponse } from './notifications.js';
 export type { DependencyStatus, HealthResponse, HealthStatus } from './health.js';
 export type {
   SiteCreateRequest,
