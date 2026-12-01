@@ -99,6 +99,17 @@ function placeToWrite(label: string | null, site: Site | null): StoredPlace {
 }
 
 /**
+ * Decimals the API stores for a coordinate (`numeric(9,6)`, ≈ 11 cm). It refuses more
+ * (`precision`) rather than round them, and a click on the map gives full floating-point precision.
+ */
+const COORDINATE_SCALE = 6;
+
+/** `value` with at most `COORDINATE_SCALE` decimals, exactly as the API checks it. */
+function toStoredCoordinate(value: number): number {
+  return Number(value.toFixed(COORDINATE_SCALE));
+}
+
+/**
  * Body of `PUT /api/sites/:id` (and of the POST, with `createdVia`): `draft` written over `site`,
  * `null` for a new one.
  */
@@ -111,8 +122,8 @@ export function toSiteWriteRequest(
     id,
     name: draft.name,
     ...placeToWrite(draft.region, site),
-    latitude: draft.position?.latitude ?? null,
-    longitude: draft.position?.longitude ?? null,
+    latitude: draft.position ? toStoredCoordinate(draft.position.latitude) : null,
+    longitude: draft.position ? toStoredCoordinate(draft.position.longitude) : null,
     type: draft.type,
     depthMinM: draft.depthMinM,
     depthMaxM: draft.depthMaxM,
