@@ -9,6 +9,21 @@ import { RegistrationService } from './registration.service';
 import type { SessionService } from './session.service';
 
 describe('RegistrationService', () => {
+  it.each([true, false])('isOpen() is REGISTRATION_ENABLED (%s)', (registrationEnabled) => {
+    const service = new RegistrationService(
+      {} as DataSource,
+      { registrationEnabled },
+      {} as DiversService,
+      {} as PasswordHasher,
+      {} as PasswordPolicy,
+      {} as LoginThrottle,
+      {} as SessionService,
+      {} as AuthEventsService,
+    );
+
+    expect(service.isOpen()).toBe(registrationEnabled);
+  });
+
   it('refuses every sign-up while REGISTRATION_ENABLED is off, before any work', async () => {
     const transaction = jest.fn();
     const hash = jest.fn();

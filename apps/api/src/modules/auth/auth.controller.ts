@@ -1,5 +1,15 @@
-import type { MeResponse } from '@e-deep/shared';
-import { Body, Controller, HttpCode, HttpStatus, Post, Req, Res, UseGuards } from '@nestjs/common';
+import type { MeResponse, RegistrationStatusResponse } from '@e-deep/shared';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { clientIpKey } from '../../common/auth/client-ip';
 import { AllowIncompleteProfile } from '../../common/auth/allow-incomplete-profile.decorator';
@@ -19,8 +29,8 @@ import { RegistrationService } from './registration.service';
  * Sign-up, sign-in and sign-out of the divers (§3, D33, D39). Every answer is `no-store`. The
  * cookie is the only carrier of the token: the body never contains it.
  *
- * `register`, `login` and `logout` are `@Public` (the `OriginGuard` still applies); `logout-all`
- * needs a web session, even before `/welcome`.
+ * `registration`, `register`, `login` and `logout` are `@Public` (the `OriginGuard` still applies to
+ * the unsafe methods); `logout-all` needs a web session, even before `/welcome`.
  */
 @Controller('auth')
 @UseGuards(NoStoreGuard)
@@ -31,6 +41,16 @@ export class AuthController {
     private readonly cookies: SessionCookies,
     private readonly me: MeService,
   ) {}
+
+  /**
+   * `GET /api/auth/registration`: whether the sign-up is open (D75). `no-store` like the rest of the
+   * controller, so that opening or closing it shows at once.
+   */
+  @Get('registration')
+  @Public()
+  registrationStatus(): RegistrationStatusResponse {
+    return { open: this.registration.isOpen() };
+  }
 
   /**
    * `POST /api/auth/register`: 201, signed in with a persistent session, `/welcome` next; the web

@@ -15,6 +15,7 @@ export type {
   OnboardingStatus,
   PasswordPolicyFailure,
   RegisterRequest,
+  RegistrationStatusResponse,
   StaffRole,
 } from './auth.js';
 export type {

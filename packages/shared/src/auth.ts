@@ -33,6 +33,15 @@ export interface RegisterRequest {
   password: string;
 }
 
+/**
+ * `GET /api/auth/registration` (public): whether the sign-up is open (`REGISTRATION_ENABLED`, D39).
+ * The web front shows or hides its sign-up from it (D75); `POST /api/auth/register` stays the
+ * authority (`403 registration-closed`).
+ */
+export interface RegistrationStatusResponse {
+  open: boolean;
+}
+
 /** Body of `POST /api/auth/login`. */
 export interface LoginRequest {
   email: string;

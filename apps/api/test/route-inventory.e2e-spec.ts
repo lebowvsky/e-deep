@@ -26,6 +26,7 @@ import {
  * means adding it here, on purpose.
  */
 const PUBLIC_ROUTES = [
+  'GET /api/auth/registration',
   'GET /api/certification-levels',
   'GET /api/health',
   'POST /api/admin/auth/login',
