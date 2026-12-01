@@ -1271,8 +1271,9 @@ Données de plongée absentes des sources, **non ajoutées** :
     l'expéditeur sont repris à la création du site du destinataire (`DiveWriteSite.details`,
     accepté avec `isNew` seulement ; porteur, 2026-12-01). Le site créé est privé (Q1), sans lien
     avec celui de l'expéditeur.
-23. **Contact relié sans nom de famille** : un profil peut n'avoir pas de nom (D-38) alors que
-    `buddies.last_name` est obligatoire ; quelle valeur pour un contact créé depuis une connexion ?
+23. ~~**Contact relié sans nom de famille**~~ : le nom est demandé à l'écran quand le profil n'en a
+    pas (porteur, 2026-12-01) ; `buddies.last_name` reste obligatoire, aucune valeur de
+    remplacement (D-05 : le contact porte les noms choisis par son propriétaire).
 
 ## Évolutions prévisibles
 

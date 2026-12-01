@@ -1061,7 +1061,7 @@ Issus de l'authentification (lots 0 à 8, PR #22 à #31, 2026-11-20 → 2026-11-
   (`docs/plans/buddy-connections.md`, lots 1 à 5). Le mode club (événement partagé, D-08) reste hors
   périmètre. Points ouverts du plan :
   - **notice de confidentialité** à mettre à jour avant la mise en production des connexions ;
-  - **contact relié sans nom de famille** (D-38) : à trancher ;
+  - **contact relié sans nom de famille** (D-38) : nom demandé à l'écran, schéma inchangé ;
   - **maquettes** de `/buddies`, `/invite/:token` et `/notifications` commandées, attendues par
     les lots 3 et 4 ;
   - **copies divergentes** : chaque binôme garde sa version de la plongée (D76) ;
