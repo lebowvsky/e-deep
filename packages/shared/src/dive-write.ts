@@ -8,6 +8,7 @@ import type {
   TimeOfDay,
   Weather,
 } from './dives.js';
+import type { SiteType } from './sites.js';
 
 // Write contract of a dive: `POST /api/dives` (creation) and `PUT /api/dives/:id` (full
 // replacement). Every field is required, `null` when not entered (D-22): an omitted field is a 400.
@@ -62,11 +63,29 @@ export interface DiveWriteObservation {
   count: number | null;
 }
 
-/** The site of the dive: one of the diver's, or a new one known by its name only (`isNew`). */
+/**
+ * Details of a new site taken from a proposal (D80): the sender's site, copied into the
+ * recipient's own. Same rules as the sites API (position complete or absent).
+ */
+export interface DiveWriteSiteDetails {
+  locality: string | null;
+  region: string | null;
+  area: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  type: SiteType | null;
+}
+
+/** The site of the dive: one of the diver's, or a new one known by its name (`isNew`). */
 export interface DiveWriteSite {
   id: string;
   name: string;
   isNew: boolean;
+  /**
+   * Only with `isNew`; `null` or absent: the site is known by its name only (D-23). Optional
+   * during the transition of D73 (an older front does not send it).
+   */
+  details?: DiveWriteSiteDetails | null;
 }
 
 /** A buddy of the dive team: one of the diver's contacts, or a new one (`isNew`). */
@@ -80,6 +99,11 @@ export interface DiveWriteBuddy {
    */
   levelCode: string | null;
   isNew: boolean;
+  /**
+   * Only with `isNew`: the new contact is linked to this diver, who must be an accepted
+   * connection without a block (RG-45). Optional during the transition of D73.
+   */
+  linkedDiverId?: string | null;
 }
 
 export interface DiveWriteRequest {
@@ -92,6 +116,11 @@ export interface DiveWriteRequest {
   buddies: DiveWriteBuddy[];
   /** `updatedAt` of the detail read before editing; `null` for a creation (D-25). */
   baseUpdatedAt: string | null;
+  /**
+   * `POST` only: the proposal this new dive accepts (D80). Optional during the transition of D73;
+   * `null` or absent on a `PUT`.
+   */
+  fromShareId?: string | null;
 }
 
 /** `201` on creation, `200` on a replayed creation or a replacement. */
@@ -127,6 +156,8 @@ export type ApiDomainErrorCode =
   // Connections between divers (D77).
   | 'handle-taken'
   | 'too-many-pending-requests'
+  // Dive proposals (D80).
+  | 'share-unavailable'
   // Authentication, account and onboarding (D37 to D39, docs/plans/auth.md §3).
   | 'unauthenticated'
   | 'invalid-credentials'

@@ -1,5 +1,5 @@
 import type { DiveWriteBuddy } from '@e-deep/shared';
-import { IsBoolean, IsUUID } from 'class-validator';
+import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
 import { IsText, Nullable, Required } from '../../../common/validation/field-rules';
 
 /** `ck_buddies__first_name` / `__last_name`, `ck_certification_levels__code`. */
@@ -28,4 +28,12 @@ export class DiveWriteBuddyDto implements DiveWriteBuddy {
   @Required()
   @IsBoolean()
   isNew: boolean;
+
+  /**
+   * A new contact linked to this diver (RG-45: an accepted connection, checked by the service).
+   * Optional during the transition of D73; only with `isNew` (`requestConsistencyErrors`).
+   */
+  @IsOptional()
+  @IsUUID('all')
+  linkedDiverId?: string | null;
 }

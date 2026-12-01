@@ -207,10 +207,19 @@ export class ConnectionsService {
   /**
    * RG-47, inside the caller's transaction (which holds the pair's lock): unlinks the contacts of
    * both divers that point at the other one (their `updated_at` advances, so the sync pulls it),
-   * then deletes the connection. The pending dive proposals join this rule with lot 2.
+   * deletes the pending dive proposals either way, then the connection. Accepted and declined
+   * proposals, and the dives recorded from them, are kept.
    */
   async breakIn(manager: EntityManager, first: string, second: string): Promise<void> {
     await this.buddies.unlinkBetweenIn(manager, first, second);
+    await manager.query(
+      `DELETE FROM dive_shares s
+         USING dive_events e
+        WHERE e.id = s.source_event_id AND s.status = 'pending'
+          AND ((e.creator_id = $1 AND s.recipient_id = $2)
+            OR (e.creator_id = $2 AND s.recipient_id = $1))`,
+      [first, second],
+    );
     await manager.delete(DiverConnection, orderedPair(first, second));
   }
 
@@ -227,15 +236,11 @@ export class ConnectionsService {
       if (!(await manager.existsBy(Buddy, { id: buddyId, ownerId: me, deletedAt: IsNull() }))) {
         throw new NotFoundException('Buddy not found');
       }
-      if (diverId !== null) {
-        if (isSameUuid(me, diverId)) {
-          throw new InvalidReferenceError();
-        }
+      if (diverId !== null && !isSameUuid(me, diverId)) {
+        // Serialised with a break of the connection: the link cannot outlive it.
         await lockPairIn(manager, me, diverId);
-        if (!(await isAcceptedIn(manager, orderedPair(me, diverId)))) {
-          throw new InvalidReferenceError();
-        }
       }
+      // The connection is checked by the one rule of a link (`assertLinkableDiverIn`, RG-45).
       const buddy = await this.buddies.linkIn(manager, me, buddyId, diverId);
       if (buddy === null) {
         throw new NotFoundException('Buddy not found');
@@ -260,15 +265,17 @@ export class ConnectionsService {
       if (isSameUuid(me, diverId)) {
         throw diverNotFound();
       }
-      const pair = await lockPairIn(manager, me, diverId);
-      if (!(await isAcceptedIn(manager, pair))) {
-        throw diverNotFound();
+      await lockPairIn(manager, me, diverId);
+      try {
+        const { buddy, created } = await this.buddies.createLinkedIn(manager, me, diverId, {
+          firstName: names.firstName.trim(),
+          lastName: names.lastName.trim(),
+        });
+        return { created, contact: toContactResponse(buddy) };
+      } catch (error) {
+        // Not a linkable connection (RG-45): the 404 of the connections, like an unknown diver.
+        throw error instanceof InvalidReferenceError ? diverNotFound() : error;
       }
-      const { buddy, created } = await this.buddies.createLinkedIn(manager, me, diverId, {
-        firstName: names.firstName.trim(),
-        lastName: names.lastName.trim(),
-      });
-      return { created, contact: toContactResponse(buddy) };
     });
   }
 
@@ -329,10 +336,6 @@ function findConnectionIn(
   pair: OrderedPair,
 ): Promise<DiverConnection | null> {
   return manager.findOneBy(DiverConnection, { diverAId: pair.diverAId, diverBId: pair.diverBId });
-}
-
-async function isAcceptedIn(manager: EntityManager, pair: OrderedPair): Promise<boolean> {
-  return (await findConnectionIn(manager, pair))?.status === 'accepted';
 }
 
 async function insertConnectionIn(

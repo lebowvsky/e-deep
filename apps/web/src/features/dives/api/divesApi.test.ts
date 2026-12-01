@@ -69,6 +69,7 @@ function detail(overrides: Partial<DiveDetail> = {}): DiveDetail {
     suitThicknessMm: null,
     weightKg: null,
     observations: [],
+    sharedBy: null,
     createdAt: '2026-04-08T18:00:00.000Z',
     updatedAt: '2026-04-08T18:00:00.000Z',
     ...overrides,

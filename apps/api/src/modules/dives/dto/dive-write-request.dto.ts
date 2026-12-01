@@ -1,6 +1,13 @@
 import type { DiveWriteRequest } from '@e-deep/shared';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsObject, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsObject,
+  IsOptional,
+  IsUUID,
+  ValidateNested,
+} from 'class-validator';
 import { normalizeUuid } from '../../../common/ids/uuid';
 import { MAX_DIVE_BUDDIES, MAX_OBSERVATIONS } from '../dives.service';
 import { DiveWriteBuddyDto } from './dive-write-buddy.dto';
@@ -55,4 +62,12 @@ export class DiveWriteRequestDto implements DiveWriteRequest {
   @Nullable()
   @IsIsoDateTime()
   baseUpdatedAt: string | null;
+
+  /**
+   * The proposal this new dive accepts (D80). Optional during the transition of D73; a creation
+   * only (`requestConsistencyErrors`).
+   */
+  @IsOptional()
+  @IsUUID('all')
+  fromShareId?: string | null;
 }

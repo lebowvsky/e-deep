@@ -122,6 +122,12 @@ export interface DiveDetail extends DiveSummary {
   // Participation: notes (D-19)
   observations: DiveObservation[];
 
+  /**
+   * The sender of the proposal this dive was recorded from (D80), from their profile; `null` for a
+   * dive entered directly, or when the sender's account was deleted.
+   */
+  sharedBy: { firstName: string; lastName: string | null } | null;
+
   /** Creation of the participation, ISO 8601 instant (UTC). */
   createdAt: string;
   /** Latest change of the event or the participation, ISO 8601 instant (UTC). */

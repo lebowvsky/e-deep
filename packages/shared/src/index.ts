@@ -78,7 +78,16 @@ export type {
   DiveWriteRequest,
   DiveWriteResponse,
   DiveWriteSite,
+  DiveWriteSiteDetails,
 } from './dive-write.js';
+export type {
+  ShareListResponse,
+  SharePrefill,
+  ShareSender,
+  ShareStatus,
+  ShareSummary,
+  ShareTeamMember,
+} from './shares.js';
 export type { DependencyStatus, HealthResponse, HealthStatus } from './health.js';
 export type {
   SiteCreateRequest,

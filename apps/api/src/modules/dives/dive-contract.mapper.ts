@@ -93,6 +93,9 @@ export interface DiveDetailRow extends DiveSummaryRow {
   created_at: Date;
   /** `GREATEST(event.updated_at, participation.updated_at)`. */
   updated_at: Date;
+  /** Profile of the sender of the proposal accepted into this dive (D80), `NULL` when none. */
+  shared_by_first_name: string | null;
+  shared_by_last_name: string | null;
 }
 
 /** Row of the dive team query: one buddy of one participation. */
@@ -177,6 +180,10 @@ export function toDiveDetail(
     suitThicknessMm: fromNullableNumeric(row.suit_thickness_mm),
     weightKg: fromNullableNumeric(row.weight_kg),
     observations: toDiveObservations(observations),
+    sharedBy:
+      row.shared_by_first_name === null
+        ? null
+        : { firstName: row.shared_by_first_name, lastName: row.shared_by_last_name },
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
@@ -227,6 +234,7 @@ function fromNumeric(value: string): number {
   return Number(value);
 }
 
-function fromNullableNumeric(value: string | null): number | null {
+/** A `numeric` column read as text by the driver, or `NULL`. */
+export function fromNullableNumeric(value: string | null): number | null {
   return value === null ? null : fromNumeric(value);
 }

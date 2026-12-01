@@ -82,6 +82,7 @@ export function buildDiveDetail(
     suitThicknessMm: participation.suitThicknessMm,
     weightKg: participation.weightKg,
     observations: request.observations.map(({ label, count }) => ({ label, count })),
+    sharedBy: null,
     createdAt,
     updatedAt,
   };
