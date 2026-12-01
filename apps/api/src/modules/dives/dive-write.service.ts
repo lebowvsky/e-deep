@@ -196,7 +196,6 @@ export class DiveWriteService {
         id: buddy.id,
         firstName: buddy.firstName,
         lastName: buddy.lastName,
-        linkedDiverId: null,
         certificationLevelId:
           buddy.levelCode === null ? null : await levelIdOf(manager, buddy.levelCode),
         baseUpdatedAt: null,
@@ -244,7 +243,6 @@ export class DiveWriteService {
         id: current.id,
         firstName: current.firstName,
         lastName: current.lastName,
-        linkedDiverId: current.linkedDiverId,
         certificationLevelId,
         baseUpdatedAt: current.updatedAt,
         deletedAt: current.deletedAt,

@@ -82,6 +82,10 @@ export interface MeResponse {
     /** `null` until onboarding. */
     level: CertificationLevelRef | null;
     avatarUrl: string | null;
+    /** Pseudo (D-48), `null` when none. */
+    handle: string | null;
+    /** Found by the exact search on the pseudo (off by default). */
+    discoverable: boolean;
   };
   /** Live consent, `null` before onboarding. */
   consent: {

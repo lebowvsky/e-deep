@@ -17,6 +17,7 @@ import {
 } from 'class-validator';
 import { DEFAULT_PURGE_HORIZON_DAYS } from '../common/sync/sync-settings';
 import { parseTotpEncryptionKey } from '../modules/auth/totp/totp-secret-cipher';
+import { parseInviteTokenKey } from '../modules/connections/invite-token';
 
 const MIN_PORT = 1;
 const MAX_PORT = 65_535;
@@ -63,6 +64,22 @@ function IsTotpEncryptionKey(): PropertyDecorator {
       validate: (value: unknown) =>
         typeof value === 'string' && parseTotpEncryptionKey(value) !== null,
       defaultMessage: () => '$property must be the base64 of 32 bytes',
+    },
+  });
+}
+
+/**
+ * `INVITE_TOKEN_KEY` (D78): the canonical base64 of at least 32 bytes, HMAC key of the invitation
+ * tokens. Changing it invalidates every QR code. Generate one with
+ * `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`.
+ */
+function IsInviteTokenKey(): PropertyDecorator {
+  return ValidateBy({
+    name: 'isInviteTokenKey',
+    validator: {
+      validate: (value: unknown) =>
+        typeof value === 'string' && parseInviteTokenKey(value) !== null,
+      defaultMessage: () => '$property must be the base64 of at least 32 bytes',
     },
   });
 }
@@ -141,6 +158,18 @@ export class EnvironmentVariables extends DatabaseEnvironment {
   @IsOptional()
   @IsTotpEncryptionKey()
   TOTP_ENCRYPTION_KEY?: string;
+
+  /** HMAC key of the invitation tokens (D78, `IsInviteTokenKey`). Required. */
+  @IsInviteTokenKey()
+  INVITE_TOKEN_KEY: string;
+
+  /**
+   * Public origin of the diver web app (D78), e.g. `https://edeep-diving.com`: the invitation link
+   * is `<WEB_PUBLIC_URL>/invite/<token>`. A bare origin, like an entry of `ALLOWED_ORIGINS`.
+   */
+  @IsUrl({ require_tld: false, require_protocol: true, protocols: ['http', 'https'] })
+  @Matches(/^https?:\/\/[^/?#]+$/, { message: 'must be a bare origin' })
+  WEB_PUBLIC_URL: string;
 }
 
 /**

@@ -124,6 +124,9 @@ export type ApiDomainErrorCode =
   | 'duplicate-observation'
   | 'too-many-observations'
   | 'merge-into-self'
+  // Connections between divers (D77).
+  | 'handle-taken'
+  | 'too-many-pending-requests'
   // Authentication, account and onboarding (D37 to D39, docs/plans/auth.md §3).
   | 'unauthenticated'
   | 'invalid-credentials'

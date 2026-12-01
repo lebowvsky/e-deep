@@ -197,6 +197,24 @@ export class UnsupportedMediaTypeError extends DomainError {
   }
 }
 
+/** Another diver already uses this pseudo (`uq_divers__handle`, D-48). */
+export class HandleTakenError extends DomainError {
+  readonly code = 'handle-taken';
+  constructor() {
+    super('Handle already used');
+    this.name = HandleTakenError.name;
+  }
+}
+
+/** The diver already has the maximum number of pending connection requests sent (D77). */
+export class TooManyPendingRequestsError extends DomainError {
+  readonly code = 'too-many-pending-requests';
+  constructor() {
+    super('Too many pending connection requests');
+    this.name = TooManyPendingRequestsError.name;
+  }
+}
+
 /** A body over the size limit of the parser. */
 export class PayloadTooLargeError extends DomainError {
   readonly code = 'payload-too-large';

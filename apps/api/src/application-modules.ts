@@ -4,6 +4,7 @@ import { AccountsModule } from './modules/accounts/accounts.module';
 import { AuthHttpModule } from './modules/auth/auth-http.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BuddiesModule } from './modules/buddies/buddies.module';
+import { ConnectionsModule } from './modules/connections/connections.module';
 import { ConsentsModule } from './modules/consents/consents.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { CertificationLevelsModule } from './modules/certification-levels/certification-levels.module';
@@ -25,6 +26,7 @@ export const APPLICATION_MODULES = [
   DiversModule,
   DiveSitesModule,
   BuddiesModule,
+  ConnectionsModule,
   DivesModule,
   DashboardModule,
   AccountsModule,

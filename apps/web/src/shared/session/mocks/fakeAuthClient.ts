@@ -114,6 +114,8 @@ export function createFakeAuthClient({
           lastName: null,
           level: null,
           avatarUrl: null,
+          handle: null,
+          discoverable: false,
         },
         consent: null,
         currentPolicyVersion: ME_FIXTURE.currentPolicyVersion,
