@@ -26,8 +26,11 @@ pnpm --filter <api|web|admin> run <script>
 ```
 
 CI : `.github/workflows/ci.yml` rejoue sur chaque PR vers `main` les commandes ci-dessus
-(format:check, lint, typecheck, test, build, check:public-bundle) et `test:db` sur un PostgreSQL
-jetable. Actions épinglées par SHA, mises à jour par Dependabot.
+(format:check, lint, typecheck, test, build, check:public-bundle), `test:db` sur un PostgreSQL
+jetable et le build des images Docker. Actions épinglées par SHA, mises à jour par Dependabot.
+
+**CD** : `main` est protégée, jamais de push direct. **Un merge dans `main` déploie en production**
+(ARCHITECTURE §12, D72 à D74) : toute migration doit être rétrocompatible (expand/contract, D73).
 
 ## Règles qui piègent
 

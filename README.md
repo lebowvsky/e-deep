@@ -87,6 +87,15 @@ pnpm --filter web run check:public-bundle   # l'accueil n'embarque pas l'app con
 pnpm --filter api run test:db   # tests sur PostgreSQL réel : base de dev démarrée (base de test recréée)
 ```
 
+## Workflow et déploiement continu
+
+`main` est protégée : on travaille sur une branche, on ouvre une PR vers `main`, et la CI lance
+format, lint, typecheck, tests, tests en base, build et images Docker. Une fois tous les checks
+verts, **le merge déploie automatiquement en production** : images publiées sur GHCR, sauvegarde,
+migrations, redémarrage et vérification sur le VPS, avec retour arrière automatique en cas d'échec.
+Retour arrière manuel : Actions → **Deploy** → _Run workflow_ avec le SHA voulu. Détails :
+[ARCHITECTURE.md §12](./ARCHITECTURE.md#12-déploiement).
+
 ## Production
 
 Trois conteneurs sur un VPS : **Caddy** (HTTPS automatique, sert les deux fronts en statique et relaie
