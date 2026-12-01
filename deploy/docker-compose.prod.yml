@@ -53,6 +53,9 @@ services:
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
       ALLOWED_ORIGINS: https://${WEB_DOMAIN:?Set WEB_DOMAIN},https://${ADMIN_DOMAIN:?Set ADMIN_DOMAIN}
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?Set TOTP_ENCRYPTION_KEY in deploy/.env.prod}
+      # Invitation links (D78): the key signs the QR tokens, the origin builds their URL.
+      INVITE_TOKEN_KEY: ${INVITE_TOKEN_KEY:?Set INVITE_TOKEN_KEY in deploy/.env.prod}
+      WEB_PUBLIC_URL: https://${WEB_DOMAIN:?Set WEB_DOMAIN}
       DATABASE_HOST: db
       DATABASE_PORT: 5432
       DATABASE_USER: ${POSTGRES_USER}

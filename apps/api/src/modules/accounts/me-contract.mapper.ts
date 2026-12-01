@@ -25,6 +25,8 @@ export function toMeResponse(
       lastName: diver.lastName,
       level: level === null ? null : { agency: level.agency, code: level.code, label: level.label },
       avatarUrl: diver.avatarUrl,
+      handle: diver.handle,
+      discoverable: diver.discoverable,
     },
     consent: consent === null ? null : toConsent(consent.policyVersion, consent.grantedAt),
     currentPolicyVersion: CURRENT_HEALTH_POLICY_VERSION,

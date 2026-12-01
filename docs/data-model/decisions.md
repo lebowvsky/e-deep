@@ -15,6 +15,10 @@
 > **Révision du 2026-11-20** : authentification (D-34 à D-38 ; plan `docs/plans/auth.md`, D33 à D45
 > d'`ARCHITECTURE.md`), livrée du 2026-11-20 au 2026-11-27 ; D-08 complété par le modèle cible du
 > partage ; questions ouvertes 5 et 11 fermées.
+> **Révision du 2026-12-01** (mode évolution) : connexions entre plongeurs et propositions de
+> plongée (D-46 à D-53 ; plan `docs/plans/buddy-connections.md`, D76 à D80 d'`ARCHITECTURE.md`).
+> D-08 révisée par D-46 (reste la cible du mode club), H-05 amendée. D-39 à D-45 sont réservées au
+> plan mobile.
 > **Numérotation** : les décisions du modèle s'écrivent `D-xx` (avec tiret) ; celles
 > d'`ARCHITECTURE.md` §10 s'écrivent `Dxx` (sans tiret). D-13 à D-22 ici ne sont pas D13 à D22
 > là-bas.
@@ -39,26 +43,26 @@
 
 ## Hypothèses
 
-| Id   | Hypothèse                                                                                                                                                                                                                                                                                                                                                                                           | Impact si fausse                                                                 | À valider avec                                                                               |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| H-01 | Un compte = un plongeur ; pas d'organisation (club, structure) ni de multi-tenant                                                                                                                                                                                                                                                                                                                   | Ajout d'une table `clubs` (voir évolutions D-08)                                 | Produit                                                                                      |
-| H-02 | Les comptes sont créés **en ligne** (inscription) ; seuls sites, plongées et binômes se créent hors ligne                                                                                                                                                                                                                                                                                           | Si création de compte hors ligne : `divers.id` généré client aussi               | Produit                                                                                      |
-| H-03 | ~~L'identité d'authentification (email, fournisseur OAuth…) sera ajoutée avec le module auth ; elle n'est pas modélisée ici faute de source~~                                                                                                                                                                                                                                                       | —                                                                                | **Résolue par D-34** (table `accounts`, email et mot de passe, sans fournisseur OAuth en V1) |
-| H-04 | Un site peut exister sans événement (créé avant, ou dont les plongées ont été supprimées)                                                                                                                                                                                                                                                                                                           | Si interdit : nettoyage applicatif des sites orphelins                           | Produit                                                                                      |
-| H-05 | Lier un binôme à un compte E-Deep **ne partage rien** : le compte lié ne voit pas les plongées du propriétaire. Un propriétaire ne lie un compte qu'à un seul de ses contacts. Le lien se fait **en ligne** (recherche du compte)                                                                                                                                                                   | Partage → participations partagées avec consentement (évolutions D-08)           | Produit + DPO                                                                                |
-| H-06 | ~~Le niveau affiché sur « Dernière plongée » est le niveau courant~~                                                                                                                                                                                                                                                                                                                                | —                                                                                | **Résolue par D-09** : snapshot du niveau sur la participation                               |
-| H-07 | Température et visibilité sont **facultatives** (souvent non relevées), alors que le type front les déclare obligatoires. Profondeur, durée, mélange, paliers, site et date restent obligatoires                                                                                                                                                                                                    | Passer les colonnes en `NOT NULL`                                                | Produit                                                                                      |
-| H-08 | Une participation peut n'avoir aucun binôme saisi                                                                                                                                                                                                                                                                                                                                                   | Si au moins un binôme est obligatoire : invariant applicatif                     | Produit                                                                                      |
-| H-09 | `Buddy.accentColor` est de la présentation, dérivée de l'id côté front ; elle n'est pas stockée                                                                                                                                                                                                                                                                                                     | Colonne `avatar_color` si l'utilisateur choisit la couleur                       | Design                                                                                       |
-| H-10 | Bornes de saisie : prof. 0–350 m, durée 1–1440 min, temp. -5–45 °C, visibilité 0–100 m, noms 1–100/120 caractères, notes ≤ 5000                                                                                                                                                                                                                                                                     | Ajuster les `CHECK`                                                              | Produit                                                                                      |
-| H-11 | Supprimer un site utilisé par un événement non supprimé est refusé (409) ; l'utilisateur doit d'abord changer le site des plongées                                                                                                                                                                                                                                                                  | Si cascade souhaitée : tombstoner les plongées en même temps                     | Produit                                                                                      |
-| H-12 | Les tombstones sont purgées physiquement après **90 jours** (horizon de purge) ; un client dont le dernier pull est plus ancien refait une synchronisation complète avant tout push (D-12 d)                                                                                                                                                                                                        | Durée à ajuster ; sans purge, les tombstones s'accumulent (RGPD)                 | Tech + DPO                                                                                   |
-| H-13 | ~~Les dates sont affichées dans le fuseau de l'appareil qui consulte~~                                                                                                                                                                                                                                                                                                                              | —                                                                                | **Résolue par D-10** : `dive_events.utc_offset_minutes`                                      |
-| H-14 | Volume par plongeur : quelques centaines à quelques milliers de plongées. Les statistiques se calculent à la volée                                                                                                                                                                                                                                                                                  | Au-delà : agrégats mensuels ou copie de `started_at` (D-08)                      | Tech                                                                                         |
-| H-15 | ~~Le niveau snapshot d'une participation peut référencer un niveau désactivé ; seul le niveau courant doit être actif~~                                                                                                                                                                                                                                                                             | —                                                                                | **Résolue par D-09** (révision : niveau fixé à la saisie, désactivé ou supérieur admis)      |
-| H-16 | En MVP, supprimer une plongée tombstone à la fois l'événement et la participation (le créateur est l'unique participant)                                                                                                                                                                                                                                                                            | Avec le partage : retirer sa participation sans toucher à l'événement des autres | Produit                                                                                      |
-| H-17 | Bornes des champs du détail : air -40–60 °C, eau en surface -5–45 °C, palier de sécurité 1–60 min et 0–20 m, bloc 0–30 L et 0–350 bar, combinaison 0–15 mm, lest 0–40 kg, O₂ 0–100 %, effectif 1–9999, étiquette 1–80 caractères, structure et zone 1–120 caractères                                                                                                                                | Ajuster les `CHECK` (migration)                                                  | Produit                                                                                      |
-| H-18 | Valeurs des listes fermées, dont la maquette ne montre qu'un exemple : météo `SUNNY` (Ensoleillé), `CLOUDY` (Nuageux), `OVERCAST` (Couvert), `RAIN` (Pluie) ; mer `CALM` (Calme), `SLIGHT` (Peu agitée), `MODERATE` (Agitée), `ROUGH` (Forte) ; courant `NONE` (Nul), `WEAK` (Faible), `MODERATE` (Moyen), `STRONG` (Fort) ; combinaison `WET` (Humide), `SEMI_DRY` (Semi-étanche), `DRY` (Étanche) | Modifier les `CHECK` et les unions avant la première saisie réelle (D-14)        | **Validée** (2026-11-17) : valeurs et libellés retenus tels quels                            |
+| Id   | Hypothèse                                                                                                                                                                                                                                                                                                                                                                                                                         | Impact si fausse                                                                 | À valider avec                                                                               |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| H-01 | Un compte = un plongeur ; pas d'organisation (club, structure) ni de multi-tenant                                                                                                                                                                                                                                                                                                                                                 | Ajout d'une table `clubs` (voir évolutions D-08)                                 | Produit                                                                                      |
+| H-02 | Les comptes sont créés **en ligne** (inscription) ; seuls sites, plongées et binômes se créent hors ligne                                                                                                                                                                                                                                                                                                                         | Si création de compte hors ligne : `divers.id` généré client aussi               | Produit                                                                                      |
+| H-03 | ~~L'identité d'authentification (email, fournisseur OAuth…) sera ajoutée avec le module auth ; elle n'est pas modélisée ici faute de source~~                                                                                                                                                                                                                                                                                     | —                                                                                | **Résolue par D-34** (table `accounts`, email et mot de passe, sans fournisseur OAuth en V1) |
+| H-04 | Un site peut exister sans événement (créé avant, ou dont les plongées ont été supprimées)                                                                                                                                                                                                                                                                                                                                         | Si interdit : nettoyage applicatif des sites orphelins                           | Produit                                                                                      |
+| H-05 | Lier un binôme à un compte E-Deep **ne partage rien** : le compte lié ne voit pas les plongées du propriétaire. Un propriétaire ne lie un compte qu'à un seul de ses contacts. Le lien se fait **en ligne** (recherche du compte). _Amendée par D-53 (2026-12-01) : le lien exige une connexion acceptée ; il ne donne toujours aucun accès au carnet, mais un contact relié dans une palanquée déclenche une proposition (D-51)_ | Partage → participations partagées avec consentement (évolutions D-08)           | Produit + DPO                                                                                |
+| H-06 | ~~Le niveau affiché sur « Dernière plongée » est le niveau courant~~                                                                                                                                                                                                                                                                                                                                                              | —                                                                                | **Résolue par D-09** : snapshot du niveau sur la participation                               |
+| H-07 | Température et visibilité sont **facultatives** (souvent non relevées), alors que le type front les déclare obligatoires. Profondeur, durée, mélange, paliers, site et date restent obligatoires                                                                                                                                                                                                                                  | Passer les colonnes en `NOT NULL`                                                | Produit                                                                                      |
+| H-08 | Une participation peut n'avoir aucun binôme saisi                                                                                                                                                                                                                                                                                                                                                                                 | Si au moins un binôme est obligatoire : invariant applicatif                     | Produit                                                                                      |
+| H-09 | `Buddy.accentColor` est de la présentation, dérivée de l'id côté front ; elle n'est pas stockée                                                                                                                                                                                                                                                                                                                                   | Colonne `avatar_color` si l'utilisateur choisit la couleur                       | Design                                                                                       |
+| H-10 | Bornes de saisie : prof. 0–350 m, durée 1–1440 min, temp. -5–45 °C, visibilité 0–100 m, noms 1–100/120 caractères, notes ≤ 5000                                                                                                                                                                                                                                                                                                   | Ajuster les `CHECK`                                                              | Produit                                                                                      |
+| H-11 | Supprimer un site utilisé par un événement non supprimé est refusé (409) ; l'utilisateur doit d'abord changer le site des plongées                                                                                                                                                                                                                                                                                                | Si cascade souhaitée : tombstoner les plongées en même temps                     | Produit                                                                                      |
+| H-12 | Les tombstones sont purgées physiquement après **90 jours** (horizon de purge) ; un client dont le dernier pull est plus ancien refait une synchronisation complète avant tout push (D-12 d)                                                                                                                                                                                                                                      | Durée à ajuster ; sans purge, les tombstones s'accumulent (RGPD)                 | Tech + DPO                                                                                   |
+| H-13 | ~~Les dates sont affichées dans le fuseau de l'appareil qui consulte~~                                                                                                                                                                                                                                                                                                                                                            | —                                                                                | **Résolue par D-10** : `dive_events.utc_offset_minutes`                                      |
+| H-14 | Volume par plongeur : quelques centaines à quelques milliers de plongées. Les statistiques se calculent à la volée                                                                                                                                                                                                                                                                                                                | Au-delà : agrégats mensuels ou copie de `started_at` (D-08)                      | Tech                                                                                         |
+| H-15 | ~~Le niveau snapshot d'une participation peut référencer un niveau désactivé ; seul le niveau courant doit être actif~~                                                                                                                                                                                                                                                                                                           | —                                                                                | **Résolue par D-09** (révision : niveau fixé à la saisie, désactivé ou supérieur admis)      |
+| H-16 | En MVP, supprimer une plongée tombstone à la fois l'événement et la participation (le créateur est l'unique participant)                                                                                                                                                                                                                                                                                                          | Avec le partage : retirer sa participation sans toucher à l'événement des autres | Produit                                                                                      |
+| H-17 | Bornes des champs du détail : air -40–60 °C, eau en surface -5–45 °C, palier de sécurité 1–60 min et 0–20 m, bloc 0–30 L et 0–350 bar, combinaison 0–15 mm, lest 0–40 kg, O₂ 0–100 %, effectif 1–9999, étiquette 1–80 caractères, structure et zone 1–120 caractères                                                                                                                                                              | Ajuster les `CHECK` (migration)                                                  | Produit                                                                                      |
+| H-18 | Valeurs des listes fermées, dont la maquette ne montre qu'un exemple : météo `SUNNY` (Ensoleillé), `CLOUDY` (Nuageux), `OVERCAST` (Couvert), `RAIN` (Pluie) ; mer `CALM` (Calme), `SLIGHT` (Peu agitée), `MODERATE` (Agitée), `ROUGH` (Forte) ; courant `NONE` (Nul), `WEAK` (Faible), `MODERATE` (Moyen), `STRONG` (Fort) ; combinaison `WET` (Humide), `SEMI_DRY` (Semi-étanche), `DRY` (Étanche)                               | Modifier les `CHECK` et les unions avant la première saisie réelle (D-14)        | **Validée** (2026-11-17) : valeurs et libellés retenus tels quels                            |
 
 ## Décisions
 
@@ -218,6 +222,9 @@
 
 ### D-08 — Plongée découpée en événement partagé + participations
 
+> **Révisée par D-46** : le partage entre plongeurs passe par une proposition ; D-08 reste la
+> cible du mode club.
+
 - **Contexte** : objectif produit futur (clubs) : une plongée saisie par un plongeur apparaîtra dans
   le carnet de chaque membre inscrit de la palanquée ; site et date modifiables par le créateur
   seul, données personnelles (profondeur, durée…) corrigeables par chacun. E-Deep étant
@@ -299,7 +306,8 @@
     site n'est copié qu'une fois. On ne cherche pas à fusionner avec un site existant du nouveau
     propriétaire : la déduplication des sites reste une affaire d'UX (pas d'unicité sur le nom).
 
-    **Au passage au partage**, `fk_dive_events__creator_id` passera de `CASCADE` à `RESTRICT` :
+    **Au passage au partage** _(mode club seulement depuis D-46 : le partage entre plongeurs par
+    proposition garde `CASCADE`)_, `fk_dive_events__creator_id` passera de `CASCADE` à `RESTRICT` :
     filet de sécurité, sans perte de données. Un événement non transféré par oubli fera échouer la
     suppression du compte au lieu d'effacer silencieusement les plongées des autres. Les événements
     sans autre participation seront alors supprimés explicitement par le service avant le
@@ -997,6 +1005,169 @@ Révision du **2026-11-20** (authentification, `docs/plans/auth.md` §2 ; D36, D
   `CompleteDiver`. Le `down()` échoue tant qu'un profil incomplet existe.
 - **Réversibilité** : moyenne (le retour en `NOT NULL` exige de compléter les profils).
 
+### D-46 — Partage entre plongeurs par proposition pré-remplie (révise D-08)
+
+Révision du **2026-12-01** (connexions et propositions, `docs/plans/buddy-connections.md` ; D76
+d'`ARCHITECTURE.md`, qui amende D43). Décision du porteur.
+
+- **Contexte** : le modèle cible de D-08 (événement partagé, participations créées pour autrui avec
+  statut d'invitation et consentement propre, pull élargi, transfert RG-22, FK créateur en
+  `RESTRICT`) est lourd pour le besoin immédiat : « mon binôme retrouve la plongée qu'on a faite
+  ensemble sans tout ressaisir ».
+- **Options étudiées** :
+  - **D-08 tel quel** : une seule version de la plongée, mais consentement spécifique (données de
+    santé d'un tiers), pull élargi, exposition du site privé du créateur, transfert de propriété à
+    la suppression du compte ;
+  - **proposition pré-remplie** : le destinataire reçoit l'**événement** (date, heure, conditions,
+    site) et la palanquée filtrée, saisit **ses** mesures et enregistre une plongée à lui par le
+    `POST /api/dives` habituel.
+- **Décision** : proposition pré-remplie (table `dive_shares`, D-51). **Aucune donnée de
+  participation** (profondeur, durée, gaz, bloc, notes, observations, niveau) n'est transmise.
+  **D-08 n'est pas abandonnée** : elle reste la cible du **futur mode club**, où un directeur de
+  plongée saisit pour la palanquée.
+- **Conséquences** :
+  - l'invariant « un événement = une participation, celle de son créateur » (RG-17) reste vrai ;
+  - `fk_dive_events__creator_id` reste en `CASCADE` et RG-22 reste trivialement respectée ;
+  - le pull n'est pas élargi : chacun ne lit que ses événements ; le site du créateur n'est lu qu'à
+    l'ouverture d'une proposition, en lecture seule, par l'API ;
+  - aucun consentement spécifique : personne ne saisit la donnée de santé d'un tiers ;
+  - **pertes** par rapport à D-08 : une seule version de la plongée (le binôme garde une copie qui
+    peut diverger), la saisie par une personne pour toute la palanquée, la jointure native « même
+    plongée ». **Parade** : la provenance « Proposée par … » (`DiveDetail.sharedBy`, via
+    `dive_shares.result_event_id`).
+- **Réversibilité** : élevée. Le mode club ajoutera D-08 à côté ; les propositions acceptées restent
+  des plongées ordinaires.
+
+### D-47 — Connexion entre comptes : `diver_connections`, paire ordonnée
+
+- **Contexte** : décision du porteur. Un lien entre deux comptes, symétrique, avec demande puis
+  acceptation ; distinct des contacts privés (`buddies`, « binômes ») qui restent des données du
+  propriétaire.
+- **Options étudiées** :
+  - deux lignes par relation (une par sens) : la symétrie se maintient à la main (trigger ou
+    service), double écriture, risque de demi-relation ;
+  - **une ligne par paire, ordonnée** (`diver_a_id < diver_b_id`) : l'unicité de la paire est la PK ;
+  - statut `declined` conservé : garde une trace sans usage et complique la nouvelle demande ;
+  - connexion synchronisée (`SyncedEntity`, tombstones) : aucun usage hors ligne.
+- **Décision** : `diver_connections(diver_a_id, diver_b_id, status, requested_by_id, created_at, accepted_at)`,
+  PK `(a, b)`, `CHECK (a < b)`, FK `CASCADE` sur les deux, index sur `diver_b_id` (la PK couvre
+  `a`). `status IN ('pending','accepted')`, `requested_by_id IN (a, b)` (pas de FK propre : les deux
+  FK suffisent), `(status = 'accepted') = (accepted_at IS NOT NULL)`. **Refus, annulation et rupture
+  suppriment la ligne.** Table **non synchronisée** : ni `updated_at` ni `deleted_at`, suppression
+  physique, lecture et écriture en ligne seulement.
+- **Conséquences** : le service ordonne la paire avant toute lecture ou écriture ; « mes connexions »
+  = `WHERE diver_a_id = :me OR diver_b_id = :me` (PK + index). Deux demandes croisées convergent vers
+  une seule ligne acceptée. Quota : 20 demandes envoyées en attente au plus (service). Entrée par QR
+  ou lien : connexion acceptée directement (D-49).
+- **Réversibilité** : élevée (table additive).
+
+### D-48 — Pseudo et visibilité sur `divers` : `handle`, `discoverable`
+
+- **Contexte** : recherche d'un compte par pseudo exact, seulement si la cible l'autorise. Ni
+  recherche floue ni annuaire (minimisation).
+- **Options étudiées** : table `diver_handles` (1–1 sans attribut propre) ; `citext` (extension,
+  convention contraire à `accounts.email`) ; **colonnes sur `divers`**.
+- **Décision** : `divers.handle text NULL`, `CHECK (handle IS NULL OR handle ~ '^[a-z0-9_]{3,30}$')`,
+  `UNIQUE` ; normalisé par le service (`btrim` + `lower`), sans `citext`, comme `accounts.email`
+  (D-34) : la regex n'admet que des minuscules, la base refuse donc une valeur non normalisée.
+  `divers.discoverable boolean NOT NULL DEFAULT false`, `CHECK (NOT discoverable OR handle IS NOT NULL)`.
+  Pseudos réservés (`admin`, `support`, `edeep`…) : liste dans le service, pas en base.
+- **Conséquences** : l'index unique sert la recherche exacte. Ajout additif : `NULL` et `false`
+  pour les plongeurs existants, aucun remplissage. Le trigger `set_updated_at()` de `divers` s'applique.
+- **Réversibilité** : élevée.
+
+### D-49 — Code d'invitation HMAC versionné : `diver_invite_codes`
+
+- **Contexte** : un QR code et un lien d'invitation permanents, régénérables (décision du porteur),
+  réaffichables à tout moment.
+- **Options étudiées** :
+  - token aléatoire stocké en clair : fuite de la base = tous les QR ;
+  - token aléatoire, SHA-256 seul en base (comme les sessions, D-35) : impossible de réafficher le QR
+    sans le régénérer ;
+  - **token dérivé** `base64url(HMAC-SHA256(INVITE_TOKEN_KEY, diver_id || ':' || version))`, SHA-256
+    en base : recalculable par l'API, introuvable à partir de la base seule.
+- **Décision** : `diver_invite_codes(diver_id PK → divers CASCADE, version int NOT NULL DEFAULT 1 CHECK > 0, token_hash bytea NOT NULL UNIQUE CHECK octet_length = 32, issued_at timestamptz)`.
+  Le token n'est **jamais stocké** ; la résolution d'un token = `SHA-256(token)` puis lecture par
+  l'index unique. **Régénérer** = `version + 1`, nouveau hash, `issued_at = now()`. Création
+  **paresseuse** au premier affichage. Clé `INVITE_TOKEN_KEY` validée par `config/` (32 octets au
+  moins, D78).
+- **Conséquences** : changer la clé invalide **tous** les QR (documenté, assumé) ; une fuite de la
+  base ne donne aucun token valide. Pas de `created_at` : `issued_at` suffit.
+- **Réversibilité** : élevée.
+
+### D-50 — Blocages : `diver_blocks`
+
+- **Contexte** : se protéger d'une sollicitation non désirée, sans prévenir la personne bloquée.
+- **Décision** : `diver_blocks(blocker_id, blocked_id, created_at)`, PK, `CHECK (blocker_id <> blocked_id)`,
+  FK `CASCADE`, index sur `blocked_id`. Un blocage agit **dans les deux sens** (demande, entrée par
+  QR, recherche, propositions) et applique d'abord la rupture (RG-47). La personne bloquée reçoit la
+  même réponse que pour un inconnu (404 générique). Débloquer supprime la ligne et ne recrée rien.
+- **Conséquences** : chaque contrôle lit `EXISTS` dans les deux sens (PK et index). Non
+  synchronisée, suppression physique.
+- **Réversibilité** : élevée.
+
+### D-51 — Propositions de plongée : `dive_shares` et rapprochement transactionnel
+
+- **Contexte** : D-46. Une proposition par (événement source, destinataire), visible dans une boîte
+  in-app avec badge (D79).
+- **Options étudiées** : copie des données de l'événement dans la proposition (snapshot : se
+  désynchronise d'une correction de l'expéditeur, et duplique des données de lieu) ; `sender_id`
+  stocké (dépend de `source_event_id`, violation 3FN) ; création asynchrone (file, worker : aucune
+  infrastructure) ; **ligne d'état sans copie, rapprochée dans la transaction d'écriture**.
+- **Décision** :
+  - `dive_shares(id uuidv7(), source_event_id → dive_events CASCADE, recipient_id → divers CASCADE, status, result_event_id → dive_events SET NULL, created_at, responded_at)` ;
+  - `status IN ('pending','accepted','declined')` ; `CHECK (result_event_id IS NULL OR status = 'accepted')` ;
+    `CHECK ((status = 'pending') = (responded_at IS NULL))` ; `UNIQUE (source_event_id, recipient_id)` ;
+  - index partiel `(recipient_id, created_at) WHERE status = 'pending'` (boîte, badge), index
+    `(recipient_id)` (FK `CASCADE` sur toutes les lignes, comme `idx_consents__diver_id`), index
+    partiel `(result_event_id) WHERE result_event_id IS NOT NULL` (FK `SET NULL`, `sharedBy`) ;
+  - **pas de `sender_id`** : `dive_events.creator_id` (3FN) ; **aucune donnée copiée** : le
+    pré-remplissage est lu dans l'événement source à l'ouverture ;
+  - **rapprochement dans `upsertDiveIn`**, même transaction (RG-51) : insertion des propositions
+    manquantes en `pending` (`ON CONFLICT DO NOTHING`), suppression des `pending` sans destinataire
+    voulu, jamais de changement d'une `accepted` ou d'une `declined` (un refus n'est pas recréé) ;
+    une plongée issue d'une proposition ne propose rien au créateur de la source ni aux autres
+    destinataires de cette source ;
+  - **acceptation** par `POST /api/dives` avec `fromShareId`, dans la transaction de l'écriture,
+    idempotente avec le rejeu existant (D29, RG-54). Machine à états : `pending → accepted` ou
+    `pending → declined`, terminaux.
+- **Conséquences** : une proposition dont la source est tombstonée disparaît de la boîte (filtre
+  `e.deleted_at IS NULL`) puis part avec la purge de l'événement (D-12 c, cascade). Table non
+  synchronisée. Une suppression de compte emporte les propositions reçues (cascade) et envoyées
+  (cascade des événements) ; un `result_event_id` passe à `NULL`. `deleteAccountIn` ne change pas.
+- **Réversibilité** : élevée (table additive ; la colonne `fromShareId` du contrat est facultative
+  pour le serveur précédent : ajout d'abord côté API).
+
+### D-52 — Palanquée pré-remplie filtrée (minimisation)
+
+- **Contexte** : la palanquée de l'expéditeur est faite de **ses** contacts privés : noms saisis par
+  lui, données de tiers (D-05, D-07).
+- **Options étudiées** : transmettre toute la palanquée (fuite de données de tiers vers un autre
+  compte) ; ne transmettre que l'expéditeur (perd les autres binômes communs) ; **l'expéditeur plus
+  les membres reliés à un compte lui-même connecté (accepté) au destinataire**.
+- **Décision** : dernière option (RG-52), avec le nom tiré du **profil** du membre (pas du contact
+  de l'expéditeur), hors blocage. Pas de niveau déclaré, pas de membre non relié.
+- **Conséquences** : le destinataire ne découvre aucune personne qu'il ne connaît pas déjà sur
+  E-Deep. Le pré-remplissage associe chaque membre au contact du destinataire relié à ce compte,
+  ou en crée un (`POST /api/connections/:diverId/contact`).
+- **Réversibilité** : élevée (règle de service).
+
+### D-53 — Lien contact ↔ compte : connexion acceptée, écrit par le serveur seulement
+
+- **Contexte** : `buddies.linked_diver_id` existe (D-05, RG-06) sans route d'écriture ;
+  `BuddiesService.upsertIn` (primitive de synchronisation) l'accepte d'un client en ne vérifiant
+  que l'existence du compte.
+- **Décision** : `linked_diver_id` ne s'écrit que si une **connexion acceptée** existe avec ce
+  plongeur (RG-45), et seulement par les routes `PUT /api/buddies/:id/link` et
+  `POST /api/connections/:diverId/contact`. La synchronisation (`upsertIn`, push mobile) **conserve
+  la valeur serveur** : un appareil hors ligne ne peut ni poser ni rétablir un lien rompu. Rompre
+  ou bloquer remet le lien à `NULL` des deux côtés (RG-47), ce qui fait avancer `updated_at` et
+  remonte dans la synchro.
+- **Conséquences** : amende H-05 et RG-10 : lier un contact ne donne toujours **aucun accès** au
+  carnet du propriétaire, mais un contact relié dans une palanquée déclenche une proposition
+  (D-51) à l'initiative du propriétaire. Aucun changement de schéma (contraintes de D-05 inchangées).
+- **Réversibilité** : élevée.
+
 ## Dénormalisations et snapshots
 
 | Donnée copiée                    | Où                    | Type                             | Mécanisme                                                                                                                                                                         |
@@ -1029,6 +1200,11 @@ consommés, ni l'heure de sortie, ni le % O₂ d'Air ou de Nitrox ne sont stock�
 | Effacement du compte (MVP ; cible RG-22 avec le partage)                                      | divers (+ cascade) ; cible : dive_participations, dive_sites, dive_events avant le `DELETE`                                                                        | 1 transaction                                                                              | OK en MVP ; cible : 1 requête par événement partagé (désignation, copie du site, repointage)                |
 | Détail de plongée `/dives/:id` (en-tête, KPI, Déroulé, Équipement, Conditions, Site, mention) | dive_events ⋈ dive_participations ⋈ dive_sites ⋈ certification_levels                                                                                              | 1 (PK de l'événement + `diver_id`)                                                         | OK : toutes les nouvelles colonnes sont sur les tables déjà jointes                                         |
 | Détail : Palanquée (niveau des membres) et Notes (espèces)                                    | dive_buddies ⋈ buddies ⟕ certification_levels ; dive_observations                                                                                                  | 2 (par `participation_id`)                                                                 | OK, PK `dive_buddies` et `dive_observations` (colonne `participation_id` en tête)                           |
+| Connexions `/buddies` (acceptées, reçues, envoyées, contact relié)                            | diver_connections ⋈ divers ; buddies (contact vivant relié)                                                                                                        | 2 (`a = :me OR b = :me`, puis contacts par `(owner_id, linked_diver_id)`)                  | OK : PK + `idx_diver_connections__diver_b_id` ; `uq_buddies__owner_id_linked_diver_id`                      |
+| Recherche par pseudo, aperçu d'invitation                                                     | divers (`uq_divers__handle`) ou diver_invite_codes (`uq_diver_invite_codes__token_hash`) ⋈ divers ; diver_blocks ; diver_connections                               | 1 + 2 `EXISTS` (blocage dans les deux sens, connexion)                                     | OK : index uniques, PK                                                                                      |
+| Boîte `/notifications` et badge                                                               | dive_shares ⋈ dive_events ⋈ dive_sites ⋈ divers (expéditeur)                                                                                                       | 1 liste, 1 `COUNT`                                                                         | OK : `idx_dive_shares__recipient_id_created_at_pending`, jointures par PK                                   |
+| Rapprochement à l'écriture d'une plongée                                                      | buddies (palanquée) ; diver_connections ; diver_blocks ; dive_shares                                                                                               | 3 à 4 dans la transaction d'écriture                                                       | OK : palanquée de quelques membres ; `uq_dive_shares__source_event_id_recipient_id`                         |
+| Détail : « Proposée par … »                                                                   | dive_shares ⋈ dive_events (source) ⋈ divers                                                                                                                        | 1                                                                                          | OK : `idx_dive_shares__result_event_id`                                                                     |
 | Liste « Mes plongées » (`DiveSummary`)                                                        | inchangées                                                                                                                                                         | inchangées                                                                                 | OK : aucune nouvelle colonne lue (D-25, poids de la liste)                                                  |
 
 Le payload `GET /api/dashboard` se construit en ~7 requêtes indexées. Le découpage D-08 ajoute une
@@ -1054,7 +1230,9 @@ Données de plongée absentes des sources, **non ajoutées** :
 5. ~~**Authentification** : email, fournisseur, rôles (admin du backoffice) ? (H-03)~~ : résolue
    par D-34 à D-37 (et D33 à D45 d'`ARCHITECTURE.md`) : email et mot de passe sans fournisseur
    tiers, rôles `diver`, `support`, `admin`, staff sans plongeur et avec TOTP, bêta sans email.
-6. **Notifications** (cloche avec pastille) : quel contenu ? (invitations à une plongée partagée ?)
+6. ~~**Notifications** (cloche avec pastille) : quel contenu ?~~ : en partie résolue par D-51 et D79
+   d'`ARCHITECTURE.md` : boîte in-app des propositions en attente, badge = leur nombre. Pas
+   d'e-mail ni de push.
 7. **Recherche** : sur quoi (sites, notes, binômes) ? Déterminera `pg_trgm` ou plein texte.
 8. ~~**`stats.mainArea`**~~ : résolue par D-20 (`dive_sites.area`, zone la plus fréquente
    calculée).
@@ -1065,7 +1243,9 @@ Données de plongée absentes des sources, **non ajoutées** :
     consentement pour être lié ? Le même consentement servira à l'invitation (D-08). (H-05)~~ :
     fermée par D43 d'`ARCHITECTURE.md` et le modèle cible de D-08 : aucune route ne cherche ni ne
     lie un compte tant que le partage n'existe pas ; le lien exigera le consentement du compte
-    lié, et son moyen (pseudo, email, QR code) sera choisi avec la feature partage.
+    lié, et son moyen (pseudo, email, QR code) sera choisi avec la feature partage. _Choisi le
+    2026-12-01 : QR code ou lien d'invitation, pseudo exact (D-47 à D-49), lien exigeant une
+    connexion acceptée (D-53)._
 12. **Filtres de période de la carte** : portent-ils sur la date des plongées (hypothèse retenue) ?
 13. **Avatar** : URL externe ou fichier uploadé (table `media`, stockage objet) ?
 14. **Carte** : Leaflet ou MapLibre GL ? (sans impact sur le schéma)
@@ -1085,14 +1265,27 @@ Données de plongée absentes des sources, **non ajoutées** :
     couvrent pas la suppression.
 20. **Mise à jour d'un client périmé** (D-22) : comment la PWA signale-t-elle qu'elle doit se mettre
     à jour avant de pousser (version de protocole, code d'erreur dédié) ?
+21. ~~**Notice de confidentialité** (DPO)~~ : à mettre à jour pour la finalité « mise en relation »
+    (D-46 à D-53) avant la mise en production des connexions (porteur, 2026-12-01).
+22. ~~**Site d'une proposition**~~ : région, localité, zone, position et type du site de
+    l'expéditeur sont repris à la création du site du destinataire (`DiveWriteSite.details`,
+    accepté avec `isNew` seulement ; porteur, 2026-12-01). Le site créé est privé (Q1), sans lien
+    avec celui de l'expéditeur.
+23. ~~**Contact relié sans nom de famille**~~ : le nom est demandé à l'écran quand le profil n'en a
+    pas (porteur, 2026-12-01) ; `buddies.last_name` reste obligatoire, aucune valeur de
+    remplacement (D-05 : le contact porte les noms choisis par son propriétaire).
 
 ## Évolutions prévisibles
 
-- **Partage de plongées entre membres d'un club** (D-08) : statut d'invitation sur la participation
+- **Partage de plongées entre membres d'un club** (D-08, **mode club** ; le partage entre plongeurs
+  passe par les propositions depuis D-46) : statut d'invitation sur la participation
   avec consentement, pull élargi aux événements créés par d'autres (et exposition ou snapshot du site
   privé du créateur), clubs et rôles, transfert de propriété de l'événement et copie du site à la
   suppression du compte du créateur (RG-22), puis passage de `fk_dive_events__creator_id` en
   `RESTRICT`.
+- **Connexions et propositions** (D-47 à D-51) : notification par e-mail (lot e-mail) ou push
+  (app mobile) ; synchronisation des connexions si l'app mobile les affiche hors ligne (il faudrait
+  alors des tombstones) ; liste « propositions envoyées » pour l'expéditeur.
 - **Plusieurs certifications par plongeur** : `diver_certifications` (D-09).
 - **Catalogue partagé de sites** : `catalog_sites` (backoffice) + `dive_sites.catalog_site_id`
   nullable ; PostGIS devient pertinent (recherche de proximité, déduplication) (D-01).

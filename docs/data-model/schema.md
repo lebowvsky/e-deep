@@ -18,6 +18,12 @@
 > `sessions`, `consents` et `auth_events` (migrations `CreateAuthSchema`, `AddAccountCreatedAuthEvent`,
 > `AddStaffTotp`) et rend `divers.last_name` et `divers.certification_level_id` facultatifs
 > (`AllowIncompleteDiverProfile`).
+> **Évolution du 2026-12-01** (mode évolution, D-46 à D-53) : connexions entre plongeurs et
+> propositions de plongée (`docs/plans/buddy-connections.md`, D76 à D80 d'`ARCHITECTURE.md`).
+> Elle ajoute `divers.handle` et `divers.discoverable`, les tables `diver_invite_codes`,
+> `diver_connections`, `diver_blocks` (migration `AddDiverConnections`) et `dive_shares`
+> (`AddDiveShares`), toutes **non synchronisées** ; RG-44 à RG-55, RG-06 et RG-10 amendées. Statut :
+> **planifiée** (aucune migration écrite).
 > Décisions, hypothèses (`H-xx`) et questions ouvertes : voir `decisions.md`.
 
 Périmètre : ce que les écrans et le code montrent aujourd'hui (dashboard + contrat
@@ -128,6 +134,23 @@ Colonne **PII** : `P` = donnée personnelle, `S` = donnée de santé (RGPD art. 
 | Événement d'auth        | account_id                  | Compte concerné (aucun si supprimé ou inconnu)                  | réf. Compte                          | non          | non                     | —          | D-37                                                        |
 | Événement d'auth        | type                        | Type d'événement de sécurité                                    | liste fermée (D-37)                  | oui          | non                     | —          | D40 (`ARCHITECTURE.md`)                                     |
 | Événement d'auth        | occurred_at                 | Instant                                                         | date-heure                           | oui          | non                     | P          | D-37                                                        |
+| Plongeur                | handle                      | Pseudo unique, recherche exacte                                 | texte `[a-z0-9_]{3,30}`              | non          | oui                     | P          | D-48 ; décision du porteur                                  |
+| Plongeur                | discoverable                | Trouvable par son pseudo                                        | booléen (faux par défaut)            | oui          | non                     | —          | D-48                                                        |
+| Code d'invitation       | diver_id                    | Plongeur qui invite (un code par plongeur)                      | réf. Plongeur                        | oui          | oui                     | —          | D-49                                                        |
+| Code d'invitation       | version                     | Génération du code (régénérer = +1)                             | entier > 0                           | oui          | non                     | —          | D-49                                                        |
+| Code d'invitation       | token_hash                  | SHA-256 du token du QR (token jamais stocké)                    | octets (32)                          | oui          | oui                     | —          | D-49                                                        |
+| Code d'invitation       | issued_at                   | Émission de la version courante                                 | date-heure                           | oui          | non                     | —          | D-49                                                        |
+| Connexion               | diver_a_id, diver_b_id      | Les deux plongeurs, paire ordonnée (`a < b`)                    | réf. Plongeur ×2                     | oui          | couple                  | P          | D-47                                                        |
+| Connexion               | status                      | Demande en attente ou acceptée                                  | pending \| accepted                  | oui          | non                     | P          | D-47                                                        |
+| Connexion               | requested_by_id             | Plongeur qui a demandé (l'un des deux)                          | réf. Plongeur                        | oui          | non                     | P          | D-47                                                        |
+| Connexion               | accepted_at                 | Date de l'acceptation                                           | date-heure                           | si acceptée  | non                     | P          | D-47                                                        |
+| Blocage                 | blocker_id, blocked_id      | Qui bloque qui                                                  | réf. Plongeur ×2                     | oui          | couple                  | P          | D-50                                                        |
+| Proposition             | id                          | Identifiant                                                     | uuid (serveur)                       | oui          | oui                     | —          | D-51                                                        |
+| Proposition             | source_event_id             | Plongée de l'expéditeur (l'expéditeur = son créateur)           | réf. Événement                       | oui          | avec `recipient_id`     | —          | D-51                                                        |
+| Proposition             | recipient_id                | Connexion à qui la plongée est proposée                         | réf. Plongeur                        | oui          | avec `source_event_id`  | P          | D-51                                                        |
+| Proposition             | status                      | En attente, acceptée, refusée                                   | pending \| accepted \| declined      | oui          | non                     | P          | D-51                                                        |
+| Proposition             | result_event_id             | Plongée enregistrée par le destinataire en l'acceptant          | réf. Événement                       | non          | non                     | —          | D-51 ; « Proposée par … »                                   |
+| Proposition             | responded_at                | Date de la réponse                                              | date-heure                           | si répondue  | non                     | P          | D-51                                                        |
 
 **Champs techniques.** Tables synchronisées (`dive_sites`, `dive_events`, `dive_participations`,
 `buddies`) : `created_at`, `updated_at` (horodatage **serveur**, curseur de synchronisation),
@@ -136,6 +159,9 @@ Colonne **PII** : `P` = donnée personnelle, `S` = donnée de santé (RGPD art. 
 `auth_events` n'ont que leurs dates métier (`granted_at` / `withdrawn_at`, `occurred_at`). Les tables
 de l'authentification ne sont **pas synchronisées** : elles ne sont lues et écrites qu'en ligne par
 l'API, et aucune n'entre dans le pull. `dive_buddies.owner_id` est une copie technique servant aux FK composites (D-04).
+Les tables des connexions et des propositions (`diver_invite_codes`, `diver_connections`,
+`diver_blocks`, `dive_shares`) ne sont **pas synchronisées** non plus (D-47) : ni `updated_at` ni
+`deleted_at`, suppression physique ; elles ont `created_at` (`issued_at` pour les codes).
 `dive_observations` n'a aucun horodatage : comme la palanquée, elle est synchronisée avec sa
 participation (D-19).
 
@@ -190,7 +216,8 @@ supprimés.
   _(décision utilisateur Q2)_
 - **RG-06** — Un binôme peut être lié à au plus un compte E-Deep, qui n'est jamais son propriétaire ;
   un compte peut être lié depuis 0 à n contacts (de propriétaires différents). Un même propriétaire
-  ne lie un compte donné qu'à un seul de ses contacts vivants. _(Q2 ; unicité : hypothèse H-05)_
+  ne lie un compte donné qu'à un seul de ses contacts vivants. Le lien exige une connexion acceptée
+  (RG-45). _(Q2 ; unicité : hypothèse H-05)_
 - **RG-07** _(révisée par D-08)_ — Une participation compte 0 à n binômes, tous contacts du plongeur
   participant ; un binôme accompagne 0 à n participations. _(« 0 » : hypothèse H-08)_
 - **RG-08** — Le mélange d'une participation est l'un de : Air, Nitrox 32, Nitrox 36, Autre.
@@ -198,8 +225,9 @@ supprimés.
 - **RG-09** — Profondeur maximale et durée sont strictement positives ; la visibilité est positive ou
   nulle ; latitude ∈ [-90, 90], longitude ∈ [-180, 180] ; décalage UTC ∈ [-720, 840] minutes.
   _(bornes : hypothèse H-10 ; décalage : D-10)_
-- **RG-10** — Lier un binôme à un compte ne donne à ce compte **aucun accès** aux plongées du
-  propriétaire. _(hypothèse H-05)_
+- **RG-10** _(amendée par D-53)_ — Lier un binôme à un compte ne donne à ce compte **aucun accès**
+  aux plongées du propriétaire. Un contact relié présent dans une palanquée déclenche seulement une
+  proposition pré-remplie, sans donnée de participation (RG-51). _(hypothèse H-05)_
 - **RG-11** — La suppression d'un site, d'une plongée (événement + participation) ou d'un binôme par
   le plongeur est logique (tombstone) jusqu'à la purge ; la suppression du compte efface
   physiquement toutes ses données, sous réserve de RG-22 pour les événements partagés.
@@ -295,6 +323,42 @@ supprimés.
 - **RG-43** _(D-38)_ — Un plongeur peut exister sans nom ni niveau (inscription minimale) ; le carnet
   ne lui est ouvert qu'une fois le niveau saisi et le consentement santé donné à la version courante.
   Une participation a toujours un niveau (RG-18).
+- **RG-44** _(D-47)_ — Une connexion relie deux plongeurs distincts, une seule fois quel que soit le
+  sens (paire ordonnée) ; un plongeur a 0 à n connexions. Elle est `pending` (demandée par l'un des
+  deux) puis `accepted`. Refuser, annuler ou rompre la supprime ; il n'y a pas d'état refusé.
+- **RG-45** _(D-53)_ — Un contact n'est relié à un compte (`linked_diver_id`) que si son
+  propriétaire a une connexion **acceptée** avec ce compte, et seulement par le serveur ; la
+  synchronisation conserve la valeur serveur.
+- **RG-46** _(D-49, D-50)_ — Ouvrir le lien ou scanner le QR d'un plongeur crée une connexion
+  acceptée (ou fait passer une demande en attente en `accepted`), après confirmation à l'écran.
+  Refusé, sans distinction, pour un code inconnu, régénéré, à soi ou en cas de blocage.
+- **RG-47** _(D-47, D-50, D-51)_ — Rompre, refuser ou annuler une connexion, ou bloquer, remet à
+  `NULL` le `linked_diver_id` des contacts des **deux** plongeurs qui pointent l'autre, supprime les
+  propositions **en attente** dans les deux sens et supprime la connexion, dans une transaction.
+- **RG-48** _(D-50)_ — Un blocage empêche, dans les deux sens, la demande, l'entrée par QR,
+  l'apparition dans la recherche et les propositions. La personne bloquée n'est jamais prévenue.
+- **RG-49** _(D-48)_ — Un plongeur a 0 ou 1 pseudo, unique, de 3 à 30 caractères `[a-z0-9_]` après
+  normalisation (`btrim` + minuscules), hors pseudos réservés. Il n'est trouvable (`discoverable`,
+  faux par défaut) que s'il a un pseudo, et seulement par correspondance exacte.
+- **RG-50** _(D-49)_ — Un plongeur a 0 ou 1 code d'invitation, créé au premier affichage ; le
+  régénérer invalide le précédent.
+- **RG-51** _(D-51)_ — À chaque écriture d'une plongée, dans la même transaction, les propositions
+  en attente sont rapprochées des contacts vivants de la palanquée reliés à une connexion acceptée,
+  sans blocage : ajout des manquantes, suppression de celles en attente sans destinataire. Une
+  proposition acceptée ou refusée n'est jamais modifiée ni recréée. Une plongée issue d'une
+  proposition ne propose rien au créateur de la source ni à ses autres destinataires. Une
+  proposition concerne un événement source et un destinataire, au plus une fois.
+- **RG-52** _(D-52)_ — Une proposition transmet l'événement (date, heure, conditions, site) et une
+  palanquée réduite à l'expéditeur et aux membres reliés à un compte connecté au destinataire ;
+  jamais de donnée de participation ni de contact privé non relié.
+- **RG-53** _(D-51)_ — Une proposition dont l'événement source est supprimé n'est plus visible ;
+  elle disparaît avec la purge de l'événement.
+- **RG-54** _(D-51)_ — Accepter une proposition, c'est enregistrer sa propre plongée
+  (`POST /api/dives` avec `fromShareId`) : la proposition passe en `accepted` et désigne la plongée
+  créée, dans la même transaction. Refuser la passe en `declined`. Les deux sont définitifs.
+- **RG-55** _(D-51, D-07)_ — La suppression d'un compte efface ses connexions, blocages, code
+  d'invitation, propositions reçues et envoyées ; une plongée issue d'une proposition reste dans le
+  carnet de son auteur, sans provenance si l'expéditeur a disparu.
 
 ## 3. MCD (notation Merise)
 
@@ -311,6 +375,8 @@ flowchart LR
   SESSION["<b>SESSION</b><br/># id<br/>empreinte_token<br/>audience<br/>vu_le<br/>expire_le"]
   CONSENTEMENT["<b>CONSENTEMENT</b><br/># id<br/>finalité<br/>version<br/>accordé_le<br/>retiré_le"]
   EVENEMENT_AUTH["<b>ÉVÉNEMENT D'AUTH</b><br/># id<br/>type<br/>survenu_le"]
+  CODE_INVITATION["<b>CODE D'INVITATION</b><br/>version<br/>empreinte_token<br/>émis_le"]
+  PROPOSITION["<b>PROPOSITION</b><br/># id<br/>statut<br/>créée_le<br/>répondue_le"]
 
   DETENIR(["DÉTENIR"])
   REPERER(["REPÉRER"])
@@ -328,6 +394,12 @@ flowchart LR
   OUVRIR(["OUVRIR"])
   CONSENTIR(["CONSENTIR"])
   TRACER(["TRACER"])
+  CONNECTER(["SE CONNECTER À<br/>statut, demandeur,<br/>créée_le, acceptée_le"])
+  BLOQUER(["BLOQUER<br/>créé_le"])
+  INVITER(["INVITER PAR"])
+  PROPOSER(["PROPOSER"])
+  ADRESSER(["ÊTRE ADRESSÉE À"])
+  RESULTER(["ABOUTIR À"])
 
   NIVEAU ---|"0,n"| DETENIR
   DETENIR ---|"0,1"| PLONGEUR
@@ -361,6 +433,18 @@ flowchart LR
   CONSENTIR ---|"1,1"| CONSENTEMENT
   COMPTE ---|"0,n"| TRACER
   TRACER ---|"0,1"| EVENEMENT_AUTH
+  PLONGEUR ---|"0,n"| CONNECTER
+  CONNECTER ---|"0,n"| PLONGEUR
+  PLONGEUR ---|"0,n"| BLOQUER
+  BLOQUER ---|"0,n"| PLONGEUR
+  PLONGEUR ---|"0,1"| INVITER
+  INVITER ---|"1,1"| CODE_INVITATION
+  EVENEMENT ---|"0,n"| PROPOSER
+  PROPOSER ---|"1,1"| PROPOSITION
+  PLONGEUR ---|"0,n"| ADRESSER
+  ADRESSER ---|"1,1"| PROPOSITION
+  EVENEMENT ---|"0,1"| RESULTER
+  RESULTER ---|"0,1"| PROPOSITION
 ```
 
 | Association                                      | Cardinalités                        | RG                                                              |
@@ -381,6 +465,12 @@ flowchart LR
 | OUVRIR (compte–session)                          | Compte 0,n · Session 1,1            | RG-40                                                           |
 | CONSENTIR (plongeur–consentement)                | Plongeur 0,n · Consentement 1,1     | RG-41 (un seul vivant par finalité)                             |
 | TRACER (compte–événement d'auth)                 | Compte 0,n · Événement d'auth 0,1   | RG-42                                                           |
+| SE CONNECTER À (plongeur–plongeur, réflexive)    | Plongeur 0,n · Plongeur 0,n         | RG-44 ; porteuse (statut, demandeur, dates)                     |
+| BLOQUER (plongeur–plongeur, réflexive orientée)  | Plongeur 0,n · Plongeur 0,n         | RG-48                                                           |
+| INVITER PAR (plongeur–code d'invitation)         | Plongeur 0,1 · Code 1,1             | RG-50 ; entité faible (identifiée par le plongeur)              |
+| PROPOSER (événement source–proposition)          | Événement 0,n · Proposition 1,1     | RG-51 ; l'expéditeur est le créateur de l'événement             |
+| ÊTRE ADRESSÉE À (plongeur–proposition)           | Plongeur 0,n · Proposition 1,1      | RG-51 (une par événement source et destinataire)                |
+| ABOUTIR À (événement résultat–proposition)       | Événement 0,1 · Proposition 0,1     | RG-54 (seulement si acceptée)                                   |
 
 **Observation : entité faible.** OBSERVATION n'a pas d'existence propre : elle est identifiée
 relativement à sa participation (`# rang` + identifiant de PARTICIPATION), disparaît avec elle et
@@ -402,7 +492,19 @@ clé candidate (`UNIQUE`, RG-16).
 un compte staff n'a pas de plongeur, et le futur pull du plongeur ne transportera jamais
 d'empreinte de mot de passe. SESSION, CONSENTEMENT et ÉVÉNEMENT D'AUTH ne sont pas synchronisés.
 
+**Connexions et propositions (D-46 à D-53).** SE CONNECTER À est une association réflexive
+**symétrique** porteuse de données : son identifiant est la paire non ordonnée, matérialisée par
+une paire ordonnée (`a < b`, D-47). BLOQUER est réflexive **orientée**. CODE D'INVITATION est une
+entité faible du plongeur (pas d'identifiant propre). PROPOSITION est une entité, pas une
+association porteuse ÉVÉNEMENT–PLONGEUR, parce qu'elle a un identifiant référencé par l'URL et une
+troisième association (ABOUTIR À). L'expéditeur n'est pas une association : il se déduit de
+PROPOSER puis CRÉER (3FN).
+
 **Redondances vérifiées.**
+
+- SE CONNECTER À et CORRESPONDRE À : pas de redondance. La connexion relie deux comptes et appartient
+  aux deux ; le lien d'un contact appartient à son propriétaire et peut ne pas exister alors que la
+  connexion existe. RG-45 impose seulement que le second n'existe pas sans la première.
 
 - PLONGEUR → ÉVÉNEMENT → SITE et PLONGEUR → SITE : pas de redondance (un site existe sans
   événement, REPÉRER porte la propriété). La cohérence « le site est celui du créateur » est imposée
@@ -421,7 +523,8 @@ d'empreinte de mot de passe. SESSION, CONSENTEMENT et ÉVÉNEMENT D'AUTH ne sont
 
 ```
 certification_levels(**id**, agency, code, label, rank, is_active, created_at, updated_at)
-divers(**id**, first_name, last_name, #certification_level_id, avatar_url, created_at, updated_at)
+divers(**id**, first_name, last_name, #certification_level_id, avatar_url, handle, discoverable,
+            created_at, updated_at)
 dive_sites(**id**, #owner_id, name, locality, region, area, latitude, longitude,
             type, depth_min_m, depth_max_m, access_notes, created_via, #merged_into_id,
             created_at, updated_at, deleted_at)
@@ -442,6 +545,11 @@ accounts(**id**, #diver_id, email, password_hash, role, email_verified_at, passw
 sessions(**id**, #account_id, token_hash, audience, created_at, last_seen_at, expires_at)
 consents(**id**, #diver_id, purpose, policy_version, granted_at, withdrawn_at)
 auth_events(**id**, #account_id, type, occurred_at)
+diver_invite_codes(**#diver_id**, version, token_hash, issued_at)
+diver_connections(**#diver_a_id, #diver_b_id**, status, #requested_by_id, created_at, accepted_at)
+diver_blocks(**#blocker_id, #blocked_id**, created_at)
+dive_shares(**id**, #source_event_id, #recipient_id, status, #result_event_id, created_at,
+            responded_at)
 ```
 
 - `dive_events.(creator_id, site_id)` → `dive_sites.(owner_id, id)`.
@@ -455,6 +563,11 @@ auth_events(**id**, #account_id, type, occurred_at)
 - `dive_observations.participation_id` → `dive_participations.id` (entité faible, D-19).
 - `accounts.diver_id` → `divers.id` (`UNIQUE`, nullable : compte staff) ; `consents.diver_id` →
   `divers.id` ; `sessions.account_id` et `auth_events.account_id` (nullable) → `accounts.id`.
+- `diver_invite_codes.diver_id`, `diver_connections.diver_a_id` / `diver_b_id`,
+  `diver_blocks.blocker_id` / `blocked_id`, `dive_shares.recipient_id` → `divers.id`.
+  `diver_connections.requested_by_id` n'a pas de FK propre : `CHECK (requested_by_id IN (a, b))`,
+  les deux FK suffisent.
+- `dive_shares.source_event_id` et `dive_shares.result_event_id` (nullable) → `dive_events.id`.
 
 **Normalisation.**
 
@@ -481,6 +594,13 @@ auth_events(**id**, #account_id, type, occurred_at)
   dépend de `participation_id` seul (2FN, BCNF).
 - Conditions sur l'événement (D-13) : elles dépendent de la plongée (un instant sur un site), pas
   du site seul (la météo change) ni du plongeur. `area` dépend du site (D-20).
+- **Connexions et propositions** : `diver_connections` (clé `(a, b)`) : `status`,
+  `requested_by_id`, `accepted_at` dépendent de la paire entière (BCNF). `dive_shares` a deux clés
+  candidates (`id`, `(source_event_id, recipient_id)`) ; l'expéditeur dépend de `source_event_id`
+  seul et n'est donc **pas** stocké (sinon violation 3FN/2FN). Aucune donnée de l'événement n'est
+  copiée (pas de snapshot, D-51). `diver_invite_codes` : `token_hash` dépend de `(diver_id, version)`
+  et de la clé serveur, il est stocké comme clé de recherche (clé candidate `UNIQUE`), pas comme
+  donnée dérivée lue.
 - Anomalies sur `dive_participations` / `dive_events` : un site peut exister sans événement ; changer
   la date d'une plongée = 1 UPDATE sur l'événement ; changer de niveau ne réécrit pas l'historique ;
   supprimer la dernière participation d'un site ne supprime pas le site.
@@ -506,6 +626,14 @@ erDiagram
   divers ||--o{ consents : "consent"
   accounts ||--o{ sessions : "ouvre"
   accounts |o--o{ auth_events : "trace"
+  divers ||--o| diver_invite_codes : "invite par"
+  divers ||--o{ diver_connections : "connexion (a)"
+  divers ||--o{ diver_connections : "connexion (b)"
+  divers ||--o{ diver_blocks : "bloque"
+  divers ||--o{ diver_blocks : "est bloqué"
+  dive_events ||--o{ dive_shares : "est proposé"
+  divers ||--o{ dive_shares : "reçoit"
+  dive_events |o--o| dive_shares : "résulte de"
 
   certification_levels {
     uuid id PK
@@ -523,6 +651,8 @@ erDiagram
     text last_name
     uuid certification_level_id FK
     text avatar_url
+    text handle UK
+    boolean discoverable
     timestamptz created_at
     timestamptz updated_at
   }
@@ -649,106 +779,151 @@ erDiagram
     text type
     timestamptz occurred_at
   }
+  diver_invite_codes {
+    uuid diver_id PK, FK
+    integer version
+    bytea token_hash UK
+    timestamptz issued_at
+  }
+  diver_connections {
+    uuid diver_a_id PK, FK
+    uuid diver_b_id PK, FK
+    text status
+    uuid requested_by_id
+    timestamptz created_at
+    timestamptz accepted_at
+  }
+  diver_blocks {
+    uuid blocker_id PK, FK
+    uuid blocked_id PK, FK
+    timestamptz created_at
+  }
+  dive_shares {
+    uuid id PK
+    uuid source_event_id FK, UK
+    uuid recipient_id FK, UK
+    text status
+    uuid result_event_id FK
+    timestamptz created_at
+    timestamptz responded_at
+  }
 ```
 
 ### Types et colonnes
 
-| Table                   | Colonne                     | Type PG        | Null | Défaut              | Note                                                                                                      |
-| ----------------------- | --------------------------- | -------------- | ---- | ------------------- | --------------------------------------------------------------------------------------------------------- |
-| certification_levels    | id                          | uuid           | non  | `uuidv7()`          | référentiel serveur (D-09)                                                                                |
-| certification_levels    | agency, code                | text           | non  | —                   | 1..40 caractères non blancs ; `UNIQUE (agency, code)`                                                     |
-| certification_levels    | label                       | text           | non  | —                   | 1..120 caractères non blancs                                                                              |
-| certification_levels    | rank                        | smallint       | non  | —                   | `> 0`                                                                                                     |
-| certification_levels    | is_active                   | boolean        | non  | `true`              |                                                                                                           |
-| divers                  | id                          | uuid           | non  | `uuidv7()`          | créé en ligne à l'inscription (D-02)                                                                      |
-| divers                  | first_name                  | text           | non  | —                   | `char_length(btrim(x)) BETWEEN 1 AND 100`                                                                 |
-| divers                  | last_name                   | text           | oui  | —                   | `IS NULL OR char_length(btrim(x)) BETWEEN 1 AND 100` (D-38)                                               |
-| divers                  | certification_level_id      | uuid           | oui  | —                   | FK certification_levels ; `NULL` jusqu'à `/welcome` (D-38)                                                |
-| divers                  | avatar_url                  | text           | oui  | —                   | `char_length(avatar_url) <= 2048`                                                                         |
-| dive_sites              | id                          | uuid           | non  | aucun (client)      | UUIDv7 fourni par le client (D-02)                                                                        |
-| dive_sites              | owner_id                    | uuid           | non  | —                   | FK divers                                                                                                 |
-| dive_sites              | name                        | text           | non  | —                   | 1..120 caractères non blancs                                                                              |
-| dive_sites              | region                      | text           | oui  | —                   | 1..120 caractères non blancs (D-23)                                                                       |
-| dive_sites              | locality, area              | text           | oui  | —                   | 1..120 caractères non blancs (D27, D-20)                                                                  |
-| dive_sites              | latitude                    | numeric(8,6)   | oui  | —                   | `BETWEEN -90 AND 90` ; avec `longitude` ou aucune (D-23)                                                  |
-| dive_sites              | longitude                   | numeric(9,6)   | oui  | —                   | `BETWEEN -180 AND 180`                                                                                    |
-| dive_sites              | type                        | text           | oui  | —                   | liste fermée RG-31 (D-27)                                                                                 |
-| dive_sites              | depth_min_m, depth_max_m    | numeric(4,1)   | oui  | —                   | min 0..350, max ]0..350], min ≤ max (RG-32)                                                               |
-| dive_sites              | access_notes                | text           | oui  | —                   | 1..2000 caractères non blancs (RG-33)                                                                     |
-| dive_sites              | created_via                 | text           | non  | —                   | `quick` / `full`, immuable (RG-34, D-28)                                                                  |
-| dive_sites              | merged_into_id              | uuid           | oui  | —                   | cible d'une fusion, tombstone seulement (D-30)                                                            |
-| dive_events             | id                          | uuid           | non  | aucun (client)      |                                                                                                           |
-| dive_events             | creator_id, site_id         | uuid           | non  | —                   | FK composite vers dive_sites                                                                              |
-| dive_events             | started_at                  | timestamptz    | non  | —                   | instant UTC                                                                                               |
-| dive_events             | utc_offset_minutes          | smallint       | non  | —                   | `BETWEEN -720 AND 840` (D-10)                                                                             |
-| dive_events             | entry_type                  | text           | oui  | —                   | `IN ('BOAT','SHORE')` (D-13)                                                                              |
-| dive_events             | time_of_day                 | text           | oui  | —                   | `IN ('DAY','NIGHT')` (D-13)                                                                               |
-| dive_events             | weather                     | text           | oui  | —                   | `IN ('SUNNY','CLOUDY','OVERCAST','RAIN')` (D-13, H-18)                                                    |
-| dive_events             | air_temperature_c           | numeric(3,1)   | oui  | —                   | `BETWEEN -40 AND 60` (H-17)                                                                               |
-| dive_events             | sea_state                   | text           | oui  | —                   | `IN ('CALM','SLIGHT','MODERATE','ROUGH')` (D-13, H-18)                                                    |
-| dive_events             | current_strength            | text           | oui  | —                   | `IN ('NONE','WEAK','MODERATE','STRONG')` (D-13, H-18)                                                     |
-| dive_events             | dive_center                 | text           | oui  | —                   | 1..120 caractères non blancs (D-18)                                                                       |
-| dive_participations     | id                          | uuid           | non  | aucun (client)      |                                                                                                           |
-| dive_participations     | dive_event_id, diver_id     | uuid           | non  | —                   | `UNIQUE (dive_event_id, diver_id)`                                                                        |
-| dive_participations     | certification_level_id      | uuid           | non  | —                   | snapshot fourni par le client ; à défaut, niveau courant copié par le service (D-09)                      |
-| dive_participations     | max_depth_m                 | numeric(4,1)   | non  | —                   | `> 0 AND <= 350`                                                                                          |
-| dive_participations     | duration_min                | smallint       | non  | —                   | `> 0 AND <= 1440`                                                                                         |
-| dive_participations     | water_temperature_c         | numeric(3,1)   | oui  | —                   | `BETWEEN -5 AND 45`                                                                                       |
-| dive_participations     | visibility_m                | smallint       | oui  | —                   | `BETWEEN 0 AND 100`                                                                                       |
-| dive_participations     | gas_mix                     | text           | non  | —                   | `IN ('AIR','NITROX32','NITROX36','OTHER')`                                                                |
-| dive_participations     | has_decompression           | boolean        | non  | `false`             |                                                                                                           |
-| dive_participations     | stops_ok                    | boolean        | non  | **aucun**           | saisie imposée (D-11)                                                                                     |
-| dive_participations     | notes                       | text           | oui  | —                   | `char_length <= 5000`                                                                                     |
-| dive_participations     | surface_water_temperature_c | numeric(3,1)   | oui  | —                   | `BETWEEN -5 AND 45` (comme `water_temperature_c`)                                                         |
-| dive_participations     | safety_stop_duration_min    | smallint       | oui  | —                   | `> 0 AND <= 60`, `< duration_min` ; nul avec `safety_stop_depth_m` (D-16)                                 |
-| dive_participations     | safety_stop_depth_m         | numeric(3,1)   | oui  | —                   | `> 0 AND <= 20`, `<= max_depth_m` (D-16)                                                                  |
-| dive_participations     | is_repetitive               | boolean        | oui  | **aucun**           | déclarée (D-17)                                                                                           |
-| dive_participations     | o2_percent                  | numeric(4,1)   | oui  | —                   | seulement si `gas_mix = 'OTHER'`, `> 0 AND <= 100` (D-15)                                                 |
-| dive_participations     | tank_volume_l               | numeric(3,1)   | oui  | —                   | `> 0 AND <= 30` (H-17)                                                                                    |
-| dive_participations     | tank_material               | text           | oui  | —                   | `IN ('STEEL','ALUMINIUM')` (D-15)                                                                         |
-| dive_participations     | start_pressure_bar          | smallint       | oui  | —                   | `> 0 AND <= 350` (H-17)                                                                                   |
-| dive_participations     | end_pressure_bar            | smallint       | oui  | —                   | `BETWEEN 0 AND 350`, `<= start_pressure_bar` si saisie (RG-24)                                            |
-| dive_participations     | suit_type                   | text           | oui  | —                   | `IN ('WET','SEMI_DRY','DRY')` (D-15, H-18)                                                                |
-| dive_participations     | suit_thickness_mm           | numeric(3,1)   | oui  | —                   | `> 0 AND <= 15` (H-17)                                                                                    |
-| dive_participations     | weight_kg                   | numeric(3,1)   | oui  | —                   | `BETWEEN 0 AND 40` (H-17)                                                                                 |
-| buddies                 | id                          | uuid           | non  | aucun (client)      |                                                                                                           |
-| buddies                 | owner_id                    | uuid           | non  | —                   | FK divers                                                                                                 |
-| buddies                 | first_name, last_name       | text           | non  | —                   | 1..100 caractères non blancs                                                                              |
-| buddies                 | linked_diver_id             | uuid           | oui  | —                   | FK divers, `<> owner_id`                                                                                  |
-| buddies                 | certification_level_id      | uuid           | oui  | —                   | FK certification_levels, niveau déclaré du contact (D-21)                                                 |
-| dive_buddies            | participation_id, buddy_id  | uuid           | non  | —                   | PK composite                                                                                              |
-| dive_buddies            | owner_id                    | uuid           | non  | —                   | copie technique pour FK composites                                                                        |
-| dive_observations       | participation_id, position  | uuid, smallint | non  | —                   | PK composite ; `position BETWEEN 0 AND 49` (plafond de 50, RG-27)                                         |
-| dive_observations       | label                       | text           | non  | —                   | 1..80 caractères non blancs ; `UNIQUE (participation_id, label)`                                          |
-| dive_observations       | count                       | smallint       | oui  | —                   | `BETWEEN 1 AND 9999`                                                                                      |
-| accounts                | id                          | uuid           | non  | `uuidv7()`          | serveur                                                                                                   |
-| accounts                | diver_id                    | uuid           | oui  | —                   | FK divers, `UNIQUE` ; `NULL` ⇔ compte staff (D-34)                                                        |
-| accounts                | email                       | text           | non  | —                   | `lower(btrim(email))`, 3..254 caractères, `@` après le 1er caractère ; ASCII en bêta (contrôlé par l'API) |
-| accounts                | password_hash               | text           | non  | —                   | PHC commençant par `$argon2id$` (D35)                                                                     |
-| accounts                | role                        | text           | non  | `'diver'`           | `IN ('diver','support','admin')`                                                                          |
-| accounts                | email_verified_at           | timestamptz    | oui  | —                   | préparé pour le lot email (D39)                                                                           |
-| accounts                | password_changed_at         | timestamptz    | non  | `now()`             |                                                                                                           |
-| accounts                | totp_secret                 | text           | oui  | —                   | `v1.<iv>.<tag>.<chiffré>` (AES-256-GCM, id du compte en données authentifiées) ; staff seulement          |
-| accounts                | totp_last_used_step         | bigint         | oui  | —                   | dernier pas de 30 s accepté (anti-rejeu) ; staff seulement                                                |
-| sessions                | id                          | uuid           | non  | `uuidv7()`          | serveur                                                                                                   |
-| sessions                | account_id                  | uuid           | non  | —                   | FK accounts                                                                                               |
-| sessions                | token_hash                  | bytea          | non  | —                   | SHA-256 du token (32 octets) ; le token n'est jamais stocké                                               |
-| sessions                | audience                    | text           | non  | —                   | `IN ('web','admin')`                                                                                      |
-| sessions                | created_at, last_seen_at    | timestamptz    | non  | `now()`             | `last_seen_at` écrit au plus 1 fois par heure (web) ou par minute (admin)                                 |
-| sessions                | expires_at                  | timestamptz    | non  | —                   | expiration absolue (web : 180 j, ou 24 h sans « Rester connecté » ; admin : 8 h)                          |
-| consents                | id                          | uuid           | non  | `uuidv7()`          | serveur                                                                                                   |
-| consents                | diver_id                    | uuid           | non  | —                   | FK divers                                                                                                 |
-| consents                | purpose                     | text           | non  | —                   | `IN ('health_data_processing')`                                                                           |
-| consents                | policy_version              | text           | non  | —                   | 1..32 caractères (`HealthPolicyVersion`, `'2026-11'`)                                                     |
-| consents                | granted_at                  | timestamptz    | non  | `now()`             |                                                                                                           |
-| consents                | withdrawn_at                | timestamptz    | oui  | —                   | `>= granted_at`                                                                                           |
-| auth_events             | id                          | uuid           | non  | `uuidv7()`          | serveur                                                                                                   |
-| auth_events             | account_id                  | uuid           | oui  | —                   | FK accounts ; `NULL` pour `account_deleted`, `login_throttled` et un `login_failed` sur un email inconnu  |
-| auth_events             | type                        | text           | non  | —                   | liste fermée de D-37 (11 valeurs)                                                                         |
-| auth_events             | occurred_at                 | timestamptz    | non  | `now()`             | purge après 180 jours                                                                                     |
-| _toutes sauf jonctions_ | created_at                  | timestamptz    | non  | `now()`             | jonctions = `dive_buddies`, `dive_observations` ; ni `consents` ni `auth_events`                          |
-| _toutes sauf jonctions_ | updated_at                  | timestamptz    | non  | `clock_timestamp()` | posé par **trigger** à chaque INSERT/UPDATE (D-03) ; ni `sessions`, ni `consents`, ni `auth_events`       |
-| _synchronisées_         | deleted_at                  | timestamptz    | oui  | —                   | tombstone                                                                                                 |
+| Table                   | Colonne                     | Type PG        | Null | Défaut              | Note                                                                                                                              |
+| ----------------------- | --------------------------- | -------------- | ---- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| certification_levels    | id                          | uuid           | non  | `uuidv7()`          | référentiel serveur (D-09)                                                                                                        |
+| certification_levels    | agency, code                | text           | non  | —                   | 1..40 caractères non blancs ; `UNIQUE (agency, code)`                                                                             |
+| certification_levels    | label                       | text           | non  | —                   | 1..120 caractères non blancs                                                                                                      |
+| certification_levels    | rank                        | smallint       | non  | —                   | `> 0`                                                                                                                             |
+| certification_levels    | is_active                   | boolean        | non  | `true`              |                                                                                                                                   |
+| divers                  | id                          | uuid           | non  | `uuidv7()`          | créé en ligne à l'inscription (D-02)                                                                                              |
+| divers                  | first_name                  | text           | non  | —                   | `char_length(btrim(x)) BETWEEN 1 AND 100`                                                                                         |
+| divers                  | last_name                   | text           | oui  | —                   | `IS NULL OR char_length(btrim(x)) BETWEEN 1 AND 100` (D-38)                                                                       |
+| divers                  | certification_level_id      | uuid           | oui  | —                   | FK certification_levels ; `NULL` jusqu'à `/welcome` (D-38)                                                                        |
+| divers                  | avatar_url                  | text           | oui  | —                   | `char_length(avatar_url) <= 2048`                                                                                                 |
+| divers                  | handle                      | text           | oui  | —                   | `~ '^[a-z0-9_]{3,30}$'`, UNIQUE ; normalisé par le service (`btrim` + `lower`), sans `citext` (D-48)                              |
+| divers                  | discoverable                | boolean        | non  | `false`             | `NOT discoverable OR handle IS NOT NULL` (D-48)                                                                                   |
+| dive_sites              | id                          | uuid           | non  | aucun (client)      | UUIDv7 fourni par le client (D-02)                                                                                                |
+| dive_sites              | owner_id                    | uuid           | non  | —                   | FK divers                                                                                                                         |
+| dive_sites              | name                        | text           | non  | —                   | 1..120 caractères non blancs                                                                                                      |
+| dive_sites              | region                      | text           | oui  | —                   | 1..120 caractères non blancs (D-23)                                                                                               |
+| dive_sites              | locality, area              | text           | oui  | —                   | 1..120 caractères non blancs (D27, D-20)                                                                                          |
+| dive_sites              | latitude                    | numeric(8,6)   | oui  | —                   | `BETWEEN -90 AND 90` ; avec `longitude` ou aucune (D-23)                                                                          |
+| dive_sites              | longitude                   | numeric(9,6)   | oui  | —                   | `BETWEEN -180 AND 180`                                                                                                            |
+| dive_sites              | type                        | text           | oui  | —                   | liste fermée RG-31 (D-27)                                                                                                         |
+| dive_sites              | depth_min_m, depth_max_m    | numeric(4,1)   | oui  | —                   | min 0..350, max ]0..350], min ≤ max (RG-32)                                                                                       |
+| dive_sites              | access_notes                | text           | oui  | —                   | 1..2000 caractères non blancs (RG-33)                                                                                             |
+| dive_sites              | created_via                 | text           | non  | —                   | `quick` / `full`, immuable (RG-34, D-28)                                                                                          |
+| dive_sites              | merged_into_id              | uuid           | oui  | —                   | cible d'une fusion, tombstone seulement (D-30)                                                                                    |
+| dive_events             | id                          | uuid           | non  | aucun (client)      |                                                                                                                                   |
+| dive_events             | creator_id, site_id         | uuid           | non  | —                   | FK composite vers dive_sites                                                                                                      |
+| dive_events             | started_at                  | timestamptz    | non  | —                   | instant UTC                                                                                                                       |
+| dive_events             | utc_offset_minutes          | smallint       | non  | —                   | `BETWEEN -720 AND 840` (D-10)                                                                                                     |
+| dive_events             | entry_type                  | text           | oui  | —                   | `IN ('BOAT','SHORE')` (D-13)                                                                                                      |
+| dive_events             | time_of_day                 | text           | oui  | —                   | `IN ('DAY','NIGHT')` (D-13)                                                                                                       |
+| dive_events             | weather                     | text           | oui  | —                   | `IN ('SUNNY','CLOUDY','OVERCAST','RAIN')` (D-13, H-18)                                                                            |
+| dive_events             | air_temperature_c           | numeric(3,1)   | oui  | —                   | `BETWEEN -40 AND 60` (H-17)                                                                                                       |
+| dive_events             | sea_state                   | text           | oui  | —                   | `IN ('CALM','SLIGHT','MODERATE','ROUGH')` (D-13, H-18)                                                                            |
+| dive_events             | current_strength            | text           | oui  | —                   | `IN ('NONE','WEAK','MODERATE','STRONG')` (D-13, H-18)                                                                             |
+| dive_events             | dive_center                 | text           | oui  | —                   | 1..120 caractères non blancs (D-18)                                                                                               |
+| dive_participations     | id                          | uuid           | non  | aucun (client)      |                                                                                                                                   |
+| dive_participations     | dive_event_id, diver_id     | uuid           | non  | —                   | `UNIQUE (dive_event_id, diver_id)`                                                                                                |
+| dive_participations     | certification_level_id      | uuid           | non  | —                   | snapshot fourni par le client ; à défaut, niveau courant copié par le service (D-09)                                              |
+| dive_participations     | max_depth_m                 | numeric(4,1)   | non  | —                   | `> 0 AND <= 350`                                                                                                                  |
+| dive_participations     | duration_min                | smallint       | non  | —                   | `> 0 AND <= 1440`                                                                                                                 |
+| dive_participations     | water_temperature_c         | numeric(3,1)   | oui  | —                   | `BETWEEN -5 AND 45`                                                                                                               |
+| dive_participations     | visibility_m                | smallint       | oui  | —                   | `BETWEEN 0 AND 100`                                                                                                               |
+| dive_participations     | gas_mix                     | text           | non  | —                   | `IN ('AIR','NITROX32','NITROX36','OTHER')`                                                                                        |
+| dive_participations     | has_decompression           | boolean        | non  | `false`             |                                                                                                                                   |
+| dive_participations     | stops_ok                    | boolean        | non  | **aucun**           | saisie imposée (D-11)                                                                                                             |
+| dive_participations     | notes                       | text           | oui  | —                   | `char_length <= 5000`                                                                                                             |
+| dive_participations     | surface_water_temperature_c | numeric(3,1)   | oui  | —                   | `BETWEEN -5 AND 45` (comme `water_temperature_c`)                                                                                 |
+| dive_participations     | safety_stop_duration_min    | smallint       | oui  | —                   | `> 0 AND <= 60`, `< duration_min` ; nul avec `safety_stop_depth_m` (D-16)                                                         |
+| dive_participations     | safety_stop_depth_m         | numeric(3,1)   | oui  | —                   | `> 0 AND <= 20`, `<= max_depth_m` (D-16)                                                                                          |
+| dive_participations     | is_repetitive               | boolean        | oui  | **aucun**           | déclarée (D-17)                                                                                                                   |
+| dive_participations     | o2_percent                  | numeric(4,1)   | oui  | —                   | seulement si `gas_mix = 'OTHER'`, `> 0 AND <= 100` (D-15)                                                                         |
+| dive_participations     | tank_volume_l               | numeric(3,1)   | oui  | —                   | `> 0 AND <= 30` (H-17)                                                                                                            |
+| dive_participations     | tank_material               | text           | oui  | —                   | `IN ('STEEL','ALUMINIUM')` (D-15)                                                                                                 |
+| dive_participations     | start_pressure_bar          | smallint       | oui  | —                   | `> 0 AND <= 350` (H-17)                                                                                                           |
+| dive_participations     | end_pressure_bar            | smallint       | oui  | —                   | `BETWEEN 0 AND 350`, `<= start_pressure_bar` si saisie (RG-24)                                                                    |
+| dive_participations     | suit_type                   | text           | oui  | —                   | `IN ('WET','SEMI_DRY','DRY')` (D-15, H-18)                                                                                        |
+| dive_participations     | suit_thickness_mm           | numeric(3,1)   | oui  | —                   | `> 0 AND <= 15` (H-17)                                                                                                            |
+| dive_participations     | weight_kg                   | numeric(3,1)   | oui  | —                   | `BETWEEN 0 AND 40` (H-17)                                                                                                         |
+| buddies                 | id                          | uuid           | non  | aucun (client)      |                                                                                                                                   |
+| buddies                 | owner_id                    | uuid           | non  | —                   | FK divers                                                                                                                         |
+| buddies                 | first_name, last_name       | text           | non  | —                   | 1..100 caractères non blancs                                                                                                      |
+| buddies                 | linked_diver_id             | uuid           | oui  | —                   | FK divers, `<> owner_id`                                                                                                          |
+| buddies                 | certification_level_id      | uuid           | oui  | —                   | FK certification_levels, niveau déclaré du contact (D-21)                                                                         |
+| dive_buddies            | participation_id, buddy_id  | uuid           | non  | —                   | PK composite                                                                                                                      |
+| dive_buddies            | owner_id                    | uuid           | non  | —                   | copie technique pour FK composites                                                                                                |
+| dive_observations       | participation_id, position  | uuid, smallint | non  | —                   | PK composite ; `position BETWEEN 0 AND 49` (plafond de 50, RG-27)                                                                 |
+| dive_observations       | label                       | text           | non  | —                   | 1..80 caractères non blancs ; `UNIQUE (participation_id, label)`                                                                  |
+| dive_observations       | count                       | smallint       | oui  | —                   | `BETWEEN 1 AND 9999`                                                                                                              |
+| accounts                | id                          | uuid           | non  | `uuidv7()`          | serveur                                                                                                                           |
+| accounts                | diver_id                    | uuid           | oui  | —                   | FK divers, `UNIQUE` ; `NULL` ⇔ compte staff (D-34)                                                                                |
+| accounts                | email                       | text           | non  | —                   | `lower(btrim(email))`, 3..254 caractères, `@` après le 1er caractère ; ASCII en bêta (contrôlé par l'API)                         |
+| accounts                | password_hash               | text           | non  | —                   | PHC commençant par `$argon2id$` (D35)                                                                                             |
+| accounts                | role                        | text           | non  | `'diver'`           | `IN ('diver','support','admin')`                                                                                                  |
+| accounts                | email_verified_at           | timestamptz    | oui  | —                   | préparé pour le lot email (D39)                                                                                                   |
+| accounts                | password_changed_at         | timestamptz    | non  | `now()`             |                                                                                                                                   |
+| accounts                | totp_secret                 | text           | oui  | —                   | `v1.<iv>.<tag>.<chiffré>` (AES-256-GCM, id du compte en données authentifiées) ; staff seulement                                  |
+| accounts                | totp_last_used_step         | bigint         | oui  | —                   | dernier pas de 30 s accepté (anti-rejeu) ; staff seulement                                                                        |
+| sessions                | id                          | uuid           | non  | `uuidv7()`          | serveur                                                                                                                           |
+| sessions                | account_id                  | uuid           | non  | —                   | FK accounts                                                                                                                       |
+| sessions                | token_hash                  | bytea          | non  | —                   | SHA-256 du token (32 octets) ; le token n'est jamais stocké                                                                       |
+| sessions                | audience                    | text           | non  | —                   | `IN ('web','admin')`                                                                                                              |
+| sessions                | created_at, last_seen_at    | timestamptz    | non  | `now()`             | `last_seen_at` écrit au plus 1 fois par heure (web) ou par minute (admin)                                                         |
+| sessions                | expires_at                  | timestamptz    | non  | —                   | expiration absolue (web : 180 j, ou 24 h sans « Rester connecté » ; admin : 8 h)                                                  |
+| consents                | id                          | uuid           | non  | `uuidv7()`          | serveur                                                                                                                           |
+| consents                | diver_id                    | uuid           | non  | —                   | FK divers                                                                                                                         |
+| consents                | purpose                     | text           | non  | —                   | `IN ('health_data_processing')`                                                                                                   |
+| consents                | policy_version              | text           | non  | —                   | 1..32 caractères (`HealthPolicyVersion`, `'2026-11'`)                                                                             |
+| consents                | granted_at                  | timestamptz    | non  | `now()`             |                                                                                                                                   |
+| consents                | withdrawn_at                | timestamptz    | oui  | —                   | `>= granted_at`                                                                                                                   |
+| auth_events             | id                          | uuid           | non  | `uuidv7()`          | serveur                                                                                                                           |
+| auth_events             | account_id                  | uuid           | oui  | —                   | FK accounts ; `NULL` pour `account_deleted`, `login_throttled` et un `login_failed` sur un email inconnu                          |
+| auth_events             | type                        | text           | non  | —                   | liste fermée de D-37 (11 valeurs)                                                                                                 |
+| auth_events             | occurred_at                 | timestamptz    | non  | `now()`             | purge après 180 jours                                                                                                             |
+| diver_invite_codes      | diver_id                    | uuid           | non  | —                   | PK, FK divers `CASCADE`                                                                                                           |
+| diver_invite_codes      | version                     | integer        | non  | `1`                 | `> 0` ; régénérer = `+ 1` (D-49)                                                                                                  |
+| diver_invite_codes      | token_hash                  | bytea          | non  | —                   | SHA-256 du token HMAC, 32 octets, UNIQUE ; token jamais stocké                                                                    |
+| diver_invite_codes      | issued_at                   | timestamptz    | non  | `now()`             | émission de la version courante                                                                                                   |
+| diver_connections       | diver_a_id, diver_b_id      | uuid           | non  | —                   | PK, FK divers `CASCADE` ; `diver_a_id < diver_b_id` (D-47)                                                                        |
+| diver_connections       | status                      | text           | non  | —                   | `IN ('pending','accepted')`                                                                                                       |
+| diver_connections       | requested_by_id             | uuid           | non  | —                   | `IN (diver_a_id, diver_b_id)`                                                                                                     |
+| diver_connections       | accepted_at                 | timestamptz    | oui  | —                   | renseignée si et seulement si `accepted`                                                                                          |
+| diver_blocks            | blocker_id, blocked_id      | uuid           | non  | —                   | PK, FK divers `CASCADE`, distincts (D-50)                                                                                         |
+| dive_shares             | id                          | uuid           | non  | `uuidv7()`          | serveur (D-51)                                                                                                                    |
+| dive_shares             | source_event_id             | uuid           | non  | —                   | FK dive_events `CASCADE`                                                                                                          |
+| dive_shares             | recipient_id                | uuid           | non  | —                   | FK divers `CASCADE`                                                                                                               |
+| dive_shares             | status                      | text           | non  | —                   | `IN ('pending','accepted','declined')`                                                                                            |
+| dive_shares             | result_event_id             | uuid           | oui  | —                   | FK dive_events `SET NULL` ; seulement si `accepted`                                                                               |
+| dive_shares             | responded_at                | timestamptz    | oui  | —                   | `NULL` si et seulement si `pending`                                                                                               |
+| _toutes sauf jonctions_ | created_at                  | timestamptz    | non  | `now()`             | jonctions = `dive_buddies`, `dive_observations` ; ni `consents`, ni `auth_events`, ni `diver_invite_codes` (`issued_at`)          |
+| _toutes sauf jonctions_ | updated_at                  | timestamptz    | non  | `clock_timestamp()` | posé par **trigger** à chaque INSERT/UPDATE (D-03) ; ni `sessions`, ni `consents`, ni `auth_events`, ni les tables de D-47 à D-51 |
+| _synchronisées_         | deleted_at                  | timestamptz    | oui  | —                   | tombstone                                                                                                                         |
 
 ### Données initiales (migration)
 
@@ -776,6 +951,9 @@ La liste complémentaire (CMAS, PADI, SSI) est une **proposition à valider** da
 | divers               | fk_divers__certification_level_id                                                          | → certification_levels(id) **ON DELETE RESTRICT**                                                                                                                                                             | RG-01 : un niveau se désactive, il ne se supprime pas                                                                |
 | divers               | ck_divers__first_name / __last_name                                                        | `char_length(btrim(x)) BETWEEN 1 AND 100` ; `last_name IS NULL OR …` depuis `AllowIncompleteDiverProfile`                                                                                                     | nom non vide ; nom facultatif (D-38)                                                                                 |
 | divers               | ck_divers__avatar_url                                                                      | `avatar_url IS NULL OR char_length(avatar_url) <= 2048`                                                                                                                                                       |                                                                                                                      |
+| divers               | ck_divers__handle                                                                          | `handle IS NULL OR handle ~ '^[a-z0-9_]{3,30}$'`                                                                                                                                                              | RG-49                                                                                                                |
+| divers               | uq_divers__handle                                                                          | `UNIQUE (handle)`                                                                                                                                                                                             | RG-49 ; recherche exacte                                                                                             |
+| divers               | ck_divers__discoverable_needs_handle                                                       | `NOT discoverable OR handle IS NOT NULL`                                                                                                                                                                      | RG-49                                                                                                                |
 | dive_sites           | fk_dive_sites__owner_id                                                                    | → divers(id) **ON DELETE CASCADE**                                                                                                                                                                            | RG-02, RG-11                                                                                                         |
 | dive_sites           | uq_dive_sites__owner_id_id                                                                 | `UNIQUE (owner_id, id)`                                                                                                                                                                                       | cible de FK composite (D-04)                                                                                         |
 | dive_sites           | ck_dive_sites__latitude / __longitude                                                      | bornes WGS84                                                                                                                                                                                                  | RG-09                                                                                                                |
@@ -850,6 +1028,28 @@ La liste complémentaire (CMAS, PADI, SSI) est une **proposition à valider** da
 | auth_events          | pk_auth_events                                                                             | `PRIMARY KEY (id)`                                                                                                                                                                                            |                                                                                                                      |
 | auth_events          | fk_auth_events__account_id                                                                 | → accounts(id) **ON DELETE CASCADE**                                                                                                                                                                          | la trace suit le compte                                                                                              |
 | auth_events          | ck_auth_events__type                                                                       | `type IN ('login_succeeded','login_failed','login_throttled','logout','sessions_revoked','password_changed','password_reset_by_operator','consent_granted','account_deleted','account_created','totp_reset')` | RG-42 ; réécrite à la main par `AddAccountCreatedAuthEvent` et `AddStaffTotp`                                        |
+| diver_invite_codes   | pk_diver_invite_codes                                                                      | `PRIMARY KEY (diver_id)`                                                                                                                                                                                      | RG-50 : un code par plongeur                                                                                         |
+| diver_invite_codes   | fk_diver_invite_codes__diver_id                                                            | → divers(id) **ON DELETE CASCADE**                                                                                                                                                                            | RG-55                                                                                                                |
+| diver_invite_codes   | uq_diver_invite_codes__token_hash                                                          | `UNIQUE (token_hash)`                                                                                                                                                                                         | résolution d'un token par index unique (D-49)                                                                        |
+| diver_invite_codes   | ck_diver_invite_codes__token_hash                                                          | `octet_length(token_hash) = 32`                                                                                                                                                                               | SHA-256                                                                                                              |
+| diver_invite_codes   | ck_diver_invite_codes__version                                                             | `version > 0`                                                                                                                                                                                                 |                                                                                                                      |
+| diver_connections    | pk_diver_connections                                                                       | `PRIMARY KEY (diver_a_id, diver_b_id)`                                                                                                                                                                        | RG-44 : une ligne par paire                                                                                          |
+| diver_connections    | fk_diver_connections__diver_a_id / __diver_b_id                                            | → divers(id) **ON DELETE CASCADE**                                                                                                                                                                            | RG-55                                                                                                                |
+| diver_connections    | ck_diver_connections__ordered                                                              | `diver_a_id < diver_b_id`                                                                                                                                                                                     | RG-44 (symétrie sans doublon ; exclut aussi soi-même)                                                                |
+| diver_connections    | ck_diver_connections__status                                                               | `status IN ('pending','accepted')`                                                                                                                                                                            | RG-44                                                                                                                |
+| diver_connections    | ck_diver_connections__requested_by                                                         | `requested_by_id IN (diver_a_id, diver_b_id)`                                                                                                                                                                 | RG-44                                                                                                                |
+| diver_connections    | ck_diver_connections__accepted_at                                                          | `(status = 'accepted') = (accepted_at IS NOT NULL)`                                                                                                                                                           | RG-44                                                                                                                |
+| diver_blocks         | pk_diver_blocks                                                                            | `PRIMARY KEY (blocker_id, blocked_id)`                                                                                                                                                                        | RG-48                                                                                                                |
+| diver_blocks         | fk_diver_blocks__blocker_id / __blocked_id                                                 | → divers(id) **ON DELETE CASCADE**                                                                                                                                                                            | RG-55                                                                                                                |
+| diver_blocks         | ck_diver_blocks__not_self                                                                  | `blocker_id <> blocked_id`                                                                                                                                                                                    | RG-48                                                                                                                |
+| dive_shares          | pk_dive_shares                                                                             | `PRIMARY KEY (id)`                                                                                                                                                                                            |                                                                                                                      |
+| dive_shares          | fk_dive_shares__source_event_id                                                            | → dive_events(id) **ON DELETE CASCADE**                                                                                                                                                                       | RG-53 : part avec la purge de l'événement                                                                            |
+| dive_shares          | fk_dive_shares__recipient_id                                                               | → divers(id) **ON DELETE CASCADE**                                                                                                                                                                            | RG-55                                                                                                                |
+| dive_shares          | fk_dive_shares__result_event_id                                                            | → dive_events(id) **ON DELETE SET NULL**                                                                                                                                                                      | RG-55 : la plongée du destinataire ne dépend pas de la proposition                                                   |
+| dive_shares          | uq_dive_shares__source_event_id_recipient_id                                               | `UNIQUE (source_event_id, recipient_id)`                                                                                                                                                                      | RG-51 (`ON CONFLICT DO NOTHING`, refus jamais recréé)                                                                |
+| dive_shares          | ck_dive_shares__status                                                                     | `status IN ('pending','accepted','declined')`                                                                                                                                                                 | RG-54                                                                                                                |
+| dive_shares          | ck_dive_shares__result_needs_accepted                                                      | `result_event_id IS NULL OR status = 'accepted'`                                                                                                                                                              | RG-54                                                                                                                |
+| dive_shares          | ck_dive_shares__responded_at                                                               | `(status = 'pending') = (responded_at IS NULL)`                                                                                                                                                               | RG-54                                                                                                                |
 
 Aucune contrainte SQL n'impose `dive_participations.diver_id = dive_events.creator_id` ni « une seule
 participation par événement » : ce sont des invariants **MVP** tenus par les services (RG-17), qui
@@ -861,30 +1061,39 @@ n'est pas une contrainte : c'est le statut d'onboarding calculé par l'API.
 
 ### Index
 
-| Table               | Nom                                             | Définition                                                    | Justification                                                                                                                  |
-| ------------------- | ----------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| dive_participations | idx_dive_participations__diver_id_dive_event_id | `(diver_id, dive_event_id) WHERE deleted_at IS NULL`          | Dashboard : toutes les statistiques partent de mes participations vivantes puis joignent l'événement par PK (D-08)             |
-| dive_participations | idx_dive_participations__diver_id_updated_at_id | `(diver_id, updated_at, id)`                                  | Pull de synchronisation (tombstones incluses)                                                                                  |
-| dive_events         | idx_dive_events__creator_id_updated_at_id       | `(creator_id, updated_at, id)`                                | Pull de synchronisation ; couvre la FK `creator_id`                                                                            |
-| dive_events         | idx_dive_events__creator_id_site_id             | `(creator_id, site_id)`                                       | FK composite (contrôle RESTRICT), refus de suppression d'un site utilisé (RG-12), `NOT EXISTS` de la purge des sites           |
-| dive_sites          | idx_dive_sites__owner_id_updated_at_id          | `(owner_id, updated_at, id)`                                  | Pull ; la FK `owner_id` est couverte par `uq_dive_sites__owner_id_id`                                                          |
-| dive_sites          | idx_dive_sites__owner_id_merged_into_id         | `(owner_id, merged_into_id) WHERE merged_into_id IS NOT NULL` | FK réflexive (suppression d'une cible à la purge), réduction des chaînes à la fusion (D-30)                                    |
-| buddies             | idx_buddies__owner_id_updated_at_id             | `(owner_id, updated_at, id)`                                  | Pull                                                                                                                           |
-| buddies             | idx_buddies__linked_diver_id                    | `(linked_diver_id) WHERE linked_diver_id IS NOT NULL`         | FK `ON DELETE SET NULL` à la suppression d'un compte                                                                           |
-| dive_buddies        | idx_dive_buddies__owner_id_buddy_id             | `(owner_id, buddy_id)`                                        | FK composite vers buddies ; « Binômes fréquents »                                                                              |
-| sessions            | idx_sessions__account_id                        | `(account_id)`                                                | FK `CASCADE`, révocation de toutes les sessions d'un compte                                                                    |
-| sessions            | idx_sessions__expires_at                        | `(expires_at)`                                                | purge des sessions expirées                                                                                                    |
-| consents            | uq_consents__live                               | `UNIQUE (diver_id, purpose) WHERE withdrawn_at IS NULL`       | RG-41 : un seul consentement vivant ; lecture du consentement courant                                                          |
-| consents            | idx_consents__diver_id                          | `(diver_id)`                                                  | couvre la FK pour toutes les lignes (l'index partiel ignore les retirés) : la cascade de l'effacement ne parcourt pas la table |
-| auth_events         | idx_auth_events__account_id                     | `(account_id)`                                                | FK `CASCADE`                                                                                                                   |
-| auth_events         | idx_auth_events__occurred_at                    | `(occurred_at)`                                               | purge après 180 jours                                                                                                          |
+| Table               | Nom                                              | Définition                                                    | Justification                                                                                                                  |
+| ------------------- | ------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| dive_participations | idx_dive_participations__diver_id_dive_event_id  | `(diver_id, dive_event_id) WHERE deleted_at IS NULL`          | Dashboard : toutes les statistiques partent de mes participations vivantes puis joignent l'événement par PK (D-08)             |
+| dive_participations | idx_dive_participations__diver_id_updated_at_id  | `(diver_id, updated_at, id)`                                  | Pull de synchronisation (tombstones incluses)                                                                                  |
+| dive_events         | idx_dive_events__creator_id_updated_at_id        | `(creator_id, updated_at, id)`                                | Pull de synchronisation ; couvre la FK `creator_id`                                                                            |
+| dive_events         | idx_dive_events__creator_id_site_id              | `(creator_id, site_id)`                                       | FK composite (contrôle RESTRICT), refus de suppression d'un site utilisé (RG-12), `NOT EXISTS` de la purge des sites           |
+| dive_sites          | idx_dive_sites__owner_id_updated_at_id           | `(owner_id, updated_at, id)`                                  | Pull ; la FK `owner_id` est couverte par `uq_dive_sites__owner_id_id`                                                          |
+| dive_sites          | idx_dive_sites__owner_id_merged_into_id          | `(owner_id, merged_into_id) WHERE merged_into_id IS NOT NULL` | FK réflexive (suppression d'une cible à la purge), réduction des chaînes à la fusion (D-30)                                    |
+| buddies             | idx_buddies__owner_id_updated_at_id              | `(owner_id, updated_at, id)`                                  | Pull                                                                                                                           |
+| buddies             | idx_buddies__linked_diver_id                     | `(linked_diver_id) WHERE linked_diver_id IS NOT NULL`         | FK `ON DELETE SET NULL` à la suppression d'un compte                                                                           |
+| dive_buddies        | idx_dive_buddies__owner_id_buddy_id              | `(owner_id, buddy_id)`                                        | FK composite vers buddies ; « Binômes fréquents »                                                                              |
+| sessions            | idx_sessions__account_id                         | `(account_id)`                                                | FK `CASCADE`, révocation de toutes les sessions d'un compte                                                                    |
+| sessions            | idx_sessions__expires_at                         | `(expires_at)`                                                | purge des sessions expirées                                                                                                    |
+| consents            | uq_consents__live                                | `UNIQUE (diver_id, purpose) WHERE withdrawn_at IS NULL`       | RG-41 : un seul consentement vivant ; lecture du consentement courant                                                          |
+| consents            | idx_consents__diver_id                           | `(diver_id)`                                                  | couvre la FK pour toutes les lignes (l'index partiel ignore les retirés) : la cascade de l'effacement ne parcourt pas la table |
+| auth_events         | idx_auth_events__account_id                      | `(account_id)`                                                | FK `CASCADE`                                                                                                                   |
+| auth_events         | idx_auth_events__occurred_at                     | `(occurred_at)`                                               | purge après 180 jours                                                                                                          |
+| diver_connections   | idx_diver_connections__diver_b_id                | `(diver_b_id)`                                                | `GET /api/connections` (côté b) ; FK `CASCADE` ; la PK couvre `diver_a_id`                                                     |
+| diver_blocks        | idx_diver_blocks__blocked_id                     | `(blocked_id)`                                                | contrôle de blocage dans l'autre sens ; FK `CASCADE` ; la PK couvre `blocker_id`                                               |
+| dive_shares         | idx_dive_shares__recipient_id_created_at_pending | `(recipient_id, created_at) WHERE status = 'pending'`         | boîte `/notifications` (tri) et badge (`COUNT`)                                                                                |
+| dive_shares         | idx_dive_shares__recipient_id                    | `(recipient_id)`                                              | FK `CASCADE` sur toutes les lignes (l'index partiel ignore les réponses), comme `idx_consents__diver_id`                       |
+| dive_shares         | idx_dive_shares__result_event_id                 | `(result_event_id) WHERE result_event_id IS NOT NULL`         | FK `SET NULL` ; « Proposée par … » sur le détail                                                                               |
 
 FK couvertes par un index existant : `dive_participations.dive_event_id` (par
 `uq_dive_participations__dive_event_id_diver_id`), `dive_participations.diver_id` (par
 `uq_dive_participations__diver_id_id`), `dive_buddies.(owner_id, participation_id)` (PK, colonne
 `participation_id` en tête), `dive_buddies.owner_id` (par `idx_dive_buddies__owner_id_buddy_id`),
 `dive_observations.participation_id` (PK, colonne en tête), `accounts.diver_id` (par
-`uq_accounts__diver_id`).
+`uq_accounts__diver_id`), `diver_invite_codes.diver_id` (PK), `diver_connections.diver_a_id` et
+`diver_blocks.blocker_id` (PK, colonne en tête), `dive_shares.source_event_id` (par
+`uq_dive_shares__source_event_id_recipient_id`, qui sert aussi le rapprochement RG-51),
+`divers.handle` (par `uq_divers__handle`, recherche exacte). `diver_connections.requested_by_id`
+n'a pas de FK (CHECK).
 
 Pas d'index `(audience, last_seen_at)` : la purge des sessions inactives parcourt la table
 (dette notée au §11 d'`ARCHITECTURE.md`).

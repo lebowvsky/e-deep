@@ -5,6 +5,7 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryColumn,
+  Unique,
   type Relation,
 } from 'typeorm';
 import { TimestampedEntity } from '../../common/database/timestamped.entity';
@@ -22,6 +23,11 @@ import { CertificationLevel } from '../certification-levels/certification-level.
   'last_name IS NULL OR char_length(btrim(last_name)) BETWEEN 1 AND 100',
 )
 @Check('ck_divers__avatar_url', 'avatar_url IS NULL OR char_length(avatar_url) <= 2048')
+// Pseudo (D-48, RG-49): normalised by the service (`btrim` + `lower`); the pattern only admits a
+// normalised value. No `citext`, like `accounts.email`. The unique index serves the exact search.
+@Check('ck_divers__handle', "handle IS NULL OR handle ~ '^[a-z0-9_]{3,30}$'")
+@Check('ck_divers__discoverable_needs_handle', 'NOT discoverable OR handle IS NOT NULL')
+@Unique('uq_divers__handle', ['handle'])
 export class Diver extends TimestampedEntity {
   @PrimaryColumn('uuid', {
     name: 'id',
@@ -54,4 +60,12 @@ export class Diver extends TimestampedEntity {
 
   @Column({ type: 'text', name: 'avatar_url', nullable: true })
   avatarUrl: string | null;
+
+  /** Pseudo, unique, optional (D-48). Found by the exact search only when `discoverable`. */
+  @Column({ type: 'text', name: 'handle', nullable: true })
+  handle: string | null;
+
+  /** Opt-in to the search by pseudo, off by default (D-48); requires a pseudo. */
+  @Column({ type: 'boolean', name: 'discoverable', default: false })
+  discoverable: boolean;
 }

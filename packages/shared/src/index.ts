@@ -19,6 +19,26 @@ export type {
   StaffRole,
 } from './auth.js';
 export type {
+  BlockedDiver,
+  BlockListResponse,
+  BlockRequest,
+  BuddyLinkRequest,
+  ConnectionRequest,
+  ConnectionsResponse,
+  ConnectionState,
+  ConnectionStatus,
+  ConnectionView,
+  ContactResponse,
+  DiverCard,
+  DiverSearchResponse,
+  DiverSearchResult,
+  HandleResponse,
+  HandleUpdateRequest,
+  InviteCodeResponse,
+  InvitePreview,
+  LinkedContactRequest,
+} from './connections.js';
+export type {
   DashboardBuddy,
   DashboardDive,
   DashboardResponse,

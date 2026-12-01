@@ -205,28 +205,44 @@ describe('DiveSitesService and BuddiesService', () => {
     });
   });
 
-  describe('buddy link', () => {
-    it('refuses linking to oneself or to an unknown account', async () => {
+  describe('buddy link (RG-45: written by the server only)', () => {
+    it('creates a contact without a link', async () => {
       const diver = await fixtures.diver();
-      await expect(
-        buddies.upsert(diver.id, buddyWrite({ linkedDiverId: diver.id }), recentPull()),
-      ).rejects.toThrow(InvalidReferenceError);
-      await expect(
-        buddies.upsert(
-          diver.id,
-          buddyWrite({ linkedDiverId: '01900000-0000-7000-8000-000000000000' }),
-          recentPull(),
-        ),
-      ).rejects.toThrow(InvalidReferenceError);
+
+      const { current } = await buddies.upsert(diver.id, buddyWrite(), recentPull());
+
+      expect(current.linkedDiverId).toBeNull();
     });
 
-    it('refuses a second live contact linked to the same account', async () => {
+    it('keeps the server link of an existing contact', async () => {
       const owner = await fixtures.diver();
       const linked = await fixtures.diver();
-      await buddies.upsert(owner.id, buddyWrite({ linkedDiverId: linked.id }), recentPull());
+      const contact = await fixtures.buddy(owner.id, { linkedDiverId: linked.id });
+
+      const { current } = await buddies.upsert(
+        owner.id,
+        buddyWrite({ id: contact.id, lastName: 'Renamed', baseUpdatedAt: contact.updatedAt }),
+        recentPull(),
+      );
+
+      expect(current).toMatchObject({ lastName: 'Renamed', linkedDiverId: linked.id });
+    });
+
+    it('refuses restoring a contact whose account is linked to another live contact', async () => {
+      const owner = await fixtures.diver();
+      const linked = await fixtures.diver();
+      const removed = await fixtures.buddy(owner.id, {
+        linkedDiverId: linked.id,
+        deletedAt: new Date(),
+      });
+      await fixtures.buddy(owner.id, { linkedDiverId: linked.id });
 
       await expect(
-        buddies.upsert(owner.id, buddyWrite({ linkedDiverId: linked.id }), recentPull()),
+        buddies.upsert(
+          owner.id,
+          buddyWrite({ id: removed.id, baseUpdatedAt: new Date(), deletedAt: null }),
+          recentPull(),
+        ),
       ).rejects.toThrow(BuddyLinkConflictError);
     });
   });

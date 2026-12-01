@@ -8,6 +8,9 @@ import { AuthEvent } from '../../../src/modules/auth/auth-event.entity';
 import { Session } from '../../../src/modules/auth/session.entity';
 import { Buddy } from '../../../src/modules/buddies/buddy.entity';
 import { CertificationLevel } from '../../../src/modules/certification-levels/certification-level.entity';
+import { DiverBlock } from '../../../src/modules/connections/diver-block.entity';
+import { DiverConnection } from '../../../src/modules/connections/diver-connection.entity';
+import { DiverInviteCode } from '../../../src/modules/connections/diver-invite-code.entity';
 import { Consent } from '../../../src/modules/consents/consent.entity';
 import { DiveSite } from '../../../src/modules/dive-sites/dive-site.entity';
 import { Diver } from '../../../src/modules/divers/diver.entity';
@@ -34,6 +37,9 @@ export const ENTITIES = [
   Session,
   Consent,
   AuthEvent,
+  DiverInviteCode,
+  DiverConnection,
+  DiverBlock,
 ];
 
 /** The dev database from `apps/api/.env` (the docker compose one). */
@@ -64,7 +70,7 @@ const SEEDED_LEVELS = "agency = 'FFESSM' AND code IN ('N1', 'N2', 'N3', 'N4')";
 /** Empties every table and restores the seeded reference data. */
 export async function resetDatabase(dataSource: DataSource): Promise<void> {
   await dataSource.query(
-    'TRUNCATE auth_events, sessions, accounts, consents, dive_observations, dive_buddies, dive_participations, dive_events, buddies, dive_sites, divers',
+    'TRUNCATE auth_events, sessions, accounts, consents, diver_blocks, diver_connections, diver_invite_codes, dive_observations, dive_buddies, dive_participations, dive_events, buddies, dive_sites, divers',
   );
   await dataSource.query(`DELETE FROM certification_levels WHERE NOT (${SEEDED_LEVELS})`);
   await dataSource.query('UPDATE certification_levels SET is_active = true WHERE NOT is_active');

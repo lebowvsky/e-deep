@@ -7,6 +7,9 @@ import { Session } from '../../../src/modules/auth/session.entity';
 import { Buddy } from '../../../src/modules/buddies/buddy.entity';
 import type { BuddyWrite } from '../../../src/modules/buddies/buddies.service';
 import { CertificationLevel } from '../../../src/modules/certification-levels/certification-level.entity';
+import { DiverBlock } from '../../../src/modules/connections/diver-block.entity';
+import { DiverConnection } from '../../../src/modules/connections/diver-connection.entity';
+import { orderedPair } from '../../../src/modules/connections/ordered-pair';
 import { Consent } from '../../../src/modules/consents/consent.entity';
 import { DiveSite } from '../../../src/modules/dive-sites/dive-site.entity';
 import type { DiveSiteWrite } from '../../../src/modules/dive-sites/dive-sites.service';
@@ -227,6 +230,26 @@ export class Fixtures {
   }
 
   /** Moves a tombstone back in time, beyond the purge horizon. */
+  /** A connection between two divers, accepted unless `status` says otherwise; `first` asked. */
+  async connection(
+    first: string,
+    second: string,
+    status: DiverConnection['status'] = 'accepted',
+  ): Promise<DiverConnection> {
+    const pair = orderedPair(first, second);
+    await this.manager.insert(DiverConnection, {
+      ...pair,
+      status,
+      requestedById: first,
+      acceptedAt: status === 'accepted' ? new Date() : null,
+    });
+    return this.manager.findOneByOrFail(DiverConnection, pair);
+  }
+
+  async block(blockerId: string, blockedId: string): Promise<void> {
+    await this.manager.insert(DiverBlock, { blockerId, blockedId });
+  }
+
   async ageTombstone(table: string, id: string, days: number): Promise<void> {
     await this.dataSource.query(
       `UPDATE "${table}" SET deleted_at = now() - make_interval(days => $2) WHERE id = $1`,
@@ -260,7 +283,6 @@ export function buddyWrite(values: Partial<BuddyWrite> = {}): BuddyWrite {
     id: randomUUID(),
     firstName: 'Camille',
     lastName: 'Bernard',
-    linkedDiverId: null,
     certificationLevelId: null,
     baseUpdatedAt: null,
     deletedAt: null,

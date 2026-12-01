@@ -31,6 +31,8 @@ import { loadCompromisedPasswords } from '../../modules/auth/password/compromise
 import { PasswordHasher } from '../../modules/auth/password/password-hasher';
 import { PasswordPolicy } from '../../modules/auth/password/password-policy';
 import { BuddiesService } from '../../modules/buddies/buddies.service';
+import { DiverConnection } from '../../modules/connections/diver-connection.entity';
+import { orderedPair } from '../../modules/connections/ordered-pair';
 import { CertificationLevel } from '../../modules/certification-levels/certification-level.entity';
 import { ConsentsService } from '../../modules/consents/consents.service';
 import { CURRENT_HEALTH_POLICY_VERSION } from '../../modules/consents/health-policy-versions';
@@ -215,10 +217,6 @@ class DevSeeder {
           id,
           firstName: buddy.firstName,
           lastName: buddy.lastName,
-          linkedDiverId:
-            buddy.linkedDiverKey === undefined
-              ? null
-              : this.required(this.diverIds, buddy.linkedDiverKey),
           certificationLevelId:
             buddy.levelCode === undefined ? null : this.levelId(buddy.levelCode),
           baseUpdatedAt: null,
@@ -226,6 +224,9 @@ class DevSeeder {
         },
         lastPulledAt,
       );
+      if (buddy.linkedDiverKey !== undefined) {
+        await this.connectAndLink(diverId, id, this.required(this.diverIds, buddy.linkedDiverKey));
+      }
       buddyIds.set(buddy.key, id);
       report.buddies += 1;
     }
@@ -279,6 +280,24 @@ class DevSeeder {
 
   private levelId(code: LevelCode): string {
     return this.required(this.levelIds, code);
+  }
+
+  /**
+   * A linked contact needs an accepted connection (RG-45): the seed creates it, then links the
+   * contact as `PUT /api/buddies/:id/link` would.
+   */
+  private async connectAndLink(ownerId: string, buddyId: string, linkedId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const pair = orderedPair(ownerId, linkedId);
+      await manager
+        .createQueryBuilder()
+        .insert()
+        .into(DiverConnection)
+        .values({ ...pair, status: 'accepted', requestedById: ownerId, acceptedAt: new Date() })
+        .orIgnore()
+        .execute();
+      await this.buddies.linkIn(manager, ownerId, buddyId, linkedId);
+    });
   }
 
   private required<K, V>(map: ReadonlyMap<K, V>, key: K): V {
