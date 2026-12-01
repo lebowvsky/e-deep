@@ -1129,14 +1129,23 @@ d'`ARCHITECTURE.md`, qui amende D43). Décision du porteur.
     une plongée issue d'une proposition ne propose rien au créateur de la source ni aux autres
     destinataires de cette source ;
   - **acceptation** par `POST /api/dives` avec `fromShareId`, dans la transaction de l'écriture,
-    idempotente avec le rejeu existant (D29, RG-54). Machine à états : `pending → accepted` ou
-    `pending → declined`, terminaux.
+    idempotente avec le rejeu existant (D29, RG-54) : la proposition est verrouillée (`FOR UPDATE`)
+    après l'identifiant de la plongée, donc deux acceptations simultanées s'exécutent l'une après
+    l'autre. Toute proposition inacceptable (inconnue, d'un autre, refusée, acceptée vers une autre
+    plongée, source supprimée) donne **une seule** réponse, `409 share-unavailable` (révision du
+    2026-12-01 : le plan prévoyait `422 invalid-reference` et `409 share-not-pending`). Machine à
+    états : `pending → accepted` ou `pending → declined`, terminaux ; rejouer un refus ne change rien,
+    refuser une proposition acceptée donne `409 share-unavailable` ;
+  - **implémentation** (lot 2) : `reconcileSharesIn` fait trois requêtes ensemblistes (destinataires
+    voulus, insertion triée, suppression), après la palanquée et seulement pour une écriture
+    appliquée ; l'acceptation la rappelle une fois la proposition acceptée, pour retirer le retour
+    vers la source.
 - **Conséquences** : une proposition dont la source est tombstonée disparaît de la boîte (filtre
   `e.deleted_at IS NULL`) puis part avec la purge de l'événement (D-12 c, cascade). Table non
   synchronisée. Une suppression de compte emporte les propositions reçues (cascade) et envoyées
   (cascade des événements) ; un `result_event_id` passe à `NULL`. `deleteAccountIn` ne change pas.
-- **Réversibilité** : élevée (table additive ; la colonne `fromShareId` du contrat est facultative
-  pour le serveur précédent : ajout d'abord côté API).
+- **Réversibilité** : élevée (table additive, migration `AddDiveShares` ; `fromShareId`,
+  `site.details` et `linkedDiverId` sont facultatifs dans le contrat pendant la transition de D73).
 
 ### D-52 — Palanquée pré-remplie filtrée (minimisation)
 
@@ -1149,20 +1158,34 @@ d'`ARCHITECTURE.md`, qui amende D43). Décision du porteur.
   de l'expéditeur), hors blocage. Pas de niveau déclaré, pas de membre non relié.
 - **Conséquences** : le destinataire ne découvre aucune personne qu'il ne connaît pas déjà sur
   E-Deep. Le pré-remplissage associe chaque membre au contact du destinataire relié à ce compte,
-  ou en crée un (`POST /api/connections/:diverId/contact`).
+  ou en crée un, relié, dans l'écriture de la plongée (`DiveWriteBuddy.linkedDiverId`, D-53).
 - **Réversibilité** : élevée (règle de service).
 
-### D-53 — Lien contact ↔ compte : connexion acceptée, écrit par le serveur seulement
+### D-53 — Lien contact ↔ compte : connexion acceptée, quel que soit le chemin
+
+> **Révisée le 2026-12-01** (lot 2, décision du porteur) : la règle porte sur la **donnée**, plus
+> sur les routes. La première version réservait l'écriture à deux routes et faisait garder la valeur
+> serveur par la synchronisation.
 
 - **Contexte** : `buddies.linked_diver_id` existe (D-05, RG-06) sans route d'écriture ;
   `BuddiesService.upsertIn` (primitive de synchronisation) l'accepte d'un client en ne vérifiant
-  que l'existence du compte.
-- **Décision** : `linked_diver_id` ne s'écrit que si une **connexion acceptée** existe avec ce
-  plongeur (RG-45), et seulement par les routes `PUT /api/buddies/:id/link` et
-  `POST /api/connections/:diverId/contact`. La synchronisation (`upsertIn`, push mobile) **conserve
-  la valeur serveur** : un appareil hors ligne ne peut ni poser ni rétablir un lien rompu. Rompre
-  ou bloquer remet le lien à `NULL` des deux côtés (RG-47), ce qui fait avancer `updated_at` et
-  remonte dans la synchro.
+  que l'existence du compte. Le lot 2 ajoute un chemin : le contact créé en acceptant une
+  proposition.
+- **Décision** : `linked_diver_id` ne désigne un plongeur que si son propriétaire a avec lui une
+  **connexion acceptée** et **aucun blocage** dans un sens ou l'autre (RG-45). Une seule fonction,
+  `assertLinkableDiverIn` (`buddies.service.ts`), est appelée par **tous** les chemins qui écrivent
+  le champ :
+  - `PUT /api/buddies/:id/link` (le seul moyen de relier un contact **existant**) ;
+  - `POST /api/connections/:diverId/contact` ;
+  - un **nouveau** contact d'une écriture de plongée (`DiveWriteBuddy.linkedDiverId`, refusé sur un
+    contact existant : `400 new-only`) ;
+  - `BuddiesService.upsert` (synchronisation) : sans `linkedDiverId`, la valeur stockée est gardée ;
+    une valeur est vérifiée ; `null` délie.
+
+  Un compte déjà relié à un autre contact vivant donne `409 buddy-link-conflict`. Rompre ou bloquer
+  remet le lien à `NULL` des deux côtés (RG-47), ce qui fait avancer `updated_at` et remonte dans
+  la synchro.
+
 - **Conséquences** : amende H-05 et RG-10 : lier un contact ne donne toujours **aucun accès** au
   carnet du propriétaire, mais un contact relié dans une palanquée déclenche une proposition
   (D-51) à l'initiative du propriétaire. Aucun changement de schéma (contraintes de D-05 inchangées).

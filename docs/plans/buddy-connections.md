@@ -1,7 +1,7 @@
 # Plan : connexions entre plongeurs et propositions de plongée
 
-Statut : **proposé le 2026-12-01**, à valider (lot 0 : documents seulement, branche
-`feat/buddy-connections`). Ce plan prime sur les prompts de lot. Il est subordonné à `CLAUDE.md`
+Statut : **validé le 2026-12-01**. Lots 0 et 1 livrés (PR #46, déployée le 2026-12-01) ; lot 2
+implémenté sur la branche `feat/dive-proposals` (2026-12-01). Ce plan prime sur les prompts de lot. Il est subordonné à `CLAUDE.md`
 puis à `ARCHITECTURE.md` : un conflit se signale, il ne se tranche pas en silence.
 
 > **Skills** : `modeling-databases` (mode évolution) et `writing-clean-code`. Le skill de
@@ -218,15 +218,18 @@ j'ai bloqué, un plongeur inconnu, non découvrable ou bloqué donnent **la mêm
 
 ### Propositions (lot 2)
 
-| Route                             | Succès                                                                                                                                                                                                                                                                                                                                           | Erreurs                                                                                                |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `GET /api/shares`                 | 200 `{ shares: ShareSummary[] }` : propositions `pending` reçues dont l'événement source est vivant, les plus récentes d'abord (`{ id, sender: { firstName, lastName, avatarUrl }, startedAt, utcOffsetMinutes, siteName, createdAt }`)                                                                                                          | —                                                                                                      |
-| `GET /api/shares/count`           | 200 `{ pending: number }` (badge)                                                                                                                                                                                                                                                                                                                | —                                                                                                      |
-| `GET /api/shares/:id`             | 200 `SharePrefill` : événement (`startedAt`, `utcOffsetMinutes`, `entryType`, `timeOfDay`, `weather`, `airTemperatureC`, `seaState`, `currentStrength`, `diveCenter`), site (`name`, `locality`, `region`, `area`, `latitude`, `longitude`, `type`), palanquée filtrée (RG-52 : `{ diverId, firstName, lastName, linkedBuddyId }[]`), expéditeur | 404 générique                                                                                          |
-| `POST /api/shares/:id/decline`    | 204 ; idempotent sur une proposition déjà refusée                                                                                                                                                                                                                                                                                                | 404 ; 409 `share-not-pending`                                                                          |
-| `POST /api/dives` + `fromShareId` | inchangé (201 / 200 rejeu, D29) ; la proposition passe en `accepted` avec `result_event_id` dans la même transaction                                                                                                                                                                                                                             | 422 `invalid-reference` (proposition inconnue, d'un autre, source supprimée) ; 409 `share-not-pending` |
+| Route                             | Succès                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Erreurs                                                                                                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/shares`                 | 200 `{ shares: ShareSummary[] }` : propositions `pending` reçues dont l'événement source est vivant, les plus récentes d'abord (`{ id, sender: { firstName, lastName, avatarUrl }, startedAt, utcOffsetMinutes, siteName, createdAt }`)                                                                                                                                                                                                                                                                                  | —                                                                                                                                                          |
+| `GET /api/shares/:id`             | 200 `SharePrefill`, **liste blanche** : expéditeur (`firstName`, `lastName`, `avatarUrl` de son profil), événement (`startedAt`, `utcOffsetMinutes`, `entryType`, `timeOfDay`, `weather`, `airTemperatureC`, `seaState`, `currentStrength`, `diveCenter`), instantané du site (`name`, `locality`, `region`, `area`, `latitude`, `longitude`, `type`), palanquée filtrée (RG-52 : `{ diverId, firstName, lastName }[]`, l'expéditeur en premier). Aucun champ de `dive_participations`, `dive_observations` ni `buddies` | 404 générique (inconnue, d'un autre, déjà traitée, source supprimée)                                                                                       |
+| `POST /api/shares/:id/decline`    | 204 ; rejouer un refus : succès sans changement                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 404 générique (inconnue ou d'un autre) ; 409 `share-unavailable` si elle a été acceptée                                                                    |
+| `POST /api/dives` + `fromShareId` | inchangé (201 ; 200 au rejeu, D29) ; la proposition passe en `accepted` avec `result_event_id` dans la même transaction. Rejouer la même acceptation (même plongée, même proposition, déjà acceptée vers elle) → 200                                                                                                                                                                                                                                                                                                     | 409 `share-unavailable` : proposition inconnue, d'un autre, refusée, acceptée vers une autre plongée, ou source supprimée (un seul code, rien n'est écrit) |
 
-`DiveWriteRequest` gagne `fromShareId: string | null` (`null` hors proposition) ;
+Le compteur du badge n'est **pas** dans ce lot : un compteur unique de la cloche,
+`GET /api/notifications/count`, arrive au **lot 2 bis** (il remplace `GET /api/shares/count`).
+
+`DiveWriteRequest` gagne `fromShareId?: string | null` (`null` ou absent hors proposition, refusé
+sur un `PUT` : `400 fieldErrors.fromShareId = ['create-only']`) ;
 `DiveDetail` gagne `sharedBy: { firstName, lastName } | null` (expéditeur de la proposition
 acceptée dont c'est le résultat, `null` si son compte a été supprimé).
 
@@ -234,11 +237,20 @@ Le site proposé est un site du destinataire **ou** un nouveau site. Le pré-rem
 site du destinataire de même nom s'il existe ; sinon un **nouveau site qui reprend les données du
 site de l'expéditeur** (décision du porteur, 2026-12-01) : `DiveWriteSite` gagne
 `details: { locality, region, area, latitude, longitude, type } | null`, accepté seulement avec
-`isNew: true` (`null` sinon), avec les bornes et règles du site (position complète ou absente,
-D-23 ; `created_via = 'quick'`). Le destinataire peut corriger ces valeurs avant d'enregistrer : le
+`isNew: true` (sinon `400 fieldErrors['site.details'] = ['new-only']`), validé par les **mêmes règles
+que l'API des sites** (classe `SitePlaceDto`, partagée avec `SiteWriteRequestDto` : position complète
+ou absente, D-23 ; type dans la liste fermée, D-27) ; `created_via = 'quick'`, l'origine de tout site
+créé depuis le formulaire de plongée (RG-34). Le destinataire peut corriger ces valeurs avant d'enregistrer : le
 site créé est le sien (Q1), sans lien avec celui de l'expéditeur.
 
-**Transition (D73)** : `fromShareId` et `site.details` sont **facultatifs** dans le DTO pendant au
+**Contacts reliés à la création** (décision du porteur, 2026-12-01) : `DiveWriteBuddy` gagne
+`linkedDiverId?: string | null`, accepté **seulement sur un nouveau contact** (`isNew`, sinon
+`400 fieldErrors['buddies.<i>.linkedDiverId'] = ['new-only']` : un contact existant se relie par
+`PUT /api/buddies/:id/link`). Le diver doit être une connexion acceptée sans blocage (sinon
+`422 invalid-reference`) ; un compte déjà relié à un autre contact vivant donne
+`409 buddy-link-conflict` (le front réutilise alors ce contact).
+
+**Transition (D73)** : `fromShareId`, `site.details` et `linkedDiverId` sont **facultatifs** dans le DTO pendant au
 moins une version (un ancien front encore en cache ne les envoie pas, et D-22 rejetterait sa
 requête), absents valant `null` ; ils deviennent obligatoires dans une PR suivante, comme les autres
 champs (D-22).
@@ -249,10 +261,13 @@ Numérotées dans `schema.md` (RG-44 à RG-55) ; RG-06 et RG-10 amendées.
 
 - **RG-44** — Connexion : symétrique, une ligne par paire (`a < b`), `pending` puis `accepted`. Un
   refus, une annulation ou une rupture supprime la ligne.
-- **RG-45** — `buddies.linked_diver_id` ne s'écrit que si une connexion **acceptée** existe avec ce
-  plongeur, et **par le serveur seulement** (`PUT /api/buddies/:id/link`,
-  `POST /api/connections/:diverId/contact`). `BuddiesService.upsertIn` et la synchronisation
-  conservent la valeur serveur (un appareil ne peut ni poser ni rétablir un lien).
+- **RG-45** _(amendée le 2026-12-01)_ — La règle porte sur la **donnée**, quel que soit le chemin :
+  `buddies.linked_diver_id` ne désigne un plongeur que si son propriétaire a avec lui une connexion
+  **acceptée** et qu'aucun blocage n'existe dans un sens ou l'autre. Une seule fonction de service,
+  `assertLinkableDiverIn` (`buddies.service.ts`), est appelée par **tous** les chemins qui écrivent
+  le champ : `PUT /api/buddies/:id/link`, `POST /api/connections/:diverId/contact`, un nouveau
+  contact d'une écriture de plongée (`linkedDiverId`), et `BuddiesService.upsert` (synchronisation :
+  sans `linkedDiverId`, la valeur stockée est gardée ; `null` délie).
 - **RG-46** — Entrée par QR ou lien : crée (ou fait passer en `accepted`) la connexion, sans
   demande ; refusée avec la 404 générique si le token est inconnu, régénéré, à soi, ou si un
   blocage existe dans un sens ou l'autre.
@@ -286,10 +301,12 @@ Numérotées dans `schema.md` (RG-44 à RG-55) ; RG-06 et RG-10 amendées.
 - **RG-53** — Une proposition dont l'événement source est tombstoné n'apparaît plus (boîte, badge,
   lecture : 404) ; elle part avec la purge de l'événement (`CASCADE`).
 - **RG-54** — Accepter = `POST /api/dives` avec `fromShareId`, dans la transaction de l'écriture :
-  la proposition doit être au destinataire, `pending` et sa source vivante ; elle passe en
-  `accepted`, `responded_at = now()`, `result_event_id` = l'événement créé. Rejeu (D29) : même
-  contenu et proposition déjà acceptée avec ce `result_event_id` → 200 `replayed`. Un `PUT` ne porte
-  jamais de proposition.
+  la proposition doit être au destinataire, `pending` et sa source vivante, sinon
+  `409 share-unavailable` (un seul code, rien n'est écrit) ; elle passe en `accepted`,
+  `responded_at = now()`, `result_event_id` = l'événement créé. Rejeu (D29) : même plongée et
+  proposition déjà acceptée vers elle → 200 `replayed`. Refuser : `declined` ; rejouer un refus ne
+  change rien ; refuser une proposition acceptée → `409 share-unavailable`. Un `PUT` ne porte jamais
+  de proposition.
 - **RG-55** — Suppression de compte : connexions, blocages, code d'invitation et propositions reçues
   partent en cascade ; les propositions envoyées partent avec les événements source ; un
   `result_event_id` passe à `NULL` (`SET NULL`). `deleteAccountIn` ne change pas.
@@ -342,16 +359,24 @@ Ce plan, `decisions.md` (D-46 à D-53), `schema.md` (RG-44 à RG-55, MCD, MLD, `
 ### Lot 2 : API des propositions
 
 - Entité `DiveShare`, migration `AddDiveShares` (§3).
-- `SharesService.reconcileIn(manager, diverId, eventId, buddyIds, deleted)` appelé par
-  `upsertDiveIn` (RG-51) ; lecture de la boîte, du compteur et du pré-remplissage (RG-52, RG-53) ;
-  refus.
-- `DiveWriteRequest.fromShareId` et `DiveWriteSite.details` (DTO, facultatifs pendant la transition) ; acceptation dans
-  `DiveWriteService.create` (RG-54), rejeu D29 ; `PUT` : `fromShareId` doit être `null`.
+- `reconcileSharesIn(manager, creatorId, eventId)` (`modules/dive-shares/`), appelé par
+  `upsertDiveIn` après la palanquée, et seulement pour une écriture appliquée (RG-51) : trois requêtes
+  ensemblistes ; lecture de la boîte et du pré-remplissage (RG-52, RG-53) ; refus. Pas de compteur
+  (lot 2 bis).
+- `DiveWriteRequest.fromShareId`, `DiveWriteSite.details` et `DiveWriteBuddy.linkedDiverId` (DTO,
+  facultatifs pendant la transition) ; acceptation dans `DiveWriteService.create` (RG-54), rejeu
+  D29 ; `PUT` : `fromShareId` refusé. Règle de lien unique (`assertLinkableDiverIn`, RG-45).
 - `DiveDetail.sharedBy` (lecture par `idx_dive_shares__result_event_id`).
 - RG-47 complétée : suppression des propositions `pending` dans les deux sens.
 - Tests : rapprochement (ajout, retrait, contact supprimé, connexion rompue, blocage, refus jamais
-  recréé, plongée supprimée), exclusion du retour à l'expéditeur, acceptation idempotente,
-  concurrence (deux acceptations), cascade de purge.
+  recréé, plongée supprimée, écriture `stale`), exclusion du retour à l'expéditeur, acceptation
+  idempotente, concurrence (deux acceptations, deux écritures d'une même plongée), liste blanche
+  des champs, règle de lien sur chaque chemin, cascades.
+
+### Lot 2 bis : compteur de la cloche
+
+`GET /api/notifications/count` : un compteur unique pour le badge (les propositions en attente
+aujourd'hui, d'autres notifications demain), lu par `idx_dive_shares__recipient_id_created_at_pending`.
 
 ### Lot 3 : web, connexions
 
@@ -373,13 +398,14 @@ avec le skill `implement-screen` ; **notice de confidentialité** mise à jour (
 Prérequis : **maquettes** de `/notifications`, du badge et du formulaire ouvert depuis une
 proposition.
 
-- Badge sur l'entrée « Notifications » (`GET /api/shares/count`, rafraîchi au focus et après une
+- Badge sur l'entrée « Notifications » (`GET /api/notifications/count`, lot 2 bis, rafraîchi au focus et après une
   écriture de plongée, pas de polling serré).
 - `/notifications` : liste des propositions, refus, « Saisir ma plongée ».
 - Formulaire : nouveau mode `{ kind: 'share'; shareId }` dans `prefill.ts` (événement et site
-  pré-remplis, nouveau site avec ses `details`, mesures vides) ; palanquée : membres déjà reliés à un contact → ce contact ; sinon,
-  contact relié créé par `POST /api/connections/:diverId/contact` au moment d'enregistrer (un
-  membre sans nom de profil affiche un champ « nom » obligatoire avant l'enregistrement) ;
+  pré-remplis, nouveau site avec ses `details`, mesures vides) ; palanquée : membres déjà reliés à un
+  contact → ce contact ; sinon, **nouveau contact avec `linkedDiverId`** dans la même requête (un
+  membre sans nom de profil affiche un champ « nom » obligatoire avant l'enregistrement ; un
+  `409 buddy-link-conflict` fait réutiliser le contact existant) ;
   `fromShareId` envoyé ; brouillon séparé par proposition.
 - Détail : « Proposée par Prénom Nom » quand `sharedBy` est renseigné.
 

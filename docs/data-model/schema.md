@@ -23,7 +23,7 @@
 > Elle ajoute `divers.handle` et `divers.discoverable`, les tables `diver_invite_codes`,
 > `diver_connections`, `diver_blocks` (migration `AddDiverConnections`) et `dive_shares`
 > (`AddDiveShares`), toutes **non synchronisées** ; RG-44 à RG-55, RG-06 et RG-10 amendées. Statut :
-> **planifiée** (aucune migration écrite).
+> `AddDiverConnections` en production (lot 1, 2026-12-01), `AddDiveShares` écrite au lot 2.
 > Décisions, hypothèses (`H-xx`) et questions ouvertes : voir `decisions.md`.
 
 Périmètre : ce que les écrans et le code montrent aujourd'hui (dashboard + contrat
@@ -326,9 +326,11 @@ supprimés.
 - **RG-44** _(D-47)_ — Une connexion relie deux plongeurs distincts, une seule fois quel que soit le
   sens (paire ordonnée) ; un plongeur a 0 à n connexions. Elle est `pending` (demandée par l'un des
   deux) puis `accepted`. Refuser, annuler ou rompre la supprime ; il n'y a pas d'état refusé.
-- **RG-45** _(D-53)_ — Un contact n'est relié à un compte (`linked_diver_id`) que si son
-  propriétaire a une connexion **acceptée** avec ce compte, et seulement par le serveur ; la
-  synchronisation conserve la valeur serveur.
+- **RG-45** _(D-53, révisée le 2026-12-01)_ — Un contact n'est relié à un compte
+  (`linked_diver_id`) que si son propriétaire a avec ce compte une connexion **acceptée** et qu'aucun
+  blocage n'existe dans un sens ou l'autre, quel que soit le chemin d'écriture (lien, contact créé
+  depuis une connexion, nouveau contact d'une plongée, synchronisation). Un contact existant ne se
+  relie que par le lien.
 - **RG-46** _(D-49, D-50)_ — Ouvrir le lien ou scanner le QR d'un plongeur crée une connexion
   acceptée (ou fait passer une demande en attente en `accepted`), après confirmation à l'écran.
   Refusé, sans distinction, pour un code inconnu, régénéré, à soi ou en cas de blocage.
@@ -355,7 +357,9 @@ supprimés.
   elle disparaît avec la purge de l'événement.
 - **RG-54** _(D-51)_ — Accepter une proposition, c'est enregistrer sa propre plongée
   (`POST /api/dives` avec `fromShareId`) : la proposition passe en `accepted` et désigne la plongée
-  créée, dans la même transaction. Refuser la passe en `declined`. Les deux sont définitifs.
+  créée, dans la même transaction ; une proposition inconnue, d'un autre, refusée, acceptée vers une
+  autre plongée ou dont la source est supprimée ne s'accepte pas. Refuser la passe en `declined`. Les
+  deux sont définitifs ; rejouer la même acceptation ou le même refus ne change rien.
 - **RG-55** _(D-51, D-07)_ — La suppression d'un compte efface ses connexions, blocages, code
   d'invitation, propositions reçues et envoyées ; une plongée issue d'une proposition reste dans le
   carnet de son auteur, sans provenance si l'expéditeur a disparu.
