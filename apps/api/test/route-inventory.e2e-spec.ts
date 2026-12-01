@@ -98,7 +98,12 @@ describe('route inventory (e2e, no database)', () => {
   it('finds the routes of every module', () => {
     expect(routes.length).toBeGreaterThan(PUBLIC_ROUTES.length);
     expect(routes.map((route) => route.key)).toEqual(
-      expect.arrayContaining(['GET /api/dashboard', 'GET /api/me', 'GET /api/admin/me']),
+      expect.arrayContaining([
+        'GET /api/dashboard',
+        'GET /api/me',
+        'GET /api/admin/me',
+        'GET /api/notifications/count',
+      ]),
     );
   });
 

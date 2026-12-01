@@ -137,6 +137,8 @@ const MATRIX: Readonly<Record<string, MatrixEntry>> = {
     kind: 'logbook',
     path: fixed(`/api/shares/${UNKNOWN_SHARE}/decline`),
   },
+  // The bell (D81).
+  'GET /api/notifications/count': { kind: 'logbook', path: fixed('/api/notifications/count') },
   'PUT /api/buddies/:id/link': {
     kind: 'logbook',
     path: ({ buddyB }) => `/api/buddies/${buddyB}/link`,
@@ -457,6 +459,13 @@ describe('authorization matrix (db)', () => {
         expect(response.text).not.toContain(B_BUDDY_LAST_NAME);
       },
     );
+
+    it('GET /api/notifications/count: A’s own counters only, no-store', async () => {
+      const response = await as(cookies.a).get('/api/notifications/count').expect(200);
+
+      expect(response.body).toStrictEqual({ proposals: 0, connectionRequests: 0 });
+      expect(response.headers['cache-control']).toBe('no-store');
+    });
 
     it('connections: B’s contact cannot be linked, nor B asked while not discoverable: the same 404 as an unknown id', async () => {
       await as(cookies.a).put(`/api/buddies/${ids.buddyB}/link`, { diverId: null }).expect(404);

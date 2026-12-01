@@ -9,7 +9,7 @@ puis à `ARCHITECTURE.md` : un conflit se signale, il ne se tranche pas en silen
 > ne demande que ce plan, `decisions.md`, `schema.md` et `ARCHITECTURE.md` (instructions projet >
 > skills). Les §4 et §6 de ce plan tiennent lieu de cahier pour l'agent backend.
 
-Décisions : **D76 à D80** (`ARCHITECTURE.md` §10) et **D-46 à D-53** (`docs/data-model/decisions.md`).
+Décisions : **D76 à D81** (`ARCHITECTURE.md` §10) et **D-46 à D-53** (`docs/data-model/decisions.md`).
 D46 à D60 et D-39 à D-45 restent réservées au plan mobile. Règles de gestion : **RG-44 à RG-55**
 (`docs/data-model/schema.md` §2).
 
@@ -63,7 +63,7 @@ plongée ». Parade : la provenance (« Proposée par … ») sur le détail.
 
 Lignes de `ARCHITECTURE.md` §10 (écrites dès ce lot, statut « planifiée ») : D76 (partage par
 proposition, amende D43), D77 (connexions, invitation, recherche, blocages), D78
-(`INVITE_TOKEN_KEY`), D79 (boîte in-app), D80 (API des propositions). Fiches du modèle : D-46 à D-53.
+(`INVITE_TOKEN_KEY`), D79 (boîte in-app), D80 (API des propositions), puis D81 (cloche, lot 2 bis). Fiches du modèle : D-46 à D-53.
 
 ## 2. Périmètre
 
@@ -180,7 +180,7 @@ Choix structurants (fiches D-46 à D-53) :
 
 ## 4. Contrat d'API
 
-Types dans `packages/shared/src/connections.ts` et `shares.ts` (types seulement, `import type`).
+Types dans `packages/shared/src/connections.ts`, `shares.ts` et `notifications.ts` (types seulement, `import type`).
 Toutes les routes sont **authentifiées** (session web, profil complet et consentement courant,
 D37) ; aucune n'est `@Public`. Le plongeur courant vient toujours de `@CurrentDiverId()`. Erreurs au
 format existant `{ statusCode, code, fieldErrors? }` (D-26).
@@ -225,8 +225,8 @@ j'ai bloqué, un plongeur inconnu, non découvrable ou bloqué donnent **la mêm
 | `POST /api/shares/:id/decline`    | 204 ; rejouer un refus : succès sans changement                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 404 générique (inconnue ou d'un autre) ; 409 `share-unavailable` si elle a été acceptée                                                                    |
 | `POST /api/dives` + `fromShareId` | inchangé (201 ; 200 au rejeu, D29) ; la proposition passe en `accepted` avec `result_event_id` dans la même transaction. Rejouer la même acceptation (même plongée, même proposition, déjà acceptée vers elle) → 200                                                                                                                                                                                                                                                                                                     | 409 `share-unavailable` : proposition inconnue, d'un autre, refusée, acceptée vers une autre plongée, ou source supprimée (un seul code, rien n'est écrit) |
 
-Le compteur du badge n'est **pas** dans ce lot : un compteur unique de la cloche,
-`GET /api/notifications/count`, arrive au **lot 2 bis** (il remplace `GET /api/shares/count`).
+Le compteur du badge n'est **pas** dans ce lot : c'est le compteur unique de la cloche (lot 2 bis,
+ci-dessous) ; il n'y a pas de `GET /api/shares/count`.
 
 `DiveWriteRequest` gagne `fromShareId?: string | null` (`null` ou absent hors proposition, refusé
 sur un `PUT` : `400 fieldErrors.fromShareId = ['create-only']`) ;
@@ -254,6 +254,15 @@ site créé est le sien (Q1), sans lien avec celui de l'expéditeur.
 moins une version (un ancien front encore en cache ne les envoie pas, et D-22 rejetterait sa
 requête), absents valant `null` ; ils deviennent obligatoires dans une PR suivante, comme les autres
 champs (D-22).
+
+### Cloche (lot 2 bis, D81)
+
+| Route                          | Succès                                                                                                                                                                                                                                                                                          | Erreurs |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `GET /api/notifications/count` | 200 `{ proposals, connectionRequests }` (`NotificationCountResponse`), `no-store` : propositions `pending` reçues dont l'événement source est vivant (règle de `GET /api/shares`) ; demandes de connexion `pending` reçues (`requested_by_id` ≠ moi), sans blocage dans un sens ni dans l'autre | —       |
+
+Le badge (sidebar, cloche mobile, cloche du dashboard) affiche la **somme** ; le bandeau « demandes
+de connexion » de `/notifications` lit le même appel.
 
 ## 5. Règles de gestion
 
@@ -375,8 +384,18 @@ Ce plan, `decisions.md` (D-46 à D-53), `schema.md` (RG-44 à RG-55, MCD, MLD, `
 
 ### Lot 2 bis : compteur de la cloche
 
-`GET /api/notifications/count` : un compteur unique pour le badge (les propositions en attente
-aujourd'hui, d'autres notifications demain), lu par `idx_dive_shares__recipient_id_created_at_pending`.
+`GET /api/notifications/count` (D81, §4) : un compteur unique pour la cloche, les propositions en
+attente **et** les demandes de connexion reçues (décision du porteur), d'autres notifications demain.
+
+- Module `modules/notifications/` : deux `count` en SQL dans une transaction `REPEATABLE READ` (D23),
+  sans service de `connections` ni de `dive-shares` (pas de dépendance croisée).
+- Index existants : `idx_dive_shares__recipient_id` / `…_created_at_pending`, `pk_diver_connections`
+  et `idx_diver_connections__diver_b_id` (BitmapOr), `idx_diver_blocks__blocked_id` pour l'anti-jointure.
+  `EXPLAIN ANALYZE` sur la base seedée augmentée de 10 000 plongeurs, ~150 000 connexions,
+  ~5 000 blocages et ~200 000 propositions (transaction annulée) : 0,10 ms et 0,13 ms. **Aucun index
+  ajouté.**
+- Tests : `notifications.db-spec.ts` (exclusions : événement supprimé, refusée, acceptée, demande
+  envoyée, acceptée, blocage dans chaque sens) ; matrice d'autorisation et inventaire des routes.
 
 ### Lot 3 : web, connexions
 
@@ -398,8 +417,10 @@ avec le skill `implement-screen` ; **notice de confidentialité** mise à jour (
 Prérequis : **maquettes** de `/notifications`, du badge et du formulaire ouvert depuis une
 proposition.
 
-- Badge sur l'entrée « Notifications » (`GET /api/notifications/count`, lot 2 bis, rafraîchi au focus et après une
-  écriture de plongée, pas de polling serré).
+- Badge sur l'entrée « Notifications » (`GET /api/notifications/count`, lot 2 bis : somme des
+  propositions et des demandes reçues, rafraîchi au focus et après une écriture de plongée ou de
+  connexion, pas de polling serré) ; bandeau « demandes de connexion » de `/notifications` sur le
+  même appel.
 - `/notifications` : liste des propositions, refus, « Saisir ma plongée ».
 - Formulaire : nouveau mode `{ kind: 'share'; shareId }` dans `prefill.ts` (événement et site
   pré-remplis, nouveau site avec ses `details`, mesures vides) ; palanquée : membres déjà reliés à un
@@ -474,3 +495,5 @@ Tranchées par le porteur le **2026-12-01** :
 5. **Provenance** : « Proposée par … » reste affiché après une rupture ; il ne disparaît que si le
    compte de l'expéditeur est supprimé.
 6. **Maquettes** : commandées par le porteur ; les lots 3 et 4 les attendent.
+7. **Cloche** : elle compte les propositions en attente **et** les demandes de connexion reçues,
+   par un seul endpoint (`GET /api/notifications/count`, D81).
