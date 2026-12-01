@@ -66,6 +66,7 @@ const fixed = (path: string) => (): string => path;
 const MATRIX: Readonly<Record<string, MatrixEntry>> = {
   'GET /api/health': { kind: 'public', path: fixed('/api/health') },
   'GET /api/certification-levels': { kind: 'public', path: fixed('/api/certification-levels') },
+  'GET /api/auth/registration': { kind: 'public', path: fixed('/api/auth/registration') },
   'POST /api/auth/register': { kind: 'public', path: fixed('/api/auth/register') },
   'POST /api/auth/login': { kind: 'public', path: fixed('/api/auth/login') },
   'POST /api/auth/logout': { kind: 'public', path: fixed('/api/auth/logout') },
