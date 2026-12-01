@@ -1,0 +1,53 @@
+name: Deploy
+
+# Installs the images of one commit of main on the VPS (ARCHITECTURE.md §12, D72 to D74).
+# Called by ci.yml after a merge to main; run it by hand (Actions → Deploy → Run workflow) to roll
+# back or redeploy any commit of main whose images are on GHCR.
+on:
+  workflow_call:
+    inputs:
+      sha:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full SHA of a commit of main whose images are on GHCR
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://edeep-diving.com
+    # One deployment at a time, never cancelled halfway (migrations).
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      # The SSH key may only run /usr/local/bin/edeep-deploy on the server (forced command, D74):
+      # the SHA is its sole argument, checked there again (a commit of main).
+      - name: Deploy on the VPS
+        env:
+          SHA: ${{ inputs.sha }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "sha must be a full commit SHA" >&2; exit 1; }
+          install -d -m 700 ~/.ssh
+          (umask 077 && printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key)
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            "ubuntu@$DEPLOY_HOST" "$SHA"
+
+      - name: Smoke test
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            https://edeep-diving.com/api/health | grep -q '"status":"ok"'

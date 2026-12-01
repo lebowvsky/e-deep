@@ -12,3 +12,11 @@ updates:
       actions-minor:
         patterns: ['*']
         update-types: ['minor', 'patch']
+
+  # Base images of the production Dockerfiles (node, caddy): security fixes reach the next deploy.
+  - package-ecosystem: docker
+    directories: ['/apps/api', '/deploy/caddy']
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
