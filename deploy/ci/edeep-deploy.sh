@@ -108,8 +108,9 @@ log "healthy"
 sed -i "s/^TAG=.*/TAG=$sha/" deploy/.env.prod
 # Keeps the deployed images and the previous ones (rollback); removes the rest.
 for service in api caddy; do
+  # `|| true`: nothing left to remove makes grep exit 1, which pipefail would turn into a failure.
   docker image ls "ghcr.io/$owner/e-deep-$service" --format '{{.Tag}}' \
-    | grep -vxF -e "$sha" -e "${previous_tag:-none}" \
+    | { grep -vxF -e "$sha" -e "${previous_tag:-none}" || true; } \
     | while read -r tag; do docker image rm --force "ghcr.io/$owner/e-deep-$service:$tag" >/dev/null; done
 done
 docker image prune --force >/dev/null
