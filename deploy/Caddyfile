@@ -9,10 +9,11 @@
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		# Strict: the fronts load nothing from elsewhere (self-hosted fonts, D16). MapLibre will need
-		# it widened: the CARTO tile and style hosts in connect-src / img-src, and `worker-src blob:`
-		# for its worker (see ARCHITECTURE.md §11).
-		Content-Security-Policy "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		# Strict: everything from the app itself (self-hosted fonts, D16), except the basemap of the
+		# map (MapLibre, D30): the CARTO style on basemaps.cartocdn.com, its tiles, sprites and glyphs on
+		# tiles.basemaps.cartocdn.com (*. also covers the tiles-a…d hosts of older styles). MapLibre
+		# fetches them (connect-src), in its worker too, a same-origin asset (setWorkerUrl).
+		Content-Security-Policy "default-src 'self'; connect-src 'self' https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		-Server
 	}
 }

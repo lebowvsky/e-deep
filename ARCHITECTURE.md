@@ -1086,9 +1086,13 @@ Issus de la mise en ligne (2026-11-28) :
 
 - **Basic auth admin** : Caddy ne limite pas les essais ; seul le coût de bcrypt les ralentit. Mot de
   passe long et aléatoire obligatoire.
-- **CSP** à élargir pour MapLibre : hôtes CARTO (style, tuiles, sprites, glyphes) dans `connect-src`
-  et `img-src`, et `worker-src blob:`. Aujourd'hui, la carte ne fonctionne pas en prod.
-  HSTS sans `includeSubDomains` ni `preload` tant que le domaine n'est pas choisi.
+- ~~**CSP** à élargir pour MapLibre~~ : fait le 2026-12-01. Seul `connect-src` s'élargit, à
+  `https://basemaps.cartocdn.com` et `https://*.basemaps.cartocdn.com` : MapLibre récupère le style, les
+  tuiles, les sprites et les glyphes par `fetch`, son worker est un asset de l'app (`setWorkerUrl`)
+  et ses images passent par `createImageBitmap` (ni `img-src` ni `worker-src blob:`). Vérifié sur
+  `/map` dans un stack de prod local : carte rendue sans violation, et refus du `style.json` avec
+  l'ancienne CSP. Un changement d'hôte par CARTO casserait la carte : à revoir avec la question des
+  tuiles (clé, quotas). HSTS reste sans `includeSubDomains` ni `preload`.
 - **Auth mobile** : la session est un cookie `__Host-` (D33, D34), inutilisable par React Native. Il
   faudra une audience `mobile` en `Authorization: Bearer` (token opaque, `expo-secure-store`), exemptée
   de l'`OriginGuard` puisque sans cookie, comme prévu par le plan mobile. Le domaine admin retire
@@ -1120,8 +1124,8 @@ Bêta fermée sur un VPS, un seul hôte, Docker Compose (D61 à D70). Fichiers :
   donc pointer vers le VPS, comme la racine et `admin`.
 - **Statique** : `try_files {path} /index.html` (rechargement direct de `/dashboard`), `/assets/*`
   en `immutable` (fichiers hachés, 404 s'ils manquent), le reste en `no-cache`, `encode zstd gzip`.
-  En-têtes : HSTS, `nosniff`, `Referrer-Policy`, CSP `default-src 'self'` (à élargir pour MapLibre,
-  §11), sans `Server` ni `X-Powered-By`.
+  En-têtes : HSTS, `nosniff`, `Referrer-Policy`, CSP `default-src 'self'`, élargie aux seuls hôtes CARTO
+  dans `connect-src` pour la carte, sans `Server` ni `X-Powered-By`.
 - **Ports** : seul Caddy en publie. Docker contourne ufw, donc ni `api` ni `db` n'ont de `ports:`
   (`docker compose ps` le vérifie).
 - **Images** : `apps/api/Dockerfile` (236 Mo) et `deploy/caddy/Dockerfile` (69 Mo), contexte = racine
