@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { useAppConfig } from '@/shared/config/appConfigContext';
+import { useRegistrationOpen } from '@/shared/session/hooks/useRegistrationOpen';
 import { Card } from '@/shared/ui/Card';
 import { AUTH_PATHS, authTabId, type AuthTab } from '../../types';
 import { AuthTabs } from '../AuthTabs';
@@ -25,16 +25,16 @@ const HEADINGS = {
 /**
  * Authentication card of the landing page (welcome.jsx · AuthCard, ≥ 1024px): its tabs change the
  * URL (`/login` ↔ `/signup`, `next` kept) without leaving the page, and the e-mail typed stays.
- * While the beta is closed (`features.signup`), sign-in only, and a word on the sign-up.
+ * While the sign-up is closed (the API's `REGISTRATION_ENABLED`, D75), sign-in only, and a word on it.
  */
 export function AuthCard({ tab, email, onEmailChange, autoFocus = false }: AuthCardProps) {
-  const { features } = useAppConfig();
+  const signupOpen = useRegistrationOpen();
   const navigate = useNavigate();
   const { search } = useLocation();
   const idPrefix = useId();
   const panelId = `${idPrefix}-panel`;
   const [hasSwitched, setHasSwitched] = useState(false);
-  const shown: AuthTab = features.signup ? tab : 'login';
+  const shown: AuthTab = signupOpen ? tab : 'login';
   const { title, subtitle } = HEADINGS[shown];
 
   const select = (next: AuthTab) => {
@@ -68,7 +68,7 @@ export function AuthCard({ tab, email, onEmailChange, autoFocus = false }: AuthC
         <h2 className={styles.title}>{title}</h2>
         <p className={styles.subtitle}>{subtitle}</p>
       </div>
-      {features.signup ? (
+      {signupOpen ? (
         <>
           <AuthTabs tab={shown} onSelect={select} panelId={panelId} idPrefix={idPrefix} />
           <div id={panelId} role="tabpanel" aria-labelledby={authTabId(idPrefix, shown)}>

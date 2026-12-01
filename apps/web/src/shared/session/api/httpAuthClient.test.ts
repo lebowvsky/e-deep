@@ -69,6 +69,19 @@ describe('httpAuthClient — calls', () => {
     expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://app.test/api/auth/logout'));
   });
 
+  it.each([true, false])('reads whether the sign-up is open (%s)', async (open) => {
+    const fetchMock = stubFetch(() => Response.json({ open }));
+
+    await expect(authClient.registrationStatus()).resolves.toEqual({ open });
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://app.test/api/auth/registration'));
+  });
+
+  it('refuses a sign-up status of the wrong shape', async () => {
+    stubFetch(() => Response.json({ open: 'yes' }));
+
+    await expect(authClient.registrationStatus()).rejects.toBeInstanceOf(ApiError);
+  });
+
   it('lists the certification levels', async () => {
     const levels = { levels: [{ id: 'l1', agency: 'FFESSM', code: 'N1', label: 'Niveau 1' }] };
     const fetchMock = stubFetch(() => Response.json(levels));

@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { useLocation } from 'react-router';
-import { useAppConfig } from '@/shared/config/appConfigContext';
 import { cx } from '@/shared/lib/classNames';
+import { useRegistrationOpen } from '@/shared/session/hooks/useRegistrationOpen';
 import { ButtonLink } from '@/shared/ui/Button';
 import styles from './FinalCta.module.scss';
 
@@ -17,12 +17,12 @@ export interface FinalCtaProps {
 }
 
 /**
- * Last call to action of the landing page (welcome.jsx). While the beta is closed
- * (`features.signup`), « Se connecter » only, and the sign-up is announced.
+ * Last call to action of the landing page (welcome.jsx). While the sign-up is closed (the API's
+ * `REGISTRATION_ENABLED`, D75), « Se connecter » only, and the sign-up is announced.
  */
 export function FinalCta({ onChoose }: FinalCtaProps) {
   const titleId = useId();
-  const { features } = useAppConfig();
+  const signupOpen = useRegistrationOpen();
   // The query (`next`) goes along, as with the card's tabs.
   const { search } = useLocation();
   const inPage = onChoose !== undefined;
@@ -42,7 +42,7 @@ export function FinalCta({ onChoose }: FinalCtaProps) {
           <h2 id={titleId} className={styles.title}>
             Ta prochaine plongée mérite mieux qu’un post-it.
           </h2>
-          {features.signup ? (
+          {signupOpen ? (
             <p className={cx(styles.subtitle, styles.subtitleDesktop)}>
               Crée ton carnet, et reporte tes anciennes plongées à ton rythme.
             </p>
@@ -51,7 +51,7 @@ export function FinalCta({ onChoose }: FinalCtaProps) {
           )}
         </div>
         <div className={styles.actions}>
-          {features.signup ? (
+          {signupOpen ? (
             <>
               <ButtonLink {...linkProps('login')} className={cx(styles.action, styles.desktopOnly)}>
                 Se connecter

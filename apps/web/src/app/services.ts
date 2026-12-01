@@ -7,7 +7,7 @@ import { env } from '@/shared/lib/env';
 import { createHttpAuthClient } from '@/shared/session/api/httpAuthClient';
 import { createAuthBroadcast } from '@/shared/session/lib/authBroadcast';
 import { createAppSession } from './appSession';
-import { devAppConfig, devAuthOptions } from './devState';
+import { devAuthOptions } from './devState';
 import { lazyAuthClient } from './lazyAuthClient';
 import { createRoutes } from './routes';
 
@@ -32,9 +32,8 @@ const authClient =
       )
     : createHttpAuthClient(apiClient);
 
-/** The product configuration (`features`, `privacy`); `?state=guest-signup` opens the sign-up. */
-export const appConfig =
-  import.meta.env.DEV && devState !== null ? devAppConfig(devState) : productConfig;
+/** The product configuration (`features`, `privacy`). The sign-up comes from the API (D75). */
+export const appConfig = productConfig;
 
 const session = createAppSession({
   authClient,
@@ -46,6 +45,4 @@ export const queryClient = session.queryClient;
 export const authServices = session.authServices;
 
 /** React Router in data mode (D20); the loaders read the session through the same cache. */
-export const router = createBrowserRouter(
-  createRoutes({ queryClient, authServices, features: appConfig.features }),
-);
+export const router = createBrowserRouter(createRoutes({ queryClient, authServices }));

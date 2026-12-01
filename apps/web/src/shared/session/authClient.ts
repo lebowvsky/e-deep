@@ -11,6 +11,7 @@ import type {
   MeResponse,
   OnboardingRequest,
   RegisterRequest,
+  RegistrationStatusResponse,
 } from '@e-deep/shared';
 import type { ApiFieldErrorCodes, RequestOptions } from '@/shared/lib/apiClient';
 
@@ -19,6 +20,8 @@ export interface AuthClient {
   me(options?: RequestOptions): Promise<MeResponse>;
   /** `POST /api/auth/login`: opens a session (cookie set by the API). */
   login(request: LoginRequest): Promise<MeResponse>;
+  /** `GET /api/auth/registration`: whether the sign-up is open (D75). */
+  registrationStatus(options?: RequestOptions): Promise<RegistrationStatusResponse>;
   /** `POST /api/auth/register`: creates the account and opens a session (`profile-required`). */
   signup(request: RegisterRequest): Promise<MeResponse>;
   /** `POST /api/auth/logout`: idempotent. */

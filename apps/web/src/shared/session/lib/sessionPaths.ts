@@ -2,6 +2,7 @@ import type { OnboardingStatus } from '@e-deep/shared';
 import { DEFAULT_NEXT, safeNext } from './safeNext';
 
 export const LOGIN_PATH = '/login';
+export const SIGNUP_PATH = '/signup';
 
 /** The page each onboarding status leads to (D38): the app itself once the profile is complete. */
 export const ONBOARDING_PATHS = {

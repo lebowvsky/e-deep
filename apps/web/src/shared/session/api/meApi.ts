@@ -69,6 +69,8 @@ export function isMeResponse(value: unknown): value is MeResponse {
 export const sessionKeys = {
   all: ['session'] as const,
   me: () => [...sessionKeys.all, 'me'] as const,
+  /** Whether the sign-up is open (`GET /api/auth/registration`, D75). */
+  registration: () => [...sessionKeys.all, 'registration'] as const,
 };
 
 export const meQueryOptions = (authClient: AuthClient) =>

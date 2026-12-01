@@ -156,6 +156,9 @@ export function createFakeAuthClient({
       });
     },
 
+    registrationStatus() {
+      return Promise.resolve({ open: registrationOpen });
+    },
     certificationLevels() {
       return levelsAvailable
         ? Promise.resolve({ levels: [...FAKE_LEVELS] })
