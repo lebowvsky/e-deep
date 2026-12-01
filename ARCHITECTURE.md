@@ -1087,6 +1087,9 @@ Bêta fermée sur un VPS, un seul hôte, Docker Compose (D61 à D70). Fichiers :
 
 - **Même origine** : chaque front appelle `/api` sur son propre domaine. Caddy proxifie `/api/*` vers
   `api:3000` sans réécrire le chemin. Pas de CORS ; l'`OriginGuard` accepte les deux origines HTTPS.
+- **`www`** : `www.{$WEB_DOMAIN}` redirige en `301` vers `{$WEB_DOMAIN}`, chemin et paramètres conservés
+  (une seule adresse canonique pour les cookies et les moteurs de recherche). Le DNS de `www` doit
+  donc pointer vers le VPS, comme la racine et `admin`.
 - **Statique** : `try_files {path} /index.html` (rechargement direct de `/dashboard`), `/assets/*`
   en `immutable` (fichiers hachés, 404 s'ils manquent), le reste en `no-cache`, `encode zstd gzip`.
   En-têtes : HSTS, `nosniff`, `Referrer-Policy`, CSP `default-src 'self'` (à élargir pour MapLibre,
