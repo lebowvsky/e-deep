@@ -23,6 +23,9 @@ const RESPONSE: SiteResponse = {
 };
 const SITE = toSite(RESPONSE);
 
+/** Where a click on the map put a site (MapLibre: full floating-point precision). */
+const CLICKED = { latitude: 29.537801958450686, longitude: 34.985120373227005 };
+
 const DRAFT: SiteDraft = {
   name: SITE.name,
   region: SITE.region,
@@ -143,6 +146,21 @@ describe('createHttpSitesRepository — writes', () => {
     ]);
     // The site as the API saved it.
     expect(site).toStrictEqual(SITE);
+  });
+
+  // A click on the map gives 15 decimals; the API stores 6 (numeric(9,6)) and refuses more.
+  it.each([
+    [
+      'create',
+      () => repository.create({ ...DRAFT, position: CLICKED, id: 's01', createdVia: 'full' }),
+    ],
+    ['update', () => repository.update(SITE, { ...DRAFT, position: CLICKED })],
+  ])('%s: sends the position rounded to the 6 decimals the API stores', async (_, write) => {
+    const { calls } = stubFetch(Response.json(RESPONSE, { status: 201 }));
+
+    await write();
+
+    expect(calls()[0]?.body).toMatchObject({ latitude: 29.537802, longitude: 34.98512 });
   });
 
   it('takes the answer of a creation received again (200) as the site', async () => {
