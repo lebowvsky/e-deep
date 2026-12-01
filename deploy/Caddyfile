@@ -47,6 +47,11 @@
 	import front /srv/web
 }
 
+# www is only an alias: one canonical address for the cookies and the search engines.
+www.{$WEB_DOMAIN} {
+	redir https://{$WEB_DOMAIN}{uri} permanent
+}
+
 {$ADMIN_DOMAIN} {
 	# Closed beta: a second barrier in front of the whole back office, its API included, on top of
 	# the staff sign-in and TOTP (D69). Hash: `caddy hash-password` (bcrypt), see .env.prod.example.
