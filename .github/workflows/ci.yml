@@ -140,4 +140,6 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       sha: ${{ github.sha }}
-    # No secrets passed: the deploy job reads those of its `production` environment itself.
+    # Without it, the reusable workflow sees the secrets of its `production` environment as empty.
+    # There is no repository-level secret: only those three environment secrets are passed (D74).
+    secrets: inherit # zizmor: ignore[secrets-inherit]
