@@ -226,14 +226,22 @@ j'ai bloqué, un plongeur inconnu, non découvrable ou bloqué donnent **la mêm
 | `POST /api/shares/:id/decline`    | 204 ; idempotent sur une proposition déjà refusée                                                                                                                                                                                                                                                                                                | 404 ; 409 `share-not-pending`                                                                          |
 | `POST /api/dives` + `fromShareId` | inchangé (201 / 200 rejeu, D29) ; la proposition passe en `accepted` avec `result_event_id` dans la même transaction                                                                                                                                                                                                                             | 422 `invalid-reference` (proposition inconnue, d'un autre, source supprimée) ; 409 `share-not-pending` |
 
-`DiveWriteRequest` gagne `fromShareId: string | null` (obligatoire, `null` hors proposition, D-22) ;
+`DiveWriteRequest` gagne `fromShareId: string | null` (`null` hors proposition) ;
 `DiveDetail` gagne `sharedBy: { firstName, lastName } | null` (expéditeur de la proposition
 acceptée dont c'est le résultat, `null` si son compte a été supprimé).
 
-Le site proposé entre dans la requête comme aujourd'hui : un site du destinataire **ou** un nouveau
-site par son nom (`DiveWriteSite`, D-23). Le pré-remplissage propose le site du destinataire de même
-nom s'il existe ; sinon un nouveau site par son nom. Région et position restent affichées dans la
-proposition (question ouverte §9 sur leur reprise).
+Le site proposé est un site du destinataire **ou** un nouveau site. Le pré-remplissage propose le
+site du destinataire de même nom s'il existe ; sinon un **nouveau site qui reprend les données du
+site de l'expéditeur** (décision du porteur, 2026-12-01) : `DiveWriteSite` gagne
+`details: { locality, region, area, latitude, longitude, type } | null`, accepté seulement avec
+`isNew: true` (`null` sinon), avec les bornes et règles du site (position complète ou absente,
+D-23 ; `created_via = 'quick'`). Le destinataire peut corriger ces valeurs avant d'enregistrer : le
+site créé est le sien (Q1), sans lien avec celui de l'expéditeur.
+
+**Transition (D73)** : `fromShareId` et `site.details` sont **facultatifs** dans le DTO pendant au
+moins une version (un ancien front encore en cache ne les envoie pas, et D-22 rejetterait sa
+requête), absents valant `null` ; ils deviennent obligatoires dans une PR suivante, comme les autres
+champs (D-22).
 
 ## 5. Règles de gestion
 
@@ -312,7 +320,9 @@ Ce plan, `decisions.md` (D-46 à D-53), `schema.md` (RG-44 à RG-55, MCD, MLD, `
 - Entités `DiverInviteCode`, `DiverConnection`, `DiverBlock` (`*.entity.ts`, sans `SyncedEntity`) ;
   colonnes `handle` et `discoverable` sur `Diver` ; migration `AddDiverConnections` (§3),
   générée puis relue (CHECK par nom).
-- `INVITE_TOKEN_KEY` : `config/environment.ts` (base64 canonique, **au moins 32 octets**, obligatoire
+- `WEB_PUBLIC_URL` (origine publique du front plongeur, sans chemin ni `/` final, obligatoire
+  hors `test` ; l'URL d'invitation vaut `${WEB_PUBLIC_URL}/invite/<token>`) et `INVITE_TOKEN_KEY` :
+  `config/environment.ts` (base64 canonique, **au moins 32 octets**, obligatoire
   hors `test`), `apps/api/.env.example`, `.env.example` racine si besoin, `deploy/.env.prod.example`,
   bloc `environment:` de l'api dans `deploy/docker-compose.prod.yml` (D70), tableau §4 et §12
   d'`ARCHITECTURE.md`. Le token n'est **jamais** loggé.
@@ -335,7 +345,7 @@ Ce plan, `decisions.md` (D-46 à D-53), `schema.md` (RG-44 à RG-55, MCD, MLD, `
 - `SharesService.reconcileIn(manager, diverId, eventId, buddyIds, deleted)` appelé par
   `upsertDiveIn` (RG-51) ; lecture de la boîte, du compteur et du pré-remplissage (RG-52, RG-53) ;
   refus.
-- `DiveWriteRequest.fromShareId` (DTO, `null` obligatoire hors proposition) ; acceptation dans
+- `DiveWriteRequest.fromShareId` et `DiveWriteSite.details` (DTO, facultatifs pendant la transition) ; acceptation dans
   `DiveWriteService.create` (RG-54), rejeu D29 ; `PUT` : `fromShareId` doit être `null`.
 - `DiveDetail.sharedBy` (lecture par `idx_dive_shares__result_event_id`).
 - RG-47 complétée : suppression des propositions `pending` dans les deux sens.
@@ -344,6 +354,9 @@ Ce plan, `decisions.md` (D-46 à D-53), `schema.md` (RG-44 à RG-55, MCD, MLD, `
   concurrence (deux acceptations), cascade de purge.
 
 ### Lot 3 : web, connexions
+
+Prérequis : **maquettes** de `/buddies` et `/invite/:token` (commandées par le porteur), implémentées
+avec le skill `implement-screen` ; **notice de confidentialité** mise à jour (§9) avant le merge.
 
 - Client API et hooks (`features/connections/api`, clés dans `queryKeys.ts`, guards de contrat).
 - `/buddies` (remplace le placeholder) : mon QR et mon lien (copie, régénération confirmée), pseudo
@@ -357,11 +370,14 @@ Ce plan, `decisions.md` (D-46 à D-53), `schema.md` (RG-44 à RG-55, MCD, MLD, `
 
 ### Lot 4 : web, propositions
 
+Prérequis : **maquettes** de `/notifications`, du badge et du formulaire ouvert depuis une
+proposition.
+
 - Badge sur l'entrée « Notifications » (`GET /api/shares/count`, rafraîchi au focus et après une
   écriture de plongée, pas de polling serré).
 - `/notifications` : liste des propositions, refus, « Saisir ma plongée ».
 - Formulaire : nouveau mode `{ kind: 'share'; shareId }` dans `prefill.ts` (événement et site
-  pré-remplis, mesures vides) ; palanquée : membres déjà reliés à un contact → ce contact ; sinon,
+  pré-remplis, nouveau site avec ses `details`, mesures vides) ; palanquée : membres déjà reliés à un contact → ce contact ; sinon,
   contact relié créé par `POST /api/connections/:diverId/contact` au moment d'enregistrer ;
   `fromShareId` envoyé ; brouillon séparé par proposition.
 - Détail : « Proposée par Prénom Nom » quand `sharedBy` est renseigné.
@@ -412,22 +428,20 @@ Ce plan, `decisions.md` (D-46 à D-53), `schema.md` (RG-44 à RG-55, MCD, MLD, `
   id, §9 et D40) ; aucun log métier pour une connexion, un blocage ou une proposition.
 - **Effacement** : tout part en cascade avec le compte (RG-55) ; rompre ou bloquer retire le lien
   des contacts des deux côtés.
-- **Question ouverte (DPO)** : faut-il mettre à jour la notice de confidentialité (nouvelle finalité,
-  destinataires des données d'événement, visibilité du pseudo) avant la mise en production du lot 3 ?
+- **Notice de confidentialité** : **à mettre à jour** (décision du porteur, 2026-12-01) avant la
+  mise en production du lot 3 : nouvelle finalité, destinataires des données d'événement (les
+  connexions taguées), visibilité du pseudo, blocages.
 
-## 10. Questions ouvertes
+## 10. Questions tranchées et ouvertes
 
-1. **DPO** : mise à jour de la notice de confidentialité (§9).
-2. **URL d'invitation** : `{ url }` demande l'origine publique du web, que l'API ne connaît pas
-   (`ALLOWED_ORIGINS` est une liste). Proposition : nouvelle variable `WEB_PUBLIC_URL` (obligatoire
-   en production), ou renvoyer `{ token }` et laisser le front composer l'URL. À trancher au lot 1.
-3. **Site proposé** : le contrat d'écriture ne crée un site que par son nom (D-23). Faut-il reprendre
-   région, localité et position de la proposition à la création (extension de `DiveWriteSite`), ou
-   laisser le destinataire compléter la fiche du site ?
-4. **Contact relié créé depuis une connexion** sans nom de famille (profil incomplet, D-38) :
-   `buddies.last_name` est obligatoire ; reprendre l'initiale du prénom, ou demander le nom à
-   l'écran ?
-5. **Provenance** : faut-il garder « Proposée par … » si l'expéditeur rompt la connexion ensuite
-   (aujourd'hui : oui, la proposition acceptée reste) ?
-6. **Maquettes** : `/buddies`, `/invite/:token` et `/notifications` n'ont pas de maquette DiveLog ;
-   à produire avant les lots 3 et 4, ou implémenter sur les primitives existantes.
+Tranchées par le porteur le **2026-12-01** :
+
+1. **Notice de confidentialité** : à mettre à jour (§9), prérequis du lot 3.
+2. **URL d'invitation** : nouvelle variable `WEB_PUBLIC_URL` (lot 1, D78).
+3. **Site proposé** : région, localité, zone, position et type sont repris à la création du site
+   (`DiveWriteSite.details`, §4).
+4. _Ouverte_ — **Contact relié sans nom de famille** (profil incomplet, D-38) : `buddies.last_name`
+   est obligatoire. Recommandation : demander le nom à l'écran (voir la réponse au porteur).
+5. **Provenance** : « Proposée par … » reste affiché après une rupture ; il ne disparaît que si le
+   compte de l'expéditeur est supprimé.
+6. **Maquettes** : commandées par le porteur ; les lots 3 et 4 les attendent.

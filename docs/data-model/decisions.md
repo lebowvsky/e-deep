@@ -1265,10 +1265,12 @@ Données de plongée absentes des sources, **non ajoutées** :
     couvrent pas la suppression.
 20. **Mise à jour d'un client périmé** (D-22) : comment la PWA signale-t-elle qu'elle doit se mettre
     à jour avant de pousser (version de protocole, code d'erreur dédié) ?
-21. **Notice de confidentialité** (DPO) : faut-il la mettre à jour pour la finalité « mise en
-    relation » (D-46 à D-53) avant la mise en production des connexions ?
-22. **Site d'une proposition** : le contrat d'écriture ne crée un site que par son nom (D-23) ;
-    reprendre région, localité et position de la proposition à la création ?
+21. ~~**Notice de confidentialité** (DPO)~~ : à mettre à jour pour la finalité « mise en relation »
+    (D-46 à D-53) avant la mise en production des connexions (porteur, 2026-12-01).
+22. ~~**Site d'une proposition**~~ : région, localité, zone, position et type du site de
+    l'expéditeur sont repris à la création du site du destinataire (`DiveWriteSite.details`,
+    accepté avec `isNew` seulement ; porteur, 2026-12-01). Le site créé est privé (Q1), sans lien
+    avec celui de l'expéditeur.
 23. **Contact relié sans nom de famille** : un profil peut n'avoir pas de nom (D-38) alors que
     `buddies.last_name` est obligatoire ; quelle valeur pour un contact créé depuis une connexion ?
 
