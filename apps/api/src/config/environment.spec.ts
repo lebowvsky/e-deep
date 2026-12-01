@@ -15,6 +15,8 @@ const BASE = {
   DATABASE_PASSWORD: 'secret',
   DATABASE_NAME: 'edeep',
   ALLOWED_ORIGINS: 'http://localhost:5173',
+  INVITE_TOKEN_KEY: randomBytes(32).toString('base64'),
+  WEB_PUBLIC_URL: 'https://edeep.example.test',
 };
 
 describe('validateEnvironment', () => {
@@ -184,6 +186,51 @@ describe('TOTP_ENCRYPTION_KEY', () => {
       validateEnvironment(TotpEnrolmentEnvironment, { ...BASE, TOTP_ENCRYPTION_KEY: key })
         .TOTP_ENCRYPTION_KEY,
     ).toBe(key);
+  });
+});
+
+describe('INVITE_TOKEN_KEY', () => {
+  it.each([
+    ['32 bytes', randomBytes(32).toString('base64')],
+    ['64 bytes', randomBytes(64).toString('base64')],
+  ])('accepts the base64 of %s', (_case, key) => {
+    expect(
+      validateEnvironment(EnvironmentVariables, { ...BASE, INVITE_TOKEN_KEY: key })
+        .INVITE_TOKEN_KEY,
+    ).toBe(key);
+  });
+
+  it.each([
+    ['absent', undefined],
+    ['empty', ''],
+    ['16 bytes', randomBytes(16).toString('base64')],
+    ['base64url', Buffer.alloc(32, 0xfb).toString('base64url')],
+    ['a placeholder', 'base64-32octets'],
+  ])('refuses %s, naming the variable but never the value', (_case, value) => {
+    const message = validationMessage({ ...BASE, INVITE_TOKEN_KEY: value });
+
+    expect(message.split('\n')).toContain('  - INVITE_TOKEN_KEY: isInviteTokenKey');
+    if (value !== undefined && value !== '') {
+      expect(message).not.toContain(value);
+    }
+  });
+});
+
+describe('WEB_PUBLIC_URL', () => {
+  it('accepts a bare origin', () => {
+    expect(validateEnvironment(EnvironmentVariables, BASE).WEB_PUBLIC_URL).toBe(
+      'https://edeep.example.test',
+    );
+  });
+
+  it.each([
+    undefined,
+    'edeep.example.test',
+    'https://edeep.example.test/',
+    'https://edeep.example.test/app',
+    'ftp://edeep.example.test',
+  ])('refuses %s', (value) => {
+    expect(validationMessage({ ...BASE, WEB_PUBLIC_URL: value })).toContain('WEB_PUBLIC_URL');
   });
 });
 

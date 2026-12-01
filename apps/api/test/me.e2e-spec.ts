@@ -56,6 +56,8 @@ const ME: MeResponse = {
     lastName: 'Rousseau',
     level: { agency: 'FFESSM', code: 'N2', label: 'Niveau 2' },
     avatarUrl: null,
+    handle: null,
+    discoverable: false,
   },
   consent: { policyVersion: '2026-11', grantedAt: '2026-11-20T08:00:00.000Z' },
   currentPolicyVersion: '2026-11',

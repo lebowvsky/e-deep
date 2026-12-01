@@ -14,6 +14,8 @@ const OVERRIDES = {
   SESSION_COOKIE_SECURE: 'false',
   ALLOWED_ORIGINS: 'http://localhost:5173',
   TOTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+  INVITE_TOKEN_KEY: randomBytes(32).toString('base64'),
+  WEB_PUBLIC_URL: 'http://localhost:5173',
 } as const;
 
 const previous = Object.fromEntries(Object.keys(OVERRIDES).map((key) => [key, process.env[key]]));

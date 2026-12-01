@@ -47,7 +47,15 @@ const ADMIN_LOGIN = { email: STAFF_EMAIL, password: PASSWORD, totpCode: '123456'
 
 const SIGNED_UP: MeResponse = {
   account: { email: EMAIL, role: 'diver' },
-  diver: { id: DIVER_ID, firstName: 'Marine', lastName: null, level: null, avatarUrl: null },
+  diver: {
+    id: DIVER_ID,
+    firstName: 'Marine',
+    lastName: null,
+    level: null,
+    avatarUrl: null,
+    handle: null,
+    discoverable: false,
+  },
   consent: null,
   currentPolicyVersion: '2026-11',
   onboarding: 'profile-required',
@@ -61,6 +69,8 @@ const SIGNED_IN: MeResponse = {
     lastName: 'Rousseau',
     level: { agency: 'FFESSM', code: 'N2', label: 'Niveau 2' },
     avatarUrl: null,
+    handle: null,
+    discoverable: false,
   },
   consent: { policyVersion: '2026-11', grantedAt: '2026-11-20T08:00:00.000Z' },
   currentPolicyVersion: '2026-11',

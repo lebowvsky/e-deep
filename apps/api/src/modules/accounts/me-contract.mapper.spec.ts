@@ -12,6 +12,8 @@ const DIVER = {
   certificationLevelId: null,
   certificationLevel: null,
   avatarUrl: null,
+  handle: 'lou_dives',
+  discoverable: true,
 } as Diver;
 const CONSENT = {
   policyVersion: '2026-11',
@@ -24,7 +26,15 @@ describe('toMeResponse', () => {
       toMeResponse('lou@example.test', { diver: DIVER, consent: null, status: 'profile-required' }),
     ).toStrictEqual({
       account: { email: 'lou@example.test', role: 'diver' },
-      diver: { id: 'diver-1', firstName: 'Lou', lastName: null, level: null, avatarUrl: null },
+      diver: {
+        id: 'diver-1',
+        firstName: 'Lou',
+        lastName: null,
+        level: null,
+        avatarUrl: null,
+        handle: 'lou_dives',
+        discoverable: true,
+      },
       consent: null,
       currentPolicyVersion: '2026-11',
       onboarding: 'profile-required',

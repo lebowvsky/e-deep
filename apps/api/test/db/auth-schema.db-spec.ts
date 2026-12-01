@@ -15,6 +15,9 @@ interface NameRow {
   name: string;
 }
 
+/** The last migration: every revert test migrates up to it again. */
+const LATEST_MIGRATION = 'AddDiverConnections1796161696931';
+
 describe('auth schema', () => {
   let dataSource: DataSource;
   let fixtures: Fixtures;
@@ -377,6 +380,15 @@ describe('auth schema', () => {
   });
 
   describe('reverts', () => {
+    /**
+     * Reverts the migrations played after the auth ones, so that a test starts from `AddStaffTotp`.
+     * The `Diver` entity maps their columns: insert the divers a test needs before calling it.
+     */
+    async function revertLaterMigrations(): Promise<void> {
+      await dataSource.undoLastMigration({ transaction: 'all' });
+      expect(await lastMigration()).toBe('AddStaffTotp1795734645682');
+    }
+
     // Leaves the schema migrated for the next suites, even when a test fails midway.
     afterEach(async () => {
       await dataSource.runMigrations({ transaction: 'each' });
@@ -414,7 +426,7 @@ describe('auth schema', () => {
     }
 
     it('reverts AddStaffTotp only once no totp_reset event is left, dropping the secrets, then migrates again', async () => {
-      expect(await lastMigration()).toBe('AddStaffTotp1795734645682');
+      await revertLaterMigrations();
       const staff = await fixtures.account(null, {
         role: 'admin',
         totpSecret: 'v1.a.b.c',
@@ -442,7 +454,7 @@ describe('auth schema', () => {
       expect(await count('accounts')).toBe(1);
 
       await dataSource.runMigrations({ transaction: 'each' });
-      expect(await lastMigration()).toBe('AddStaffTotp1795734645682');
+      expect(await lastMigration()).toBe(LATEST_MIGRATION);
       expect(await totpColumns()).toEqual(['totp_last_used_step', 'totp_secret']);
       expect(await authEventTypeCheck()).toContain("'totp_reset'");
     });
@@ -452,6 +464,7 @@ describe('auth schema', () => {
       const account = await fixtures.account((await fixtures.diver()).id);
       const created = await fixtures.authEvent(account.id, { type: 'account_created' });
       await fixtures.authEvent(account.id, { type: 'login_succeeded' });
+      await revertLaterMigrations();
       await dataSource.undoLastMigration({ transaction: 'all' });
       expect(await lastMigration()).toBe('AddAccountCreatedAuthEvent1795505541116');
 
@@ -471,15 +484,16 @@ describe('auth schema', () => {
       expect(await count('auth_events')).toBe(1);
 
       await dataSource.runMigrations({ transaction: 'each' });
-      expect(await lastMigration()).toBe('AddStaffTotp1795734645682');
+      expect(await lastMigration()).toBe(LATEST_MIGRATION);
       expect(await authEventTypeCheck()).toContain("'account_created'");
     });
 
     it('reverts AllowIncompleteDiverProfile only once every profile is complete, then migrates again', async () => {
+      const incomplete = await fixtures.incompleteDiver();
+      await revertLaterMigrations();
       await dataSource.undoLastMigration({ transaction: 'all' });
       await dataSource.undoLastMigration({ transaction: 'all' });
       expect(await lastMigration()).toBe('AllowIncompleteDiverProfile1795191584720');
-      const incomplete = await fixtures.incompleteDiver();
 
       await expect(dataSource.undoLastMigration({ transaction: 'all' })).rejects.toThrow(
         'some divers have no last name or no certification level',
@@ -507,6 +521,7 @@ describe('auth schema', () => {
     it('reverts CreateAuthSchema alone, keeping the dive log and set_updated_at(), then migrates again', async () => {
       const diver = await fixtures.diver();
       await fixtures.account(diver.id);
+      await revertLaterMigrations();
       await dataSource.undoLastMigration({ transaction: 'all' });
       await dataSource.undoLastMigration({ transaction: 'all' });
       await dataSource.undoLastMigration({ transaction: 'all' });
@@ -531,7 +546,7 @@ describe('auth schema', () => {
       expect(await count('divers')).toBe(1);
 
       await dataSource.runMigrations({ transaction: 'each' });
-      expect(await lastMigration()).toBe('AddStaffTotp1795734645682');
+      expect(await lastMigration()).toBe(LATEST_MIGRATION);
       expect(
         await names(
           "SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' AND tablename = ANY($1)",

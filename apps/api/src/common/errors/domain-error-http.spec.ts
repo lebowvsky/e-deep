@@ -12,6 +12,7 @@ import {
   EmailTakenError,
   ForbiddenError,
   FullSyncRequiredError,
+  HandleTakenError,
   IdentifierConflictError,
   InactiveCertificationLevelError,
   InvalidCredentialsError,
@@ -23,6 +24,7 @@ import {
   SiteInUseError,
   TooManyAttemptsError,
   TooManyObservationsError,
+  TooManyPendingRequestsError,
   UnauthenticatedError,
   UnsupportedContractValueError,
   type DomainError,
@@ -39,6 +41,8 @@ describe('toDomainErrorResponse', () => {
     [new InvalidReferenceError(), 422],
     [new InactiveCertificationLevelError(), 422],
     [new MergeIntoSelfError(), 422],
+    [new HandleTakenError(), 409],
+    [new TooManyPendingRequestsError(), 409],
     [new UnsupportedContractValueError(), 500],
     [new UnauthenticatedError(), 401],
     [new InvalidCredentialsError(), 401],
@@ -54,7 +58,7 @@ describe('toDomainErrorResponse', () => {
   });
 
   it('maps every code', () => {
-    expect(Object.keys(DOMAIN_ERROR_STATUS)).toHaveLength(21);
+    expect(Object.keys(DOMAIN_ERROR_STATUS)).toHaveLength(23);
   });
 
   it('keeps the retry delay out of the body, rounded up to a whole second', () => {

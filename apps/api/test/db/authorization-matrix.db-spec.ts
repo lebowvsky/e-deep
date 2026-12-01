@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   CertificationLevelListResponse,
   DiveWriteBuddy,
+  InviteCodeResponse,
   MeResponse,
   SiteResponse,
 } from '@e-deep/shared';
@@ -53,7 +54,12 @@ type RouteKind = 'public' | 'logbook' | 'account' | 'admin';
 interface Ids {
   readonly diveB: string;
   readonly siteB: string;
+  readonly buddyB: string;
+  readonly diverB: string;
 }
+
+/** Shaped like an invitation token, but nobody's. */
+const UNKNOWN_TOKEN = 'A'.repeat(43);
 
 interface MatrixEntry {
   readonly kind: RouteKind;
@@ -94,6 +100,37 @@ const MATRIX: Readonly<Record<string, MatrixEntry>> = {
     path: ({ siteB }) => `/api/sites/${siteB}/merge`,
   },
   'DELETE /api/sites/:id': { kind: 'logbook', path: ({ siteB }) => `/api/sites/${siteB}` },
+  // Connections between divers (D77): complete profile and current consent, like the dive log.
+  'GET /api/me/invite-code': { kind: 'logbook', path: fixed('/api/me/invite-code') },
+  'POST /api/me/invite-code/rotate': { kind: 'logbook', path: fixed('/api/me/invite-code/rotate') },
+  'PUT /api/me/handle': { kind: 'logbook', path: fixed('/api/me/handle') },
+  'GET /api/invites/:token': { kind: 'logbook', path: fixed(`/api/invites/${UNKNOWN_TOKEN}`) },
+  'POST /api/invites/:token/accept': {
+    kind: 'logbook',
+    path: fixed(`/api/invites/${UNKNOWN_TOKEN}/accept`),
+  },
+  'GET /api/divers/search': { kind: 'logbook', path: fixed('/api/divers/search?handle=nobody') },
+  'GET /api/connections': { kind: 'logbook', path: fixed('/api/connections') },
+  'POST /api/connections/requests': { kind: 'logbook', path: fixed('/api/connections/requests') },
+  'POST /api/connections/:diverId/accept': {
+    kind: 'logbook',
+    path: ({ diverB }) => `/api/connections/${diverB}/accept`,
+  },
+  'DELETE /api/connections/:diverId': {
+    kind: 'logbook',
+    path: ({ diverB }) => `/api/connections/${diverB}`,
+  },
+  'POST /api/connections/:diverId/contact': {
+    kind: 'logbook',
+    path: ({ diverB }) => `/api/connections/${diverB}/contact`,
+  },
+  'GET /api/blocks': { kind: 'logbook', path: fixed('/api/blocks') },
+  'POST /api/blocks': { kind: 'logbook', path: fixed('/api/blocks') },
+  'DELETE /api/blocks/:diverId': { kind: 'logbook', path: ({ diverB }) => `/api/blocks/${diverB}` },
+  'PUT /api/buddies/:id/link': {
+    kind: 'logbook',
+    path: ({ buddyB }) => `/api/buddies/${buddyB}/link`,
+  },
 };
 
 const routesOf = (...kinds: RouteKind[]): [string][] =>
@@ -411,6 +448,36 @@ describe('authorization matrix (db)', () => {
       },
     );
 
+    it('connections: B’s contact cannot be linked, nor B asked while not discoverable: the same 404 as an unknown id', async () => {
+      await as(cookies.a).put(`/api/buddies/${ids.buddyB}/link`, { diverId: null }).expect(404);
+      const foreign = await as(cookies.a)
+        .post('/api/connections/requests', { diverId: ids.diverB })
+        .expect(404);
+      const unknown = await as(cookies.a)
+        .post('/api/connections/requests', { diverId: randomUUID() })
+        .expect(404);
+
+      expect(foreign.body).toStrictEqual(unknown.body);
+    });
+
+    it('a connection with B opens nothing of B’s dive log (RG-10)', async () => {
+      const invite = await as(cookies.b).get('/api/me/invite-code').expect(200);
+      const token = (invite.body as InviteCodeResponse).url.split('/invite/')[1] ?? '';
+
+      await as(cookies.a).post(`/api/invites/${token}/accept`).expect(200);
+
+      await as(cookies.a).get(`/api/dives/${ids.diveB}`).expect(404);
+      for (const path of ['/api/dives', '/api/sites', '/api/dashboard']) {
+        const response = await as(cookies.a).get(path).expect(200);
+        for (const marker of [ids.diveB, ids.siteB, ids.buddyB, B_SITE_NAME, B_BUDDY_LAST_NAME]) {
+          expect(response.text).not.toContain(marker);
+        }
+      }
+      const connections = await as(cookies.a).get('/api/connections').expect(200);
+      expect(connections.text).not.toContain(B_BUDDY_LAST_NAME);
+      await as(cookies.a).delete(`/api/connections/${ids.diverB}`).expect(204);
+    });
+
     it('GET /api/sites of A lists its own site only', async () => {
       const response = await as(cookies.a).get('/api/sites').expect(200);
 
@@ -487,6 +554,21 @@ describe('authorization matrix (db)', () => {
         .expect(201);
 
       await as(cookies.a).get('/api/dashboard').expect(200);
+    });
+  });
+
+  describe('rate limit of the routes that look a diver up (D77)', () => {
+    it('B: 10 searches, then 429 too-many-attempts with Retry-After', async () => {
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        await as(cookies.b).get('/api/divers/search?handle=nobody').expect(200);
+      }
+
+      const refused = await as(cookies.b).get('/api/divers/search?handle=nobody').expect(429);
+
+      expect(hasErrorCode(refused.body, 'too-many-attempts')).toBe(true);
+      expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+      // The invitation routes share the same bucket.
+      await as(cookies.b).get(`/api/invites/${UNKNOWN_TOKEN}`).expect(429);
     });
   });
 

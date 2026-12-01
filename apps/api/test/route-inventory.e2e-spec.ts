@@ -44,6 +44,8 @@ const SETTINGS: Readonly<Record<string, unknown>> = {
   SYNC_PURGE_HORIZON_DAYS: 90,
   // A valid key: the staff TOTP module builds its cipher (its boot check is stubbed below).
   TOTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+  INVITE_TOKEN_KEY: randomBytes(32).toString('base64'),
+  WEB_PUBLIC_URL: 'http://localhost:5173',
 };
 
 /** Fails any query: a refused request must never reach the database. */

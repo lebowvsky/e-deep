@@ -16,6 +16,9 @@ const CONSTRAINTS = [
   'ck_divers__first_name',
   'ck_divers__last_name',
   'ck_divers__avatar_url',
+  'ck_divers__handle',
+  'ck_divers__discoverable_needs_handle',
+  'uq_divers__handle',
   'pk_dive_sites',
   'fk_dive_sites__owner_id',
   'uq_dive_sites__owner_id_id',
@@ -110,6 +113,22 @@ const CONSTRAINTS = [
   'pk_auth_events',
   'fk_auth_events__account_id',
   'ck_auth_events__type',
+  'pk_diver_invite_codes',
+  'fk_diver_invite_codes__diver_id',
+  'uq_diver_invite_codes__token_hash',
+  'ck_diver_invite_codes__token_hash',
+  'ck_diver_invite_codes__version',
+  'pk_diver_connections',
+  'fk_diver_connections__diver_a_id',
+  'fk_diver_connections__diver_b_id',
+  'ck_diver_connections__ordered',
+  'ck_diver_connections__status',
+  'ck_diver_connections__requested_by',
+  'ck_diver_connections__accepted_at',
+  'pk_diver_blocks',
+  'fk_diver_blocks__blocker_id',
+  'fk_diver_blocks__blocked_id',
+  'ck_diver_blocks__not_self',
 ];
 
 /** Every migration, in the order they are played. */
@@ -123,6 +142,7 @@ const MIGRATIONS = [
   'AllowIncompleteDiverProfile1795191584720',
   'AddAccountCreatedAuthEvent1795505541116',
   'AddStaffTotp1795734645682',
+  'AddDiverConnections1796161696931',
 ];
 
 const INDEXES: Record<string, string> = {
@@ -145,6 +165,8 @@ const INDEXES: Record<string, string> = {
   idx_auth_events__occurred_at: '(occurred_at)',
   uq_consents__live: '(diver_id, purpose) WHERE (withdrawn_at IS NULL)',
   idx_consents__diver_id: '(diver_id)',
+  idx_diver_connections__diver_b_id: '(diver_b_id)',
+  idx_diver_blocks__blocked_id: '(blocked_id)',
 };
 
 const TRIGGERS = [

@@ -105,6 +105,8 @@ export const INCOMPLETE: OnboardingState = {
     certificationLevelId: null,
     certificationLevel: null,
     avatarUrl: null,
+    handle: null,
+    discoverable: false,
   }),
   consent: null,
   status: 'profile-required',
@@ -119,6 +121,8 @@ export const COMPLETE: OnboardingState = {
     certificationLevelId: LEVEL_ID,
     certificationLevel: LEVEL,
     avatarUrl: null,
+    handle: null,
+    discoverable: false,
   }),
   consent: Object.assign(new Consent(), {
     policyVersion: '2026-11',
