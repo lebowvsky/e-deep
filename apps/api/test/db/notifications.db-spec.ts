@@ -74,14 +74,17 @@ describe('notifications count (db)', () => {
   });
 
   it('counts the pending requests received, on either side of the ordered pair, never a sent or accepted one', async () => {
-    const me = await fixtures.diver();
-    const asker1 = await fixtures.diver();
-    const asker2 = await fixtures.diver();
+    // Sorted ids: `me` is `diver_b_id` of the first pair and `diver_a_id` of the second
+    // (`diver_a_id < diver_b_id`), so both branches of the lookup run on every run.
+    const trio = [await fixtures.diver(), await fixtures.diver(), await fixtures.diver()];
+    const [lower, me, higher] = trio.sort((left, right) => left.id.localeCompare(right.id));
+    if (lower === undefined || me === undefined || higher === undefined) {
+      throw new Error('Expected three divers');
+    }
     const asked = await fixtures.diver();
     const friend = await fixtures.diver();
-    // Random UUIDs: `me` lands on either side of the pairs (`diver_a_id < diver_b_id`).
-    await fixtures.connection(asker1.id, me.id, 'pending');
-    await fixtures.connection(asker2.id, me.id, 'pending');
+    await fixtures.connection(lower.id, me.id, 'pending');
+    await fixtures.connection(higher.id, me.id, 'pending');
     await fixtures.connection(me.id, asked.id, 'pending');
     await fixtures.connection(friend.id, me.id, 'accepted');
 

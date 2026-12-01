@@ -9,7 +9,7 @@ puis à `ARCHITECTURE.md` : un conflit se signale, il ne se tranche pas en silen
 > ne demande que ce plan, `decisions.md`, `schema.md` et `ARCHITECTURE.md` (instructions projet >
 > skills). Les §4 et §6 de ce plan tiennent lieu de cahier pour l'agent backend.
 
-Décisions : **D76 à D80** (`ARCHITECTURE.md` §10) et **D-46 à D-53** (`docs/data-model/decisions.md`).
+Décisions : **D76 à D81** (`ARCHITECTURE.md` §10) et **D-46 à D-53** (`docs/data-model/decisions.md`).
 D46 à D60 et D-39 à D-45 restent réservées au plan mobile. Règles de gestion : **RG-44 à RG-55**
 (`docs/data-model/schema.md` §2).
 
