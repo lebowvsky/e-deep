@@ -114,9 +114,11 @@ describe('/notifications', () => {
     expect(screen.queryByRole('link', { name: 'Binômes' })).toBeNull();
   });
 
-  it('shows two skeletons while loading', async () => {
+  it('shows two skeletons while loading, and says so', async () => {
     renderNotifications({ shares: () => new Promise(() => undefined) });
-    expect(await screen.findByLabelText('Chargement de tes notifications')).toBeTruthy();
+    expect((await screen.findByText('Chargement de tes notifications')).getAttribute('role')).toBe(
+      'status',
+    );
     expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 

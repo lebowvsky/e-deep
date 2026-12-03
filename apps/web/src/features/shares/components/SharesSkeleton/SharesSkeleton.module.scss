@@ -1,5 +1,9 @@
 @use '@/styles/tokens' as *;
 
+.srOnly {
+  @include visually-hidden;
+}
+
 .root {
   display: flex;
   flex-direction: column;

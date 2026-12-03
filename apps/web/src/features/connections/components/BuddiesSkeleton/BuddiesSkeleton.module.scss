@@ -1,5 +1,9 @@
 @use '@/styles/tokens' as *;
 
+.srOnly {
+  @include visually-hidden;
+}
+
 .root {
   @include from($bp-large) {
     max-width: calc(100% - #{$layout-buddies-aside-width} - #{$space-6});
