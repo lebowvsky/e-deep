@@ -62,6 +62,10 @@ function isDiveDetailBuddy(value: unknown): value is DiveDetailBuddy {
 const isNullableNumber = isNullable(isNumber);
 const isNullableString = isNullable(isString);
 
+function isSharedBy(value: unknown): value is NonNullable<DiveDetail['sharedBy']> {
+  return isRecord(value) && isString(value.firstName) && isNullableString(value.lastName);
+}
+
 export function isDiveDetail(value: unknown): value is DiveDetail {
   return (
     isRecord(value) &&
@@ -93,6 +97,7 @@ export function isDiveDetail(value: unknown): value is DiveDetail {
     isNullableNumber(value.suitThicknessMm) &&
     isNullableNumber(value.weightKg) &&
     isArrayOf(isDiveObservation)(value.observations) &&
+    isNullable(isSharedBy)(value.sharedBy) &&
     isDateString(value.createdAt) &&
     isDateString(value.updatedAt) &&
     isDiveSummary(value)
@@ -240,6 +245,7 @@ export function toDiveDetailView(detail: DiveDetail, self: DiveMember): DiveDeta
       weightKg: detail.weightKg,
     },
     observations: detail.observations,
+    sharedBy: detail.sharedBy,
     createdAt: detail.createdAt,
     updatedAt: detail.updatedAt,
   };

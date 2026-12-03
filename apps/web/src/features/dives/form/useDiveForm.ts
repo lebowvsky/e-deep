@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useReducer, useRef, type ActionDispatch, type RefObject } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ActionDispatch,
+  type RefObject,
+} from 'react';
 import type { SaveDive, SaveDiveResult } from '../api/saveDive';
 import type { DiveDetailView } from '../types';
 import { toSaveDiveInput, type DiveFormIds, type DiveFormTarget } from './convert';
@@ -53,6 +61,11 @@ export type SubmitOutcome =
   | { status: 'saved'; id: string; number: number }
   /** Unexpected failure: the error is handed over, to be reported by the page. */
   | { status: 'failed'; error: unknown }
+  /**
+   * The proposal is no longer available (`409 share-unavailable`): nothing saved, the values kept;
+   * the next submit saves the dive without the proposal.
+   */
+  | { status: 'share-unavailable' }
   /** A submit is already running: nothing was sent. */
   | { status: 'busy' };
 
@@ -99,6 +112,11 @@ export interface DiveForm {
    * draft (a restored draft sends its own). New ones for another dive (« Effacer », reset).
    */
   ids: DiveFormIds;
+  /**
+   * The proposal this dive accepted is gone (`409 share-unavailable`): the dive is now saved as a
+   * dive of its own.
+   */
+  isShareUnavailable: boolean;
   actions: DiveFormActions;
   /** « Effacer » of the restored draft. */
   discardDraft: () => void;
@@ -184,6 +202,7 @@ export function useDiveForm({
   const { ids } = state;
   const actions = useMemo(() => createActions(dispatch, context, newId), [context, newId]);
   const isSubmitting = useRef(false);
+  const [isShareUnavailable, setShareUnavailable] = useState(false);
   const pendingDraft = useRef<PendingDraft | null>(null);
   const key = draftKey(mode);
   const isDirty = isDirtyValues(state.values, state.initial);
@@ -245,7 +264,8 @@ export function useDiveForm({
     const issues = validateDiveForm(state.values, context);
     dispatch({ type: 'submitValidated', issues });
     if (issues.errors.length > 0) return { status: 'invalid', fields: issueFields(issues.errors) };
-    const input = toSaveDiveInput(state.values, target, ids, isSavedSite);
+    const converted = toSaveDiveInput(state.values, target, ids, isSavedSite);
+    const input = converted && isShareUnavailable ? { ...converted, fromShareId: null } : converted;
     if (input === null) {
       // Validation guarantees the required values: reaching this is a bug, not a user error.
       const error = new Error('Validated dive form values could not be converted.');
@@ -261,6 +281,11 @@ export function useDiveForm({
       return { status: 'failed', error };
     } finally {
       isSubmitting.current = false;
+    }
+    if (!result.ok && 'shareUnavailable' in result) {
+      setShareUnavailable(true);
+      dispatch({ type: 'submitShareUnavailable' });
+      return { status: 'share-unavailable' };
     }
     if (!result.ok) {
       dispatch({ type: 'submitRejected', fieldErrors: result.fieldErrors });
@@ -290,6 +315,7 @@ export function useDiveForm({
       isRestored: state.draft.status === 'ready' && state.draft.restored,
     },
     ids,
+    isShareUnavailable,
     actions,
     discardDraft: () => {
       pendingDraft.current = null;

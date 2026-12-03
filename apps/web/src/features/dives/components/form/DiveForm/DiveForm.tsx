@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -58,7 +59,9 @@ export type DiveFormPrefill =
   /** New dive, the latest one is less than 48 h old: « Reprendre » copies its team, kit, conditions. */
   | { kind: 'suggestion'; source: DiveDetailView }
   /** Duplicate of `source`: « Repartir de zéro » goes back to `blankValues`. */
-  | { kind: 'duplicate'; source: DiveDetailView; blankValues: DiveFormValues };
+  | { kind: 'duplicate'; source: DiveDetailView; blankValues: DiveFormValues }
+  /** A dive proposed by a connection (D80): its event and dive team, the measures to enter. */
+  | { kind: 'share'; senderName: string };
 
 export interface DiveFormProps {
   mode: DiveFormMode;
@@ -148,6 +151,12 @@ export function DiveForm({
   const { eventId } = form.ids;
   const leave = useLeaveConfirmation(form.isDirty && submitStatus.status !== 'saved');
   const { blocker } = leave;
+  const opensOnMeasures = prefill.kind === 'share';
+
+  // A proposed dive has its event already: the diver starts with their own depth.
+  useEffect(() => {
+    if (opensOnMeasures) document.getElementById(fieldId('maxDepthM'))?.focus();
+  }, [opensOnMeasures]);
 
   // The focused field may hold text not taken yet (a species typed without Entrée): leaving it
   // takes it, as a click on « Enregistrer » does, before the submit reads the values.
@@ -246,6 +255,9 @@ export function DiveForm({
         // Unexpected (network, bug): the alert tells the diver, the error goes to the browser.
         reportError(outcome.error);
         break;
+      case 'share-unavailable':
+        // Expected: its alert tells the diver, the next save goes without the proposal.
+        break;
       case 'busy':
         break;
     }
@@ -307,14 +319,24 @@ export function DiveForm({
                 L’enregistrement n’a pas abouti. Ta saisie est conservée : réessaie dans un instant.
               </p>
             )}
-            {prefill.kind !== 'none' && !isPrefillDismissed && (
-              <PrefillBanner
-                variant={prefill.kind}
-                number={prefill.source.number}
-                siteName={prefill.source.site.name}
-                onAction={handlePrefillAction}
-              />
+            {form.isShareUnavailable && (
+              <p role="alert" className={styles.failure}>
+                <Icon name="alert" size="md" className={styles.failureIcon} />
+                Cette proposition n’est plus disponible. Tu peux enregistrer ta plongée normalement.
+              </p>
             )}
+            {prefill.kind === 'share' && !form.isShareUnavailable && (
+              <PrefillBanner variant="share" senderName={prefill.senderName} />
+            )}
+            {(prefill.kind === 'suggestion' || prefill.kind === 'duplicate') &&
+              !isPrefillDismissed && (
+                <PrefillBanner
+                  variant={prefill.kind}
+                  number={prefill.source.number}
+                  siteName={prefill.source.site.name}
+                  onAction={handlePrefillAction}
+                />
+              )}
             {form.draft.isRestored && <DraftBanner onDiscard={form.discardDraft} />}
             <EssentialSection
               form={form}

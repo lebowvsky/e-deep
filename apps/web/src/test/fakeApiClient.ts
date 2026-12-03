@@ -1,4 +1,11 @@
-import type { ApiClient } from '@/shared/lib/apiClient';
+import type { ApiClient, TypeGuard } from '@/shared/lib/apiClient';
+
+/** `body` as the client would give it: checked by `guard`, rejected when it does not match. */
+export function answerWith<T>(body: unknown, guard: TypeGuard<T>): Promise<T> {
+  return guard(body)
+    ? Promise.resolve(body)
+    : Promise.reject(new Error('Unexpected response shape in a test.'));
+}
 
 /**
  * A fake API client for the tests: the methods given, the others rejecting (a test that only

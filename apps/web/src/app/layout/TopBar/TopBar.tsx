@@ -1,4 +1,5 @@
-import { IconButton, IconLink } from '@/shared/ui/IconButton';
+import { NotificationsBell } from '@/shared/notifications/components/NotificationsBell';
+import { IconButton } from '@/shared/ui/IconButton';
 import { Brand } from '@/shared/ui/Brand';
 import styles from './TopBar.module.scss';
 
@@ -24,13 +25,7 @@ export function TopBar({ drawerId, drawerOpen, onOpenMenu, inert = false }: TopB
         onClick={onOpenMenu}
       />
       <Brand size="sm" />
-      <IconLink
-        className={styles.notifications}
-        to="/notifications"
-        icon="bell"
-        label="Notifications, nouvelles notifications"
-        dot
-      />
+      <NotificationsBell className={styles.notifications} />
     </header>
   );
 }

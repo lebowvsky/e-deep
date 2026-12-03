@@ -1,3 +1,4 @@
+import type { BuddyListItem, SharePrefill } from '@e-deep/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,12 +8,14 @@ import { dashboardKeys } from '@/features/dashboard/api/queryKeys';
 import { divesKeys } from '@/features/dives/api/queryKeys';
 import { mockFilledDiveDetail } from '@/features/dives/mocks/diveDetailResponse';
 import { mockDiveLogResponse } from '@/features/dives/mocks/diveLogResponse';
-import { createFakeDiveApi } from '@/features/dives/mocks/fakeDiveApi';
+import { createFakeDiveApi, type FakeDiveApiRequest } from '@/features/dives/mocks/fakeDiveApi';
+import { storageKeyOf } from '@/features/dives/form/draftStore';
+import { ME_FIXTURE } from '@/shared/session/mocks/me';
 import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
 import { isRecord } from '@/shared/lib/guards';
 import { createHttpSitesRepository } from '@/shared/sites/api/httpSitesRepository';
 import { ToastProvider } from '@/shared/ui/Toast';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { answerWith, fakeApiClient } from '@/test/fakeApiClient';
 import { TestProviders } from '@/test/TestProviders';
 import { DiveFormPage, type DiveFormPageProps } from './DiveFormPage';
 
@@ -514,5 +517,234 @@ describe('DiveFormPage — save refused by the API', () => {
     expect(report).toHaveBeenCalledWith(error);
     expect(field('Pression fin').value).toBe('60');
     expect(router.state.location.pathname).toBe('/dives/d127/edit');
+  });
+});
+
+describe('DiveFormPage — a proposed dive (?share=)', () => {
+  const SHARE: SharePrefill = {
+    sender: { firstName: 'Lucas', lastName: 'Bernard', avatarUrl: null },
+    event: {
+      // 09:40 in Calvi (UTC+2).
+      startedAt: '2026-04-11T07:40:00.000Z',
+      utcOffsetMinutes: 120,
+      entryType: 'BOAT',
+      timeOfDay: 'DAY',
+      weather: null,
+      airTemperatureC: null,
+      seaState: 'CALM',
+      currentStrength: null,
+      diveCenter: 'Calvi Plongée',
+    },
+    site: {
+      name: 'Grand Congloué',
+      locality: 'Riou',
+      region: 'Marseille',
+      area: null,
+      latitude: 43.1777,
+      longitude: 5.4038,
+      type: 'epave',
+    },
+    team: [
+      { diverId: 'd-lb', firstName: 'Lucas', lastName: 'Bernard' },
+      { diverId: 'd-tn', firstName: 'Thao', lastName: 'Nguyen' },
+    ],
+  };
+  const LUCAS: BuddyListItem = {
+    id: 'b-lucas',
+    firstName: 'Lucas',
+    lastName: 'Bernard',
+    linkedDiverId: 'd-lb',
+    diveCount: 24,
+  };
+
+  /** The fake dive API, plus the proposal and the contacts; `refuse` the first POSTs it gets. */
+  function shareApi({
+    share = SHARE,
+    refusals = 0,
+    contactsDown = 0,
+  }: { share?: SharePrefill | null; refusals?: number; contactsDown?: number } = {}) {
+    let contactCalls = 0;
+    const api = createFakeDiveApi();
+    let refused = 0;
+    const client: ApiClient = {
+      ...api.client,
+      get: (path, guard, options) => {
+        if (path === 'shares/not-an-id') {
+          return Promise.reject(new ApiError('http', 'HTTP 400', { status: 400 }));
+        }
+        if (path === 'shares/sh-1') {
+          return share === null
+            ? Promise.reject(new ApiError('http', 'HTTP 404', { status: 404 }))
+            : answerWith(share, guard);
+        }
+        if (path === 'buddies') {
+          contactCalls += 1;
+          return contactCalls <= contactsDown
+            ? Promise.reject(new ApiError('http', 'HTTP 503', { status: 503 }))
+            : answerWith({ buddies: [LUCAS] }, guard);
+        }
+        return api.client.get(path, guard, options);
+      },
+      post: (path, body, guard, options) => {
+        if (path === 'dives' && refused < refusals) {
+          refused += 1;
+          api.requests.push({ method: 'POST', path, body });
+          return Promise.reject(
+            new ApiError('http', 'HTTP 409', { status: 409, code: 'share-unavailable' }),
+          );
+        }
+        return api.client.post(path, body, guard, options);
+      },
+    };
+    return { client, requests: api.requests };
+  }
+
+  const posts = (requests: FakeDiveApiRequest[]) =>
+    requests.filter(({ method, path }) => method === 'POST' && path === 'dives');
+
+  async function fillMeasures() {
+    await screen.findByText(/^Proposée par Lucas Bernard\./);
+    fireEvent.change(field(/^Sortie/), { target: { value: '10:25' } });
+    fireEvent.change(field(/^Profondeur max/), { target: { value: '28' } });
+  }
+
+  const save = () =>
+    userEvent.click(
+      screen.getAllByRole('button', { name: 'Enregistrer la plongée' })[0] ?? document.body,
+    );
+
+  it('opens on the event of the proposal, the measures empty and focused', async () => {
+    const { client } = shareApi();
+    renderAt('/dives/new?share=sh-1', {}, client);
+
+    await title('Nouvelle plongée');
+    expect(
+      await screen.findByText(
+        'Proposée par Lucas Bernard. Vérifie la date et le site, puis saisis tes mesures.',
+      ),
+    ).toBeTruthy();
+    expect(field(/^Date/).value).toBe('2026-04-11');
+    expect(field(/^Immersion/).value).toBe('09:40');
+    expect(field(/^Profondeur max/).value).toBe('');
+    expect(siteField().value).toBe('Grand Congloué');
+    expect(field('Structure').value).toBe('Calvi Plongée');
+    expect(document.activeElement).toBe(field(/^Profondeur max/));
+    for (const cancel of screen.getAllByRole('link', { name: 'Annuler' })) {
+      expect(cancel.getAttribute('href')).toBe('/notifications');
+    }
+  });
+
+  it('sends the proposal, the new site with its place and the members linked to their diver', async () => {
+    const { client, requests } = shareApi();
+    const router = renderAt('/dives/new?share=sh-1', {}, client);
+    await fillMeasures();
+
+    // Its own draft, apart from the one of a new dive.
+    await waitFor(
+      () =>
+        expect(
+          localStorage.getItem(storageKeyOf(ME_FIXTURE.diver.id, 'share:sh-1')),
+        ).not.toBeNull(),
+      { timeout: 3000 },
+    );
+    expect(localStorage.getItem(storageKeyOf(ME_FIXTURE.diver.id, 'new'))).toBeNull();
+
+    await save();
+    await waitFor(() => expect(router.state.location.pathname).not.toBe('/dives/new'));
+
+    const [post] = posts(requests);
+    expect(post?.body).toMatchObject({
+      fromShareId: 'sh-1',
+      event: {
+        startedAt: '2026-04-11T09:40:00+02:00',
+        utcOffsetMinutes: 120,
+        entryType: 'BOAT',
+        seaState: 'CALM',
+      },
+      site: {
+        name: 'Grand Congloué',
+        isNew: true,
+        details: {
+          locality: 'Riou',
+          region: 'Marseille',
+          area: null,
+          latitude: 43.1777,
+          longitude: 5.4038,
+          type: 'epave',
+        },
+      },
+      buddies: [
+        { id: 'b-lucas', isNew: false },
+        { firstName: 'Thao', lastName: 'Nguyen', isNew: true, linkedDiverId: 'd-tn' },
+      ],
+    });
+    const buddies: unknown = isRecord(post?.body) ? post.body.buddies : undefined;
+    const lucas: unknown = Array.isArray(buddies) ? buddies.at(0) : undefined;
+    // An existing contact is never linked by the dive write.
+    expect(isRecord(lucas) && !('linkedDiverId' in lucas)).toBe(true);
+  });
+
+  it('keeps the entry when the proposal is gone, then saves the dive without it', async () => {
+    const { client, requests } = shareApi({ refusals: 1 });
+    const router = renderAt('/dives/new?share=sh-1', {}, client);
+    await fillMeasures();
+
+    await save();
+    expect(
+      await screen.findByText(
+        'Cette proposition n’est plus disponible. Tu peux enregistrer ta plongée normalement.',
+      ),
+    ).toBeTruthy();
+    expect(field(/^Profondeur max/).value).toBe('28');
+    expect(screen.queryByText(/^Proposée par/)).toBeNull();
+    expect(router.state.location.pathname).toBe('/dives/new');
+
+    await save();
+    await waitFor(() => expect(router.state.location.pathname).not.toBe('/dives/new'));
+    const [first, second] = posts(requests);
+    expect(first?.body).toMatchObject({ fromShareId: 'sh-1' });
+    expect(isRecord(second?.body) && 'fromShareId' in second.body).toBe(false);
+  });
+
+  it('never guesses the contacts: their failure offers to read them again', async () => {
+    // Two failures: the query's own retry, then the read the page shows as failed.
+    const { client } = shareApi({ contactsDown: 2 });
+    renderAt('/dives/new?share=sh-1', {}, client);
+
+    expect(
+      await screen.findByText('Impossible de charger tes contacts pour l’instant.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/^Proposée par Lucas Bernard\./)).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByText(/^Proposée par Lucas Bernard\./)).toBeTruthy();
+  });
+
+  it('says a malformed proposal link is no longer available, without a retry', async () => {
+    const { client } = shareApi();
+    renderAt('/dives/new?share=not-an-id', {}, client);
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Cette proposition n’est plus disponible',
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+  });
+
+  it('says a proposal answered or gone is no longer available', async () => {
+    const { client } = shareApi({ share: null });
+    renderAt('/dives/new?share=sh-1', {}, client);
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Cette proposition n’est plus disponible',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Retour aux notifications' }).getAttribute('href'),
+    ).toBe('/notifications');
   });
 });

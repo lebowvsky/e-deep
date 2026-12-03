@@ -3,6 +3,7 @@ import { Outlet, useLocation, useMatch, useMatches } from 'react-router';
 import { breakpoint } from '@/design/tokens';
 import { cx } from '@/shared/lib/classNames';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
+import { NotificationsAnnouncer } from '@/shared/notifications/components/NotificationsAnnouncer';
 import { useCurrentDiver } from '@/shared/session/hooks/useCurrentDiver';
 import { SitesRepositoryScope } from '@/shared/sites/repository/SitesRepositoryScope';
 import { Drawer } from '../Drawer';
@@ -84,6 +85,8 @@ export function AppShell() {
           <Outlet />
         </main>
         {!isTabletUp && !onDivePage && !hideFab && <Fab inert={behindDrawer} />}
+        {/* Once for the whole app: the bell's count, said when it changes. */}
+        <NotificationsAnnouncer />
       </div>
     </SitesRepositoryScope>
   );

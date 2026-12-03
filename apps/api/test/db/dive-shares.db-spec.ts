@@ -363,8 +363,118 @@ describe('dive proposals (db)', () => {
         startedAt: '2026-04-09T08:05:00.000Z',
         utcOffsetMinutes: 120,
         siteName: 'Revellata',
+        site: {
+          name: 'Revellata',
+          locality: 'Calvi',
+          region: 'Corse',
+          latitude: 42.58,
+          longitude: 8.725,
+        },
+        entryType: null,
+        seaState: null,
+        diveCenter: 'Calvi Plongée',
+        team: [{ diverId: first.sender.id, firstName: 'Marine', lastName: 'Rousseau' }],
         createdAt: expect.any(String) as unknown,
       });
+    });
+
+    it('gives each listed proposal the event, the site and the team of its pre-filling, nothing more (D84)', async () => {
+      const recipient = await fixtures.diver({ firstName: 'Lucas', lastName: 'Bernard' });
+      const common = await fixtures.diver({ firstName: 'Thao', lastName: 'Nguyen' });
+      const stranger = await fixtures.diver({ firstName: 'Zed', lastName: 'Unknown' });
+      const { sender, site, contacts } = await senderWithTeam([recipient, common, stranger]);
+      for (const diver of [recipient, common, stranger]) {
+        await fixtures.connection(sender.id, diver.id);
+      }
+      await fixtures.connection(recipient.id, common.id);
+      const unlinked = await fixtures.buddy(sender.id, { lastName: 'Thirdparty' });
+      const source = diveWriteRequest({
+        event: {
+          siteId: site.id,
+          entryType: 'BOAT',
+          seaState: 'SLIGHT',
+          diveCenter: 'Calvi Plongée',
+          weather: 'SUNNY',
+        },
+        participation: { notes: 'secret health notes', maxDepthM: 41.5 },
+        observations: [{ label: 'Mérou', count: 3 }],
+        buddies: [...contacts, unlinked].map(member),
+      });
+      await writes.create(asDiverId(sender.id), source);
+      // A second sender, whose team holds the recipient only.
+      const other = await fixtures.diver({ firstName: 'Élise', lastName: 'Marchand' });
+      await fixtures.connection(other.id, recipient.id);
+      const otherSite = await fixtures.site(other.id, {
+        name: 'Grand Congloué',
+        locality: 'Riou',
+        region: 'Marseille',
+        latitude: 43.177,
+        longitude: 5.402,
+      });
+      await record(other.id, otherSite.id, [
+        await fixtures.buddy(other.id, { lastName: 'Contactname', linkedDiverId: recipient.id }),
+      ]);
+
+      const list = await shares.list(recipient.id);
+
+      expect(list.shares).toHaveLength(2);
+      const [latest, first] = list.shares;
+      if (latest === undefined || first === undefined) {
+        throw new Error('Two proposals expected');
+      }
+      for (const summary of list.shares) {
+        expect(Object.keys(summary).sort()).toEqual([
+          'createdAt',
+          'diveCenter',
+          'entryType',
+          'id',
+          'seaState',
+          'sender',
+          'site',
+          'siteName',
+          'startedAt',
+          'team',
+          'utcOffsetMinutes',
+        ]);
+        expect(Object.keys(summary.site).sort()).toEqual([
+          'latitude',
+          'locality',
+          'longitude',
+          'name',
+          'region',
+        ]);
+        expect(summary.team).toEqual((await shares.prefill(recipient.id, summary.id)).team);
+      }
+      expect(first).toMatchObject({
+        siteName: 'Revellata',
+        site: { name: 'Revellata', locality: 'Calvi', region: 'Corse', latitude: 42.58 },
+        entryType: 'BOAT',
+        seaState: 'SLIGHT',
+        diveCenter: 'Calvi Plongée',
+        team: [
+          { diverId: sender.id, firstName: 'Marine', lastName: 'Rousseau' },
+          { diverId: common.id, firstName: 'Thao', lastName: 'Nguyen' },
+        ],
+      });
+      expect(latest).toMatchObject({
+        sender: { firstName: 'Élise', lastName: 'Marchand' },
+        site: { name: 'Grand Congloué', locality: 'Riou', region: 'Marseille' },
+        team: [{ diverId: other.id, firstName: 'Élise', lastName: 'Marchand' }],
+      });
+      const text = JSON.stringify(list);
+      for (const secret of [
+        'secret health notes',
+        '41.5',
+        'Mérou',
+        'Contactname',
+        'Private',
+        'Thirdparty',
+        'Zed',
+        'SUNNY',
+        'tombant',
+      ]) {
+        expect(text).not.toContain(secret);
+      }
     });
 
     it('serves the event, the site and the filtered team only (a white list of fields)', async () => {

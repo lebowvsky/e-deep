@@ -237,9 +237,17 @@ export interface DiveDetailView extends LoggedDive {
   equipment: DiveEquipment;
   /** Species seen, in the order entered. */
   observations: DiveObservation[];
+  /** The connection that proposed this dive (D80), `null` for a dive entered directly. */
+  sharedBy: DiveSharedBy | null;
   /** Technical instants (UTC): creation of the participation, latest change. */
   createdAt: string;
   updatedAt: string;
+}
+
+/** The sender of the proposal a dive was recorded from, from their profile. */
+export interface DiveSharedBy {
+  firstName: string;
+  lastName: string | null;
 }
 
 /** The dive just before or after in the log, for paging. */

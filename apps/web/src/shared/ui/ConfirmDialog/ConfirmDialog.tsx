@@ -17,8 +17,11 @@ export interface ConfirmDialogProps {
   confirmLabel: ReactNode;
   onCancel: () => void;
   onConfirm: () => void;
-  /** `danger` for an irreversible choice (merge, delete). Default `primary`. */
-  confirmVariant?: 'primary' | 'danger';
+  /**
+   * `danger` for an irreversible choice (merge, delete); `secondary` for a choice without weight
+   * (« Ignorer » a proposal). Default `primary`.
+   */
+  confirmVariant?: 'primary' | 'secondary' | 'danger';
   /** The choice cannot be made yet (a target to pick first). */
   confirmDisabled?: boolean;
   /**

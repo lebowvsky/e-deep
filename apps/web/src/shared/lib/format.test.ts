@@ -30,6 +30,10 @@ import {
   formatUtcOffset,
   splitMinutes,
   formatLongDate,
+  formatTimeAgo,
+  formatTeamWithYou,
+  formatBadgeCount,
+  formatDiveDayLongMonth,
 } from './format';
 
 describe('format', () => {
@@ -193,5 +197,49 @@ describe('formatDaysAgo', () => {
 describe('formatInstantMonthYear', () => {
   it('gives the month of the instant on the device', () => {
     expect(formatInstantMonthYear(new Date(2026, 2, 14, 10).toISOString())).toBe('mars 2026');
+  });
+});
+
+describe('formatTimeAgo', () => {
+  // Local times: the calendar is the device's.
+  const now = new Date(2026, 3, 11, 12, 0);
+  const at = (day: number, hours: number, minutes = 0) =>
+    new Date(2026, 3, day, hours, minutes).toISOString();
+
+  it('says minutes under the hour, « à l’instant » under the minute', () => {
+    expect(formatTimeAgo(at(11, 11, 59), now)).toBe('il y a 1 min');
+    expect(formatTimeAgo(at(11, 11, 15), now)).toBe('il y a 45 min');
+    expect(formatTimeAgo(now.toISOString(), now)).toBe('à l’instant');
+  });
+
+  it('says hours the same day, « hier » the day before, then days', () => {
+    expect(formatTimeAgo(at(11, 10, 0), now)).toBe('il y a 2 h');
+    expect(formatTimeAgo(at(10, 23, 0), now)).toBe('hier');
+    expect(formatTimeAgo(at(8, 12, 0), now)).toBe('il y a 3 jours');
+  });
+
+  it('counts the calendar day, not 24 hours: past midnight is « hier »', () => {
+    const justAfterMidnight = new Date(2026, 3, 11, 0, 30);
+    expect(formatTimeAgo(at(10, 22, 0), justAfterMidnight)).toBe('hier');
+  });
+});
+
+describe('dive team and badges', () => {
+  it('ends the dive team with the diver', () => {
+    expect(formatTeamWithYou(['Lucas Bernard', 'Thao Nguyen'])).toBe(
+      'Lucas Bernard, Thao Nguyen et toi',
+    );
+    expect(formatTeamWithYou(['Élise Marchand'])).toBe('Élise Marchand et toi');
+    expect(formatTeamWithYou([])).toBe('toi');
+  });
+
+  it('caps a badge count', () => {
+    expect(formatBadgeCount(3)).toBe('3');
+    expect(formatBadgeCount(120)).toBe('99+');
+  });
+
+  it('reads the day of a dive in its own time', () => {
+    // 23:30 UTC is already the 12th in Calvi (UTC+2).
+    expect(formatDiveDayLongMonth('2026-04-11T23:30:00.000Z', 120)).toBe('12 avril');
   });
 });

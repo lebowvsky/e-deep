@@ -1,0 +1,196 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · ShareCard — 16 (phones) / 24 padding, surface 1.
+.card {
+  @include card;
+  @include focus-ring;
+
+  padding: $space-4;
+
+  @include from($bp-tablet) {
+    padding: $space-6;
+  }
+}
+
+.head {
+  display: flex;
+  gap: $space-3;
+  align-items: flex-start;
+}
+
+// 36 on phones, 40 from the tablet (the mockup's 44 has no avatar size).
+.head .sender {
+  @include from($bp-tablet) {
+    width: $layout-avatar-lg;
+    height: $layout-avatar-lg;
+  }
+}
+
+.heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  @include type($type-share-title-sm);
+
+  margin: 0;
+  color: $color-text-med;
+
+  @include from($bp-tablet) {
+    @include type($type-share-title);
+  }
+}
+
+.name {
+  font-weight: 600;
+  color: $color-text-high;
+}
+
+.ago {
+  @include type($type-caption);
+
+  margin: $layout-hairline 0 0;
+  font-weight: 400;
+  color: $color-text-low;
+}
+
+// The dive: surface 0, two columns from the tablet (event 1.2fr, dive team 1fr).
+.details {
+  display: grid;
+  gap: $space-3;
+  padding: $space-4;
+  margin-top: $space-4;
+  background: $color-surface-0;
+  border-radius: $radius-md;
+  box-shadow: inset 0 0 0 1px $color-line;
+
+  @include from($bp-tablet) {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    gap: $space-4;
+  }
+}
+
+.event,
+.team {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+  min-width: 0;
+}
+
+// Phones: the dive team under a hairline.
+.team {
+  padding-top: $space-3;
+  border-top: 1px solid $color-line;
+
+  @include from($bp-tablet) {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+.site {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+  align-items: center;
+  margin: 0;
+}
+
+.siteName {
+  @include type($type-title-sm);
+
+  color: $color-text-high;
+}
+
+.icon {
+  flex-shrink: 0;
+  color: $color-text-low;
+}
+
+// Under the site name, past its pin (16 + 8).
+.place {
+  @include type($type-data);
+
+  padding-left: $space-6;
+  margin: 0;
+  color: $color-text-low;
+}
+
+.fact {
+  @include type($type-data);
+
+  display: flex;
+  gap: $space-2;
+  align-items: center;
+  margin: 0;
+  color: $color-text-med;
+}
+
+.when {
+  @include type($type-data, $font: $font-mono, $tabular: true);
+}
+
+.members {
+  @include type($type-data);
+
+  display: flex;
+  gap: $space-3;
+  align-items: center;
+  margin: 0;
+  color: $color-text-med;
+}
+
+.avatars {
+  --avatar-ring: #{$shadow-ring-surface};
+
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.member + .member {
+  margin-left: -$space-1;
+}
+
+.hint {
+  @include type($type-field-hint);
+
+  display: flex;
+  gap: $space-2;
+  align-items: center;
+  margin: $space-3 0 0;
+  color: $color-text-low;
+}
+
+.hintIcon {
+  flex-shrink: 0;
+}
+
+// Phones: stacked, full width, the main action on top (48) and « Ignorer » under it (44).
+.actions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: $space-2;
+  margin-top: $space-4;
+
+  @include from($bp-tablet) {
+    flex-direction: row;
+    gap: $space-3;
+    justify-content: flex-end;
+  }
+}
+
+.ignore {
+  @include until($bp-tablet) {
+    min-height: $layout-hit-target;
+  }
+}
+
+.add {
+  @include until($bp-tablet) {
+    @include type($type-button-lg);
+
+    min-height: $space-9;
+  }
+}

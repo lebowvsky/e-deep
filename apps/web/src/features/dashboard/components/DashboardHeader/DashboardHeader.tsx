@@ -5,6 +5,7 @@ import {
   formatUtcOffset,
   formatSinceLastDive,
 } from '@/shared/lib/format';
+import { NotificationsBell } from '@/shared/notifications/components/NotificationsBell';
 import { ButtonLink } from '@/shared/ui/Button';
 import { IconLink } from '@/shared/ui/IconButton';
 import styles from './DashboardHeader.module.scss';
@@ -52,14 +53,7 @@ export function DashboardHeader({
       {/* Below 768px the top bar holds notifications and the FAB holds the CTA. */}
       <div className={styles.actions}>
         <IconLink to="/search" icon="search" iconSize="md" label="Rechercher" variant="secondary" />
-        <IconLink
-          to="/notifications"
-          icon="bell"
-          iconSize="md"
-          label="Notifications, nouvelles notifications"
-          variant="secondary"
-          dot
-        />
+        <NotificationsBell iconSize="md" variant="secondary" />
         <ButtonLink to="/dives/new" variant="primary" icon="plus">
           Nouvelle plongée
         </ButtonLink>

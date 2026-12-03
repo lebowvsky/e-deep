@@ -1,0 +1,70 @@
+@use '@/styles/tokens' as *;
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+
+  @include from($bp-tablet) {
+    gap: $space-4;
+  }
+}
+
+.card {
+  @include card;
+
+  padding: $space-4;
+
+  @include from($bp-tablet) {
+    padding: $space-6;
+  }
+}
+
+.head {
+  display: flex;
+  gap: $space-3;
+  align-items: center;
+}
+
+.avatar {
+  width: $layout-avatar-lg;
+  height: $layout-avatar-lg;
+  border-radius: $radius-pill;
+}
+
+.lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: $space-2;
+}
+
+.line {
+  width: 60%;
+  height: $layout-skel-text;
+}
+
+.lineShort {
+  width: 20%;
+  height: $layout-skel-text;
+}
+
+.details {
+  height: $layout-tile-min-height;
+  margin-top: $space-4;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: $space-4;
+}
+
+.button {
+  width: 100%;
+  height: $layout-control-height;
+
+  @include from($bp-tablet) {
+    width: $layout-form-field-xl;
+  }
+}

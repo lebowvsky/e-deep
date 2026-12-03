@@ -1,11 +1,14 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { createTestAppRouter } from '@/test/appRouter';
 import { TestProviders } from '@/test/TestProviders';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import type { NotificationCountResponse } from '@e-deep/shared';
+import type { ApiClient } from '@/shared/lib/apiClient';
+import { NOTIFICATIONS_COUNT_QUERY_KEY } from '@/shared/notifications/queryKeys';
+import { answerWith, fakeApiClient } from '@/test/fakeApiClient';
 
 function renderAt(path: string) {
   const { router, queryClient, authClient } = createTestAppRouter(path);
@@ -163,5 +166,89 @@ describe('AppShell — navigation of a section', () => {
     expect(
       within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current'),
     ).toBeNull();
+  });
+});
+
+/** The shell with the bell's count served, the page itself loading for ever. */
+function renderWithCount(path: string, count: NotificationCountResponse) {
+  const { router, queryClient, authClient } = createTestAppRouter(path);
+  const get: ApiClient['get'] = (route, guard) =>
+    route === 'notifications/count'
+      ? answerWith(count, guard)
+      : new Promise<never>(() => undefined);
+  render(
+    <TestProviders
+      client={fakeApiClient({ get })}
+      queryClient={queryClient}
+      authClient={authClient}
+    >
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
+    </TestProviders>,
+  );
+  return queryClient;
+}
+
+describe('AppShell — the bell', () => {
+  it.each([
+    ['nothing waits', { proposals: 0, connectionRequests: 0 }, 'Notifications', ''],
+    ['proposals only', { proposals: 2, connectionRequests: 0 }, 'Notifications, 2 en attente', '2'],
+    ['requests only', { proposals: 0, connectionRequests: 1 }, 'Notifications, 1 en attente', '1'],
+    ['both, summed', { proposals: 2, connectionRequests: 1 }, 'Notifications, 3 en attente', '3'],
+  ])('counts on the phone top bar and in the drawer: %s', async (_, count, name, badge) => {
+    const user = userEvent.setup();
+    renderWithCount('/dashboard', count);
+
+    const bell = await screen.findByRole('link', { name });
+    expect(bell.getAttribute('href')).toBe('/notifications');
+    expect(bell.textContent).toBe(badge);
+    expect(screen.queryByRole('link', { name: /nouvelles notifications/ })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Ouvrir le menu' }));
+    const entry = within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('link', { name });
+    expect(entry.textContent).toBe(`Notifications${badge}`);
+  });
+
+  it('counts on the sidebar entry « Notifications »', async () => {
+    stubTabletUp();
+    renderWithCount('/dashboard', { proposals: 1, connectionRequests: 1 });
+
+    const nav = await screen.findByRole('navigation', { name: 'Navigation principale' });
+    const entry = await within(nav).findByRole('link', { name: 'Notifications, 2 en attente' });
+    expect(entry.getAttribute('href')).toBe('/notifications');
+    expect(entry.textContent).toBe('Notifications2');
+  });
+
+  it('announces the count only when it changes, not when first read', async () => {
+    const queryClient = renderWithCount('/dashboard', { proposals: 2, connectionRequests: 0 });
+    await screen.findByRole('link', { name: 'Notifications, 2 en attente' });
+    expect(screen.queryByText(/notifications? en attente$/)).toBeNull();
+
+    act(() => {
+      queryClient.setQueryData(NOTIFICATIONS_COUNT_QUERY_KEY, {
+        proposals: 2,
+        connectionRequests: 1,
+      });
+    });
+    const announced = await screen.findByText('3 notifications en attente');
+    expect(announced.getAttribute('role')).toBe('status');
+
+    // The same count read again says nothing new.
+    act(() => {
+      queryClient.setQueryData(NOTIFICATIONS_COUNT_QUERY_KEY, {
+        proposals: 1,
+        connectionRequests: 2,
+      });
+    });
+    expect(screen.getByText('3 notifications en attente')).toBe(announced);
+
+    act(() => {
+      queryClient.setQueryData(NOTIFICATIONS_COUNT_QUERY_KEY, {
+        proposals: 0,
+        connectionRequests: 0,
+      });
+    });
+    expect(await screen.findByText('Aucune notification en attente')).toBeTruthy();
   });
 });

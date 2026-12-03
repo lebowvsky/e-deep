@@ -41,12 +41,20 @@
   }
 }
 
-.dot {
+// connections.jsx · MobileTopBar bell: an accent pill cut out of the page background.
+.count {
+  @include type($type-count-sm, $font: $font-mono, $tabular: true);
+
   position: absolute;
-  top: $space-3;
-  right: $space-3;
-  width: $layout-badge-dot;
-  height: $layout-badge-dot;
+  top: $space-1;
+  right: $space-1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: $layout-count-badge;
+  height: $layout-count-badge;
+  padding: 0 $space-1;
+  color: $color-accent-ink;
   background: $color-accent;
   border-radius: $radius-pill;
   box-shadow: $shadow-dot-ring;

@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import { Link, type LinkProps } from 'react-router';
 import { cx } from '@/shared/lib/classNames';
+import { formatBadgeCount } from '@/shared/lib/format';
 import { Icon, type IconName, type IconSize } from '@/shared/ui/Icon';
 import styles from './IconButton.module.scss';
 
@@ -13,8 +14,8 @@ interface IconButtonOwnProps {
   /** secondary: 40px framed (desktop header) · ghost: 44px bare (mobile top bar, drawer). */
   variant?: IconButtonVariant;
   iconSize?: IconSize;
-  /** Accent dot (e.g. unread notifications). Announce it in `label`. */
-  dot?: boolean;
+  /** Numeric accent badge (what waits behind the bell), hidden at 0. Announce it in `label`. */
+  count?: number;
   className?: string | undefined;
 }
 
@@ -27,14 +28,18 @@ export type IconLinkProps = IconButtonOwnProps &
 interface ContentProps {
   icon: IconName;
   iconSize: IconSize;
-  dot: boolean;
+  count: number;
 }
 
-function Content({ icon, iconSize, dot }: ContentProps) {
+function Content({ icon, iconSize, count }: ContentProps) {
   return (
     <>
       <Icon name={icon} size={iconSize} />
-      {dot && <span className={styles.dot} aria-hidden="true" />}
+      {count > 0 && (
+        <span className={styles.count} aria-hidden="true">
+          {formatBadgeCount(count)}
+        </span>
+      )}
     </>
   );
 }
@@ -45,7 +50,7 @@ export function IconButton({
   label,
   variant = 'ghost',
   iconSize = 'lg',
-  dot = false,
+  count = 0,
   className,
   type = 'button',
   ...rest
@@ -57,7 +62,7 @@ export function IconButton({
       className={cx(styles.iconButton, styles[variant], className)}
       {...rest}
     >
-      <Content icon={icon} iconSize={iconSize} dot={dot} />
+      <Content icon={icon} iconSize={iconSize} count={count} />
     </button>
   );
 }
@@ -68,7 +73,7 @@ export function IconLink({
   label,
   variant = 'ghost',
   iconSize = 'lg',
-  dot = false,
+  count = 0,
   className,
   ...rest
 }: IconLinkProps) {
@@ -78,7 +83,7 @@ export function IconLink({
       className={cx(styles.iconButton, styles[variant], className)}
       {...rest}
     >
-      <Content icon={icon} iconSize={iconSize} dot={dot} />
+      <Content icon={icon} iconSize={iconSize} count={count} />
     </Link>
   );
 }

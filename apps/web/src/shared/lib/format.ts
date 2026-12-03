@@ -128,6 +128,11 @@ export function formatDayMonth(iso: string): string {
   return dayMonth.format(new Date(iso));
 }
 
+/** Count of a badge: 3 → "3" · 120 → "99+" */
+export function formatBadgeCount(count: number): string {
+  return count > 99 ? '99+' : String(count);
+}
+
 /** 1 → "1 plongée" · 24 → "24 plongées" */
 export function formatDiveCount(count: number): string {
   return `${count} ${count > 1 ? 'plongées' : 'plongée'}`;
@@ -208,6 +213,28 @@ export function formatDaysAgo(iso: string, now: Date = new Date()): string {
   return `il y a ${formatDayCount(days)}`;
 }
 
+/**
+ * An instant, on the device's calendar: « à l’instant » · « il y a 5 min » · « il y a 2 h » (same
+ * day) · « hier » · « il y a 3 jours ».
+ */
+export function formatTimeAgo(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
+  if (minutes < 1) return 'à l’instant';
+  if (minutes < 60) return `il y a ${minutes} min`;
+  const then = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.max(0, Math.round((today - then) / 86_400_000));
+  if (days === 0) return `il y a ${Math.floor(minutes / 60)} h`;
+  if (days === 1) return 'hier';
+  return `il y a ${formatDayCount(days)}`;
+}
+
+/** The others of a dive team, then the diver: ["Lucas Bernard", "Thao Nguyen"] → "Lucas Bernard, Thao Nguyen et toi" */
+export function formatTeamWithYou(names: readonly string[]): string {
+  return names.length === 0 ? 'toi' : `${names.join(', ')} et toi`;
+}
+
 /** "avril 2026" → "Avril 2026" */
 export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -234,6 +261,54 @@ export function formatMeasure(value: number): string {
 /** 1 → "1 plongeur différent" · 14 → "14 plongeurs différents" */
 export function formatDiverCount(count: number): string {
   return count > 1 ? `${count} plongeurs différents` : `${count} plongeur différent`;
+}
+
+// ── Times of a dive, in the dive's own local time (D-10) ──────────────────────────────────────
+// The API sends the start instant with the offset of the place (`utcOffsetMinutes`). Shifting the
+// instant by that offset and formatting it in UTC gives the wall clock of the dive site, whatever
+// the device time zone: a dive at 14:20 in Calvi reads 14:20 everywhere.
+
+const diveLongDate = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'short',
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const diveDayLongMonth = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+});
+const diveClock = new Intl.DateTimeFormat('fr-FR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'UTC',
+});
+
+/** The dive-site wall clock, `minutesLater` after the start, as a Date read in UTC. */
+function siteWallClock(iso: string, utcOffsetMinutes: number, minutesLater = 0): Date {
+  return new Date(Date.parse(iso) + (utcOffsetMinutes + minutesLater) * 60_000);
+}
+
+/** ("2026-04-08T12:20:00Z", 120) → "mer. 08 avr. 2026" */
+export function formatDiveLongDate(iso: string, utcOffsetMinutes: number): string {
+  return diveLongDate.format(siteWallClock(iso, utcOffsetMinutes));
+}
+
+/** ("2026-04-11T07:40:00Z", 120) → "11 avril" */
+export function formatDiveDayLongMonth(iso: string, utcOffsetMinutes: number): string {
+  return diveDayLongMonth.format(siteWallClock(iso, utcOffsetMinutes));
+}
+
+/** Immersion: ("2026-04-08T12:20:00Z", 120) → "14:20" */
+export function formatImmersionTime(iso: string, utcOffsetMinutes: number): string {
+  return diveClock.format(siteWallClock(iso, utcOffsetMinutes));
+}
+
+/** Surfacing, start + duration: ("2026-04-08T12:20:00Z", 120, 38) → "14:58" */
+export function formatExitTime(iso: string, utcOffsetMinutes: number, durationMin: number): string {
+  return diveClock.format(siteWallClock(iso, utcOffsetMinutes, durationMin));
 }
 
 // ── Dive form ────────────────────────────────────────────────────────────────────────────────

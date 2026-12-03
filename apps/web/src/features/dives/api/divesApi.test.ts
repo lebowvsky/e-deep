@@ -193,6 +193,12 @@ describe('isDiveDetail', () => {
     ).toBe(true);
   });
 
+  it('reads the sender of a proposed dive (D80), null for a dive entered directly', () => {
+    expect(isDiveDetail(detail({ sharedBy: { firstName: 'Lucas', lastName: null } }))).toBe(true);
+    expect(isDiveDetail(detail({ sharedBy: null }))).toBe(true);
+    expect(isDiveDetail({ ...detail(), sharedBy: { firstName: 42, lastName: null } })).toBe(false);
+  });
+
   it('rejects a summary: the detail-only fields are required', () => {
     expect(isDiveDetail(summary())).toBe(false);
   });
@@ -608,9 +614,18 @@ describe('toDiveDetailView', () => {
         weightKg: null,
       },
       observations: [],
+      sharedBy: null,
       createdAt: '2026-04-08T18:00:00.000Z',
       updatedAt: '2026-04-08T18:00:00.000Z',
     });
+  });
+
+  it('keeps the sender of the proposal the dive was recorded from', () => {
+    const view = toDiveDetailView(
+      detail({ sharedBy: { firstName: 'Lucas', lastName: 'Bernard' } }),
+      self,
+    );
+    expect(view.sharedBy).toStrictEqual({ firstName: 'Lucas', lastName: 'Bernard' });
   });
 
   it('has no position when the site has none', () => {

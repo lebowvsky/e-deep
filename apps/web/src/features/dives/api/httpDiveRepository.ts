@@ -3,7 +3,7 @@
 // logbook numbers are the API's (D26), never computed here.
 import type { DiveWriteRequest, DiveWriteResponse } from '@e-deep/shared';
 import type { QueryClient } from '@tanstack/react-query';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
+import { ApiError, isApiHttpError, type ApiClient } from '@/shared/lib/apiClient';
 import { isDateString, isNumber, isRecord, isString } from '@/shared/lib/guards';
 import {
   DOMAIN_CODE_ERRORS,
@@ -37,6 +37,10 @@ export function toDiveWriteRequest(input: SaveDiveInput): DiveWriteRequest {
     site: input.contacts.site,
     buddies: input.contacts.buddies,
     baseUpdatedAt: input.baseUpdatedAt,
+    // A creation only (D80); absent otherwise, as an older front sends it (D73).
+    ...(input.kind === 'create' && input.fromShareId !== null
+      ? { fromShareId: input.fromShareId }
+      : {}),
   };
 }
 
@@ -68,10 +72,19 @@ function fieldErrorsOf(error: unknown, input: SaveDiveInput): DiveFormFieldError
     errors = DOMAIN_CODE_ERRORS[error.code] ?? null;
   } else if (error.status === 422 && error.code === 'invalid-reference') {
     errors = invalidReferenceErrors(input);
+  } else if (error.status === 409 && error.code === 'buddy-link-conflict') {
+    // A new contact linked to a diver one of the diver's contacts is already linked to (RG-45).
+    errors = { team: TEAM_LINK_CONFLICT };
   }
   // Never an empty result: the form would show no message for a refused save.
   return errors !== null && Object.keys(errors).length > 0 ? errors : null;
 }
+
+const TEAM_LINK_CONFLICT =
+  'Un plongeur de la palanquée est déjà associé à un de tes contacts : retire-le, puis ajoute ce contact.';
+
+/** The proposal was accepted or declined meanwhile, or its dive deleted (D80). */
+const isShareUnavailable = (error: unknown) => isApiHttpError(error, 409, 'share-unavailable');
 
 const isIdentifierConflict = (error: unknown) =>
   error instanceof ApiError &&
@@ -80,7 +93,8 @@ const isIdentifierConflict = (error: unknown) =>
   error.code === 'identifier-conflict';
 
 /**
- * `SaveDive` over the API. Field errors resolve `{ ok: false }`; anything else (404 of an edited
+ * `SaveDive` over the API. Field errors and a proposal no longer available (`409
+ * share-unavailable`) resolve `{ ok: false }`; anything else (404 of an edited
  * dive gone meanwhile, network, timeout) rejects with the `ApiError`.
  *
  * A creation answered `409 identifier-conflict` is replayed as a `PUT` on the same id. That id was
@@ -97,7 +111,9 @@ export function createHttpDiveRepository({
   return async function saveDive(input: SaveDiveInput): Promise<SaveDiveResult> {
     const body = toDiveWriteRequest(input);
     const path = `dives/${encodeURIComponent(input.event.id)}`;
-    const replace = () => apiClient.put(path, body, isDiveWriteResponse);
+    // A replacement never accepts a proposal (D80).
+    const replacement = toDiveWriteRequest({ ...input, fromShareId: null });
+    const replace = () => apiClient.put(path, replacement, isDiveWriteResponse);
     const create = () =>
       apiClient.post('dives', body, isDiveWriteResponse).catch((error: unknown) => {
         if (isIdentifierConflict(error)) return replace();
@@ -107,6 +123,7 @@ export function createHttpDiveRepository({
     try {
       saved = input.kind === 'create' ? await create() : await replace();
     } catch (error) {
+      if (isShareUnavailable(error)) return { ok: false, shareUnavailable: true };
       const fieldErrors = fieldErrorsOf(error, input);
       if (fieldErrors === null) throw error;
       return { ok: false, fieldErrors };

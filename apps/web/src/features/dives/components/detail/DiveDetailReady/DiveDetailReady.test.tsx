@@ -40,6 +40,23 @@ function valueOf(region: HTMLElement, term: string): HTMLElement {
   return dd;
 }
 
+describe('DiveDetailReady, a dive recorded from a proposal', () => {
+  it('says who proposed it under the header', () => {
+    renderReady(
+      <DiveDetailReady
+        dive={{ ...filled(), sharedBy: { firstName: 'Lucas', lastName: 'Bernard' } }}
+        insights={null}
+      />,
+    );
+    expect(screen.getByText('Proposée par Lucas Bernard')).toBeTruthy();
+  });
+
+  it('says nothing for a dive entered directly', () => {
+    renderReady(<DiveDetailReady dive={filled()} insights={null} />);
+    expect(screen.queryByText(/^Proposée par/)).toBeNull();
+  });
+});
+
 describe('DiveDetailReady, filled dive', () => {
   it('adds the area to the place and the entry type to the tags', () => {
     renderReady(<DiveDetailReady dive={filled()} insights={null} />);

@@ -5,9 +5,13 @@
  * buddies, get a few generated dives. Deterministic: a fixed-seed PRNG drives their
  * measures, and their dates are relative to the day the seed runs.
  *
- * Five more accounts, without a dive log, give Marine the connections of the `/buddies` mockups
- * (`SEED_CONNECTIONS`, `SEED_BLOCKS`): Élise connected but not linked (her contact is suggested),
- * a request received from Rémi, one sent to Sofia, Paul blocked, and Julien findable by pseudo.
+ * Five more accounts give Marine the connections of the `/buddies` mockups (`SEED_CONNECTIONS`,
+ * `SEED_BLOCKS`): Élise connected, linked on her side only (Marine's contact is suggested), a
+ * request received from Rémi, one sent to Sofia, Paul blocked, and Julien findable by pseudo.
+ *
+ * Two recent dives are proposed to Marine (pending `dive_shares`, D80, D84): Lucas at the
+ * Revellata (her own site, same name and position) with Thao, and Élise at the Grand Congloué (a
+ * site she does not have, Élise's only dive).
  */
 import { toLocalDateTime } from '../../modules/dives/dive-contract.mapper';
 import { DIVE_LOG_BUDDIES, DIVE_LOG_DIVES, DIVE_LOG_SITES } from './dive-log.data';
@@ -69,6 +73,28 @@ const SITES = {
     area: null,
     latitude: 43.183,
     longitude: 6.715,
+  },
+  // Same name and position as Marine's own site: the proposal matches it (D84).
+  revellata: {
+    key: 'revellata',
+    name: 'Pointe de la Revellata',
+    locality: 'Calvi',
+    region: 'Corse',
+    area: 'Méditerranée',
+    latitude: 42.583,
+    longitude: 8.725,
+    type: 'tombant',
+  },
+  // A site Marine does not have.
+  grandCongloue: {
+    key: 'grandCongloue',
+    name: 'Grand Congloué',
+    locality: 'Riou',
+    region: 'Marseille',
+    area: 'Méditerranée',
+    latitude: 43.178,
+    longitude: 5.403,
+    type: 'tombant',
   },
 } as const satisfies Record<string, SeedSite>;
 
@@ -168,6 +194,35 @@ const DELETED_DIVE: SeedDive = {
   deleted: true,
 };
 
+/**
+ * A dive recorded a few days ago with linked contacts in its team: written through
+ * `DivesService.upsertDive`, it proposes itself to them (RG-51), as in the app.
+ */
+function proposedDive(
+  daysAgo: number,
+  siteKey: SiteKey,
+  buddyKeys: readonly string[],
+  diveCenter: string | null,
+): SeedDive {
+  return {
+    date: frenchLocalDate(daysAgo, 10),
+    siteKey,
+    maxDepthM: 28.4,
+    durationMin: 46,
+    waterTemperatureC: 15,
+    visibilityM: 20,
+    gasMix: 'AIR',
+    hasDecompression: false,
+    stopsOk: true,
+    notes: null,
+    buddyKeys,
+    detail: {
+      conditions: { entryType: 'BOAT', seaState: 'SLIGHT', weather: 'SUNNY', diveCenter },
+      participation: {},
+    },
+  };
+}
+
 /** A complete profile and an account, without a dive log. */
 function accountOnly(
   key: string,
@@ -207,7 +262,7 @@ export const SEED_DIVERS: readonly SeedDiver[] = [
     firstName: 'Lucas',
     lastName: 'Bernard',
     levelCode: 'N3',
-    sites: [SITES.riou, SITES.taillat, SITES.rubis],
+    sites: [SITES.riou, SITES.taillat, SITES.rubis, SITES.revellata],
     buddies: [
       {
         key: 'marine',
@@ -216,12 +271,17 @@ export const SEED_DIVERS: readonly SeedDiver[] = [
         linkedDiverKey: 'marine',
         levelCode: 'N2',
       },
+      { key: 'thao', firstName: 'Thao', lastName: 'Nguyen', linkedDiverKey: 'thao' },
     ],
-    dives: generateDives(42, 8, {
-      sites: ['riou', 'taillat', 'rubis'],
-      buddyKeys: ['marine'],
-      maxDepthM: 55,
-    }),
+    dives: [
+      ...generateDives(42, 8, {
+        sites: ['riou', 'taillat', 'rubis'],
+        buddyKeys: ['marine'],
+        maxDepthM: 55,
+      }),
+      // Proposed to Marine with Lucas and Thao in the team (Thao is connected to her).
+      proposedDive(2, 'revellata', ['marine', 'thao'], 'Calvi Plongée'),
+    ],
   },
   {
     key: 'thao',
@@ -241,19 +301,27 @@ export const SEED_DIVERS: readonly SeedDiver[] = [
     }),
   },
   accountOnly('julien', 'Julien', 'Kervella', 'N2', { handle: 'julien_k', discoverable: true }),
-  accountOnly('elise', 'Élise', 'Marchand', 'N2'),
+  {
+    ...accountOnly('elise', 'Élise', 'Marchand', 'N2'),
+    sites: [SITES.grandCongloue],
+    // Élise linked her contact to Marine; Marine's contact "Élise Marchand" stays unlinked.
+    buddies: [
+      { key: 'marine', firstName: 'Marine', lastName: 'Rousseau', linkedDiverKey: 'marine' },
+    ],
+    // Proposed to Marine, at a site she does not have.
+    dives: [proposedDive(4, 'grandCongloue', ['marine'], null)],
+  },
   accountOnly('remi', 'Rémi', 'Pascal', 'N4'),
   accountOnly('sofia', 'Sofia', 'Barros', 'N1'),
   accountOnly('paul', 'Paul', 'Garnier', 'N1'),
 ];
 
 /**
- * Marine's connections besides Lucas and Thao (connected and linked through her contacts): Élise
- * accepted but not linked, so her contact "Élise Marchand" is suggested; a request received from
- * Rémi and one sent to Sofia, both pending.
+ * Marine's connections besides Lucas, Thao (connected and linked through her contacts) and Élise
+ * (connected by Élise's contact linked to Marine; on Marine's side not linked, so her contact
+ * "Élise Marchand" is suggested): a request received from Rémi and one sent to Sofia, both pending.
  */
 export const SEED_CONNECTIONS: readonly SeedConnection[] = [
-  { requestedBy: 'elise', other: 'marine', status: 'accepted' },
   { requestedBy: 'remi', other: 'marine', status: 'pending' },
   { requestedBy: 'marine', other: 'sofia', status: 'pending' },
 ];

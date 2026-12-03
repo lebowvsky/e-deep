@@ -1,10 +1,11 @@
 import type { EntryType } from '@e-deep/shared';
 import type { ReactNode } from 'react';
-import { placeLabel } from '@/shared/lib/format';
+import { formatFullName, placeLabel } from '@/shared/lib/format';
 import { Badge } from '@/shared/ui/Badge';
+import { Icon } from '@/shared/ui/Icon';
 import { formatDiveLongDate, formatImmersionTime } from '../../../lib/diveTime';
 import { ENTRY_TYPE_LABELS, gasMixShort } from '../../../lib/labels';
-import type { LoggedDive } from '../../../types';
+import type { DiveSharedBy, LoggedDive } from '../../../types';
 import styles from './DiveDetailHeader.module.scss';
 
 export interface DiveDetailHeaderProps {
@@ -15,6 +16,8 @@ export interface DiveDetailHeaderProps {
   area: string | null;
   /** « Bateau » / « Bord » tag; `null` when not entered or not known yet (log preview). */
   entryType: EntryType | null;
+  /** « Proposée par … » under the header: the dive was recorded from a proposal (D80). */
+  sharedBy?: DiveSharedBy | null;
   /** « Modifier ma plongée » and « Dupliquer », once the dive is loaded. */
   actions?: ReactNode;
 }
@@ -25,6 +28,7 @@ export function DiveDetailHeader({
   stopsOk,
   area,
   entryType,
+  sharedBy = null,
   actions,
 }: DiveDetailHeaderProps) {
   const date = formatDiveLongDate(dive.date, dive.utcOffsetMinutes);
@@ -65,6 +69,12 @@ export function DiveDetailHeader({
             )}
           </ul>
         </div>
+        {sharedBy !== null && (
+          <p className={styles.sharedBy}>
+            <Icon name="users" size="sm" />
+            Proposée par {formatFullName(sharedBy.firstName, sharedBy.lastName)}
+          </p>
+        )}
       </div>
       {actions !== undefined && <div className={styles.actions}>{actions}</div>}
     </header>

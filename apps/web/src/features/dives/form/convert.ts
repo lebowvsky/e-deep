@@ -1,5 +1,5 @@
 // Dive form — values ↔ the input of `saveDive` (and the gas mix in both directions).
-import type { DiveWriteBuddy, GasMix } from '@e-deep/shared';
+import type { DiveWriteBuddy, DiveWriteSite, GasMix } from '@e-deep/shared';
 import { formatNumberInputValue } from '@/shared/lib/format';
 import { parseNumberInput } from '@/shared/lib/numberInput';
 import type { SaveDiveInput } from '../api/saveDive';
@@ -49,7 +49,16 @@ export function effectiveO2Percent(values: Pick<DiveFormValues, 'gas' | 'o2Perce
 
 /** What the form writes: a new dive, or the update of an existing one. */
 export type DiveFormTarget =
-  | { kind: 'create' }
+  | {
+      kind: 'create';
+      /** The proposal this dive accepts (D80), sent with the creation. */
+      fromShareId?: string;
+      /**
+       * Offset of the place of a proposed dive: its times are read in it, not in the device's
+       * (D-10). The device's when absent.
+       */
+      utcOffsetMinutes?: number;
+    }
   | {
       kind: 'update';
       diveId: string;
@@ -75,17 +84,15 @@ export interface DiveFormIds {
 }
 
 /**
- * Start of the dive with its offset: the edited dive keeps the offset of its place (D-10), a new
- * one takes the device's. `null` until the date and the immersion are valid.
+ * Start of the dive with its offset: the edited or proposed dive keeps the offset of its place
+ * (D-10), a new one takes the device's. `null` until the date and the immersion are valid.
  */
 export function startedAtOf(
   values: Pick<DiveFormValues, 'date' | 'entryTime'>,
   target: DiveFormTarget,
 ): { startedAt: string; utcOffsetMinutes: number } | null {
   const utcOffsetMinutes =
-    target.kind === 'update'
-      ? target.utcOffsetMinutes
-      : deviceUtcOffsetMinutes(values.date, values.entryTime);
+    target.utcOffsetMinutes ?? deviceUtcOffsetMinutes(values.date, values.entryTime);
   if (utcOffsetMinutes === null) return null;
   const startedAt = toLocalIso(values.date, values.entryTime, utcOffsetMinutes);
   return startedAt === null ? null : { startedAt, utcOffsetMinutes };
@@ -120,10 +127,12 @@ export function toSaveDiveInput(
     return null;
   }
 
-  const site = {
+  const site: DiveWriteSite = {
     id: values.site.id ?? ids.newSiteId,
     name: siteName,
     isNew: values.site.id === null || !isSavedSite(values.site.id),
+    // Only a new site carries the place of a proposal (D80).
+    ...(values.site.id === null && values.site.details ? { details: values.site.details } : {}),
   };
   const buddies: DiveWriteBuddy[] = values.team.map((member) => ({
     id: member.id ?? member.key,
@@ -131,6 +140,10 @@ export function toSaveDiveInput(
     lastName: member.lastName.trim(),
     levelCode: text(member.level),
     isNew: member.id === null,
+    // Only a new contact is linked on creation (RG-45).
+    ...(member.id === null && member.linkedDiverId !== undefined
+      ? { linkedDiverId: member.linkedDiverId }
+      : {}),
   }));
   const gas = toGasMix(values.gas, num(values.o2Percent));
   const counts = target.kind === 'update' ? target.observationCounts : new Map<string, number>();
@@ -182,5 +195,6 @@ export function toSaveDiveInput(
       .map((label) => ({ label, count: counts.get(label) ?? null })),
     contacts: { site, buddies },
     baseUpdatedAt: target.kind === 'update' ? target.baseUpdatedAt : null,
+    fromShareId: target.kind === 'create' ? (target.fromShareId ?? null) : null,
   };
 }

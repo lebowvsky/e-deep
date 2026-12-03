@@ -1,8 +1,9 @@
 import type { CurrentDiver } from '@/shared/session/types';
 import { Overline } from '@/shared/ui/Overline';
 import { Brand } from '@/shared/ui/Brand';
-import { MAIN_NAV_LABEL, NAV_ENTRIES, SOCIAL_NAV_ENTRIES } from '../navigation';
+import { MAIN_NAV_LABEL, NAV_ENTRIES } from '../navigation';
 import { NavItem } from '../NavItem';
+import { SocialNavItems } from '../SocialNavItems';
 import { UserCard } from '../UserCard';
 import styles from './Sidebar.module.scss';
 
@@ -21,9 +22,7 @@ export function Sidebar({ user }: SidebarProps) {
           <NavItem key={entry.to} entry={entry} />
         ))}
         <Overline className={styles.groupHeading}>Binômes</Overline>
-        {SOCIAL_NAV_ENTRIES.map((entry) => (
-          <NavItem key={entry.to} entry={entry} />
-        ))}
+        <SocialNavItems />
       </nav>
       <UserCard user={user} action="menu" />
     </aside>
