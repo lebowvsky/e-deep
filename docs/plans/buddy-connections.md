@@ -1,7 +1,7 @@
 # Plan : connexions entre plongeurs et propositions de plongée
 
-Statut : **validé le 2026-12-01**. Lots 0 et 1 livrés (PR #46, déployée le 2026-12-01) ; lot 2
-implémenté sur la branche `feat/dive-proposals` (2026-12-01). Ce plan prime sur les prompts de lot. Il est subordonné à `CLAUDE.md`
+Statut : **terminé (2026-12-03)**, validé le 2026-12-01. Lots 0 à 5 livrés et en production (PR #46
+à #50 ; lot 5 sur la branche de clôture). Ce plan prime sur les prompts de lot. Il est subordonné à `CLAUDE.md`
 puis à `ARCHITECTURE.md` : un conflit se signale, il ne se tranche pas en silence.
 
 > **Skills** : `modeling-databases` (mode évolution) et `writing-clean-code`. Le skill de
@@ -9,7 +9,7 @@ puis à `ARCHITECTURE.md` : un conflit se signale, il ne se tranche pas en silen
 > ne demande que ce plan, `decisions.md`, `schema.md` et `ARCHITECTURE.md` (instructions projet >
 > skills). Les §4 et §6 de ce plan tiennent lieu de cahier pour l'agent backend.
 
-Décisions : **D76 à D81** (`ARCHITECTURE.md` §10) et **D-46 à D-53** (`docs/data-model/decisions.md`).
+Décisions : **D76 à D84** (`ARCHITECTURE.md` §10) et **D-46 à D-53** (`docs/data-model/decisions.md`).
 D46 à D60 et D-39 à D-45 restent réservées au plan mobile. Règles de gestion : **RG-44 à RG-55**
 (`docs/data-model/schema.md` §2).
 
@@ -63,7 +63,9 @@ plongée ». Parade : la provenance (« Proposée par … ») sur le détail.
 
 Lignes de `ARCHITECTURE.md` §10 (écrites dès ce lot, statut « planifiée ») : D76 (partage par
 proposition, amende D43), D77 (connexions, invitation, recherche, blocages), D78
-(`INVITE_TOKEN_KEY`), D79 (boîte in-app), D80 (API des propositions), puis D81 (cloche, lot 2 bis). Fiches du modèle : D-46 à D-53.
+(`INVITE_TOKEN_KEY`), D79 (boîte in-app), D80 (API des propositions), puis D81 (cloche, lot 2 bis), D82
+(QR par `lean-qr` et route d'invitation, lot 3), D83 (`GET /api/buddies`, lot 3) et D84 (boîte et
+cloche, lot 4) ; toutes livrées. Fiches du modèle : D-46 à D-53.
 
 ## 2. Périmètre
 
@@ -185,10 +187,10 @@ Toutes les routes sont **authentifiées** (session web, profil complet et consen
 D37) ; aucune n'est `@Public`. Le plongeur courant vient toujours de `@CurrentDiverId()`. Erreurs au
 format existant `{ statusCode, code, fieldErrors? }` (D-26).
 
-⏱ = limité **par plongeur** : seau à jetons en mémoire sur le modèle de `login-throttle.ts` (clé =
-HMAC de l'id du plongeur, clé aléatoire par processus, LRU borné), rafale de 10 puis 1 toutes les
-30 s, commun aux trois routes ; `429 too-many-attempts` avec `Retry-After`. Si le lot 1 du plan
-mobile est passé, utiliser `common/rate-limit/` (D54).
+⏱ = limité **par plongeur** : seaux de `common/rate-limit/token-buckets.ts`
+(`DiverActionThrottle`, `modules/connections/diver-action-throttle.ts`), clé = HMAC de l'id du
+plongeur (clé aléatoire par processus), LRU borné, rafale de 10 puis 1 toutes les 30 s, commun aux
+trois routes ; `429 too-many-attempts` avec `Retry-After`.
 
 **404 générique** : un token inconnu, régénéré, à soi ou dont le propriétaire m'a bloqué ou que
 j'ai bloqué, un plongeur inconnu, non découvrable ou bloqué donnent **la même réponse**
@@ -196,24 +198,24 @@ j'ai bloqué, un plongeur inconnu, non découvrable ou bloqué donnent **la mêm
 
 ### Connexions (lot 1)
 
-| Route                                    | Corps                                               | Succès                                                                                                                                                                                                                          | Erreurs                                                                                                                        |
-| ---------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /api/me/invite-code`                | —                                                   | 200 `{ url }` ; crée le code au premier appel (`INSERT … ON CONFLICT DO NOTHING`)                                                                                                                                               | —                                                                                                                              |
-| `POST /api/me/invite-code/rotate`        | —                                                   | 200 `{ url }` : `version + 1`, nouveau `token_hash`, `issued_at = now()`                                                                                                                                                        | —                                                                                                                              |
-| `PUT /api/me/handle`                     | `{ handle: string \| null, discoverable: boolean }` | 200 `{ handle, discoverable }` ; `handle` normalisé (`btrim` + `lower`)                                                                                                                                                         | 400 `fieldErrors.handle` (`invalid-handle`, `reserved-handle`) ; 409 `handle-taken` ; 400 `discoverable` sans pseudo           |
-| ⏱ `GET /api/invites/:token`              | —                                                   | 200 `InvitePreview { diver: { firstName, lastName, avatarUrl }, connection: 'none' \| 'pending' \| 'accepted' }`                                                                                                                | 404 générique, 429                                                                                                             |
-| ⏱ `POST /api/invites/:token/accept`      | —                                                   | 200 `ConnectionView` (acceptée) ; une demande `pending` dans un sens ou l'autre passe en `accepted` ; idempotent si déjà acceptée                                                                                               | 404 générique, 429                                                                                                             |
-| ⏱ `GET /api/divers/search?handle=`       | —                                                   | 200 `{ results: DiverSearchResult[] }`, 0 ou 1 (`{ diverId, firstName, lastName, avatarUrl, connection }`), correspondance exacte après normalisation                                                                           | 400 (pseudo mal formé), 429. Pas de 404 : liste vide                                                                           |
-| `GET /api/connections`                   | —                                                   | 200 `ConnectionsResponse { accepted, received, sent }`, chaque entrée avec le profil et `linkedBuddyId` (contact vivant relié, ou `null`)                                                                                       | —                                                                                                                              |
-| `POST /api/connections/requests`         | `{ diverId }`                                       | 201 `ConnectionView` `pending` ; si la cible m'a déjà envoyé une demande : 200, acceptée ; déjà connectés : 200, inchangée                                                                                                      | 404 générique (inconnu, non découvrable, bloqué, soi-même) ; 409 `too-many-pending-requests` (20 envoyées)                     |
-| `POST /api/connections/:diverId/accept`  | —                                                   | 200 `ConnectionView` ; idempotent                                                                                                                                                                                               | 404 (aucune demande reçue de ce plongeur)                                                                                      |
-| `DELETE /api/connections/:diverId`       | —                                                   | 204 : refuser, annuler ou rompre (RG-47) ; idempotent                                                                                                                                                                           | —                                                                                                                              |
-| `POST /api/blocks`                       | `{ diverId }`                                       | 204 ; idempotent ; applique RG-47 puis RG-48                                                                                                                                                                                    | 404 (plongeur inconnu ou soi-même)                                                                                             |
-| `DELETE /api/blocks/:diverId`            | —                                                   | 204 ; idempotent ; ne recrée aucune connexion                                                                                                                                                                                   | —                                                                                                                              |
-| `GET /api/blocks`                        | —                                                   | 200 `{ blocked: { diverId, firstName, lastName, avatarUrl, blockedAt }[] }`                                                                                                                                                     | —                                                                                                                              |
-| `GET /api/buddies` (lot 3, D83)          | —                                                   | 200 `{ buddies: [{ id, firstName, lastName, linkedDiverId, diveCount }] }` : contacts vivants, plongées en commun décroissantes puis nom (collation ICU)                                                                        | —                                                                                                                              |
-| `PUT /api/buddies/:id/link`              | `{ diverId: string \| null }`                       | 200 : contact relié ou délié (`updated_at` avance, synchro)                                                                                                                                                                     | 404 (contact absent, supprimé ou d'un autre) ; 422 `invalid-reference` (pas de connexion acceptée) ; 409 `buddy-link-conflict` |
-| `POST /api/connections/:diverId/contact` | `{ firstName, lastName }`                           | 201 contact créé (id `uuidv7()` serveur), relié ; prénom et nom pré-remplis par le front depuis le profil, modifiables, **nom obligatoire** (saisi à l'écran si le profil n'en a pas) ; 200 si un contact vivant est déjà relié | 400 `fieldErrors` (bornes du contact) ; 404 (pas de connexion acceptée)                                                        |
+| Route                                    | Corps                                               | Succès                                                                                                                                                                                                                                             | Erreurs                                                                                                                        |
+| ---------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/me/invite-code`                | —                                                   | 200 `{ url }` ; crée le code au premier appel (`INSERT … ON CONFLICT DO NOTHING`)                                                                                                                                                                  | —                                                                                                                              |
+| `POST /api/me/invite-code/rotate`        | —                                                   | 200 `{ url }` : `version + 1`, nouveau `token_hash`, `issued_at = now()`                                                                                                                                                                           | —                                                                                                                              |
+| `PUT /api/me/handle`                     | `{ handle: string \| null, discoverable: boolean }` | 200 `{ handle, discoverable }` ; `handle` normalisé (`btrim` + `lower`)                                                                                                                                                                            | 400 `fieldErrors.handle` (`invalid-handle`, `reserved-handle`) ; 409 `handle-taken` ; 400 `discoverable` sans pseudo           |
+| ⏱ `GET /api/invites/:token`              | —                                                   | 200 `InvitePreview { diver: DiverCard { id, firstName, lastName, avatarUrl }, connection: 'none' \| 'sent' \| 'received' \| 'accepted' }`                                                                                                          | 404 générique, 429                                                                                                             |
+| ⏱ `POST /api/invites/:token/accept`      | —                                                   | 200 `ConnectionView` (acceptée) ; une demande `pending` dans un sens ou l'autre passe en `accepted` ; idempotent si déjà acceptée                                                                                                                  | 404 générique, 429                                                                                                             |
+| ⏱ `GET /api/divers/search?handle=`       | —                                                   | 200 `{ results: DiverSearchResult[] }`, 0 ou 1 (`{ diver: DiverCard, connection: ConnectionState }`), correspondance exacte après normalisation                                                                                                    | 400 (pseudo mal formé), 429. Pas de 404 : liste vide                                                                           |
+| `GET /api/connections`                   | —                                                   | 200 `ConnectionsResponse { accepted, received, sent }`, chaque entrée avec le profil et `linkedBuddyId` (contact vivant relié, ou `null`)                                                                                                          | —                                                                                                                              |
+| `POST /api/connections/requests`         | `{ diverId }`                                       | 201 `ConnectionView` `pending` ; si la cible m'a déjà envoyé une demande : 200, acceptée ; déjà connectés : 200, inchangée                                                                                                                         | 404 générique (inconnu, non découvrable, bloqué, soi-même) ; 409 `too-many-pending-requests` (20 envoyées)                     |
+| `POST /api/connections/:diverId/accept`  | —                                                   | 200 `ConnectionView` ; idempotent                                                                                                                                                                                                                  | 404 (aucune demande reçue de ce plongeur)                                                                                      |
+| `DELETE /api/connections/:diverId`       | —                                                   | 204 : refuser, annuler ou rompre (RG-47) ; idempotent                                                                                                                                                                                              | —                                                                                                                              |
+| `POST /api/blocks`                       | `{ diverId }`                                       | 204 ; idempotent ; applique RG-47 puis RG-48                                                                                                                                                                                                       | 404 (plongeur inconnu ou soi-même)                                                                                             |
+| `DELETE /api/blocks/:diverId`            | —                                                   | 204 ; idempotent ; ne recrée aucune connexion                                                                                                                                                                                                      | —                                                                                                                              |
+| `GET /api/blocks`                        | —                                                   | 200 `{ blocked: { diver: DiverCard, blockedAt }[] }`                                                                                                                                                                                               | —                                                                                                                              |
+| `GET /api/buddies` (lot 3, D83)          | —                                                   | 200 `{ buddies: [{ id, firstName, lastName, linkedDiverId, diveCount }] }` : contacts vivants, plongées en commun décroissantes puis nom (collation ICU)                                                                                           | —                                                                                                                              |
+| `PUT /api/buddies/:id/link`              | `{ diverId: string \| null }`                       | 200 `ContactResponse { id, firstName, lastName, linkedDiverId }` : contact relié ou délié (`updated_at` avance, synchro)                                                                                                                           | 404 (contact absent, supprimé ou d'un autre) ; 422 `invalid-reference` (pas de connexion acceptée) ; 409 `buddy-link-conflict` |
+| `POST /api/connections/:diverId/contact` | `{ firstName, lastName }`                           | 201 `ContactResponse`, contact créé (id `uuidv7()` serveur), relié ; prénom et nom pré-remplis par le front depuis le profil, modifiables, **nom obligatoire** (saisi à l'écran si le profil n'en a pas) ; 200 si un contact vivant est déjà relié | 400 `fieldErrors` (bornes du contact) ; 404 (pas de connexion acceptée)                                                        |
 
 `GET /api/me` expose en plus `handle` et `discoverable`.
 
@@ -221,7 +223,7 @@ j'ai bloqué, un plongeur inconnu, non découvrable ou bloqué donnent **la mêm
 
 | Route                             | Succès                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Erreurs                                                                                                                                                    |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/shares`                 | 200 `{ shares: ShareSummary[] }` : propositions `pending` reçues dont l'événement source est vivant, les plus récentes d'abord (`{ id, sender: { firstName, lastName, avatarUrl }, startedAt, utcOffsetMinutes, siteName, createdAt }`)                                                                                                                                                                                                                                                                                  | —                                                                                                                                                          |
+| `GET /api/shares`                 | 200 `{ shares: ShareSummary[] }` : propositions `pending` reçues dont l'événement source est vivant, les plus récentes d'abord (`{ id, sender: { firstName, lastName, avatarUrl }, startedAt, utcOffsetMinutes, siteName, site: { name, locality, region, latitude, longitude }, entryType, seaState, diveCenter, team, createdAt }` ; enrichi par D84 : `team` = palanquée filtrée de RG-52, l'expéditeur en premier, même requête ensembliste que `GET /api/shares/:id` ; `siteName` gardé pour les clients de D80)    | —                                                                                                                                                          |
 | `GET /api/shares/:id`             | 200 `SharePrefill`, **liste blanche** : expéditeur (`firstName`, `lastName`, `avatarUrl` de son profil), événement (`startedAt`, `utcOffsetMinutes`, `entryType`, `timeOfDay`, `weather`, `airTemperatureC`, `seaState`, `currentStrength`, `diveCenter`), instantané du site (`name`, `locality`, `region`, `area`, `latitude`, `longitude`, `type`), palanquée filtrée (RG-52 : `{ diverId, firstName, lastName }[]`, l'expéditeur en premier). Aucun champ de `dive_participations`, `dive_observations` ni `buddies` | 404 générique (inconnue, d'un autre, déjà traitée, source supprimée)                                                                                       |
 | `POST /api/shares/:id/decline`    | 204 ; rejouer un refus : succès sans changement                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 404 générique (inconnue ou d'un autre) ; 409 `share-unavailable` si elle a été acceptée                                                                    |
 | `POST /api/dives` + `fromShareId` | inchangé (201 ; 200 au rejeu, D29) ; la proposition passe en `accepted` avec `result_event_id` dans la même transaction. Rejouer la même acceptation (même plongée, même proposition, déjà acceptée vers elle) → 200                                                                                                                                                                                                                                                                                                     | 409 `share-unavailable` : proposition inconnue, d'un autre, refusée, acceptée vers une autre plongée, ou source supprimée (un seul code, rien n'est écrit) |
@@ -290,8 +292,8 @@ Numérotées dans `schema.md` (RG-44 à RG-55) ; RG-06 et RG-10 amendées.
   la recherche, les propositions. La personne bloquée n'est jamais prévenue : elle reçoit la même
   réponse que pour un inconnu. Débloquer ne recrée rien.
 - **RG-49** — Pseudo : `^[a-z0-9_]{3,30}$` après `btrim` + `lower`, unique, facultatif ; liste de
-  pseudos réservés dans le service (`admin`, `support`, `edeep`, `e_deep`, `root`, `staff`,
-  `moderator`, `help`, `security`, `system`). `discoverable` exige un pseudo, désactivé par
+  pseudos réservés dans le service (`modules/connections/handle.ts` : `admin`, `administrator`,
+  `support`, `edeep`, `e_deep`, `root`, `staff`, `moderator`, `help`, `security`, `system`). `discoverable` exige un pseudo, désactivé par
   défaut. Retirer le pseudo retire la visibilité.
 - **RG-50** — Code d'invitation : un par plongeur, créé au premier affichage, permanent jusqu'à sa
   régénération (`version + 1`), qui invalide l'ancien QR. Changer `INVITE_TOKEN_KEY` invalide tous
@@ -411,7 +413,7 @@ avec le skill `implement-screen` ; **notice de confidentialité** mise à jour (
   `safeNext`), aperçu puis **confirmation à l'écran** avant `accept`. La page ne garde pas le token
   au-delà de l'appel.
 - Génération du QR côté client (dépendance à choisir et justifier au lot, ou SVG maison) ; chargée
-  à la demande, hors du bundle public.
+  à la demande, hors du bundle public → `lean-qr`, D82.
 
 **Réalisé** (D82, D83) : route `/invite/:token` (celle du lot 1, aucune redirection) ; QR par `lean-qr`
 (correction M, marge 4, un `<path>` SVG, décodage d'une capture vérifié) ; `GET /api/buddies` ajouté pour
@@ -419,7 +421,9 @@ l'association à un contact, la ligne « Contact : … · N plongées » et le b
 groupe « Binômes » dans la navigation, sans badge (lot 4) ; seed : pseudos, connexion non associée,
 demandes reçue et envoyée, blocage. Écarts restants avec les maquettes : pas d'icône dans le titre des
 dialogues 63 et 64 (`ConfirmDialog`), liste du dialogue 65 en popup de la combobox, overline masquée sur
-mobile, lien du QR tronqué au début. Reste avant le merge : **notice de confidentialité** (§9).
+mobile, lien du QR tronqué au début. Notice de confidentialité : promesse de l'accueil mise à jour le
+2026-12-03 (`privacy.copy`) ; la page `/privacy` reste un placeholder, la notice complète reste à
+rédiger (§9).
 
 ### Lot 4 : web, propositions
 
@@ -449,9 +453,12 @@ détail ; seed : deux propositions pour Marine (Revellata, site connu ; Grand Co
 
 ### Lot 5 : documentation
 
-`ARCHITECTURE.md` : statut des décisions D76 à D80 (« livrée »), §1, §2 (modules), §4 et §12
+`ARCHITECTURE.md` : statut des décisions D76 à D84 (« livrée »), §1, §2 (modules), §4 et §12
 (`INVITE_TOKEN_KEY`), §6 (contrats), §7 (migrations), §8 (tests) ; ce plan passe au statut
 « terminé ».
+
+**Réalisé** (2026-12-03) : statuts mis à jour, tables de contrat alignées sur `@e-deep/shared`,
+seed, revue de clôture (archi, a11y, perf), corrections, points ouverts.
 
 ## 7. Tests d'autorisation transverses
 
@@ -472,7 +479,7 @@ détail ; seed : deux propositions pour Marine (Revellata, site connu ; Grand Co
 | Changer `INVITE_TOKEN_KEY` invalide tous les QR                                      | Documenté et assumé ; une clé par environnement, jamais tournée sans raison (fuite)                                                                                      |
 | Token dans le chemin de l'URL (`/invite/:token`, `/api/invites/:token`)              | Caddy sans log d'accès, Nest sans log de chemin ; règle : **ne jamais activer un log d'accès sans masquer ces chemins** ; `Referrer-Policy` limite l'en-tête à l'origine |
 | Copies divergentes : chaque plongeur garde sa version                                | Provenance « Proposée par … » ; le mode club (D-08) donnera une version unique                                                                                           |
-| Badge sans temps réel                                                                | Rafraîchi au focus et après écriture ; pas de WebSocket ni de polling serré (éco-conception)                                                                             |
+| Badge sans temps réel                                                                | Rafraîchi au focus et après écriture (60 s de fraîcheur, relu au retour du focus, D84) ; pas de WebSocket ni de polling serré (éco-conception)                           |
 | Rapprochement dans la transaction d'écriture : quelques requêtes de plus par plongée | Palanquée ≤ quelques membres, lecture par PK et index ; pas de file asynchrone                                                                                           |
 | Deux connexions s'acceptant en même temps (`POST /requests` croisés)                 | Une seule ligne par paire (PK ordonnée) : `INSERT … ON CONFLICT` puis mise à jour en `accepted` si la ligne existe dans l'autre sens                                     |
 
@@ -493,15 +500,18 @@ détail ; seed : deux propositions pour Marine (Revellata, site connu ; Grand Co
   id, §9 et D40) ; aucun log métier pour une connexion, un blocage ou une proposition.
 - **Effacement** : tout part en cascade avec le compte (RG-55) ; rompre ou bloquer retire le lien
   des contacts des deux côtés.
-- **Notice de confidentialité** : **à mettre à jour** (décision du porteur, 2026-12-01) avant la
-  mise en production du lot 3 : nouvelle finalité, destinataires des données d'événement (les
-  connexions taguées), visibilité du pseudo, blocages.
+- **Notice de confidentialité** : promesse de l'accueil mise à jour le 2026-12-03 (`privacy.copy` :
+  les binômes connectés ne reçoivent que la date, le site et les conditions des plongées partagées,
+  jamais les mesures) ; la page `/privacy` reste un placeholder : la notice complète (finalité
+  « mise en relation », destinataires, visibilité du pseudo, blocages) reste à rédiger.
 
 ## 10. Questions tranchées et ouvertes
 
 Tranchées par le porteur le **2026-12-01** :
 
-1. **Notice de confidentialité** : à mettre à jour (§9), prérequis du lot 3.
+1. **Notice de confidentialité** : à mettre à jour (§9), prérequis du lot 3, rempli **en partie**
+   seulement avant son merge (promesse de l'accueil mise à jour le 2026-12-03 ; notice `/privacy`
+   encore à rédiger).
 2. **URL d'invitation** : nouvelle variable `WEB_PUBLIC_URL` (lot 1, D78).
 3. **Site proposé** : région, localité, zone, position et type sont repris à la création du site
    (`DiveWriteSite.details`, §4).

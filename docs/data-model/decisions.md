@@ -16,7 +16,7 @@
 > d'`ARCHITECTURE.md`), livrée du 2026-11-20 au 2026-11-27 ; D-08 complété par le modèle cible du
 > partage ; questions ouvertes 5 et 11 fermées.
 > **Révision du 2026-12-01** (mode évolution) : connexions entre plongeurs et propositions de
-> plongée (D-46 à D-53 ; plan `docs/plans/buddy-connections.md`, D76 à D80 d'`ARCHITECTURE.md`).
+> plongée (D-46 à D-53 ; plan `docs/plans/buddy-connections.md`, D76 à D84 d'`ARCHITECTURE.md`).
 > D-08 révisée par D-46 (reste la cible du mode club), H-05 amendée. D-39 à D-45 sont réservées au
 > plan mobile.
 > **Numérotation** : les décisions du modèle s'écrivent `D-xx` (avec tiret) ; celles
@@ -1254,8 +1254,9 @@ Données de plongée absentes des sources, **non ajoutées** :
    par D-34 à D-37 (et D33 à D45 d'`ARCHITECTURE.md`) : email et mot de passe sans fournisseur
    tiers, rôles `diver`, `support`, `admin`, staff sans plongeur et avec TOTP, bêta sans email.
 6. ~~**Notifications** (cloche avec pastille) : quel contenu ?~~ : en partie résolue par D-51 et D79
-   d'`ARCHITECTURE.md` : boîte in-app des propositions en attente, badge = leur nombre. Pas
-   d'e-mail ni de push.
+   d'`ARCHITECTURE.md` : boîte in-app des propositions en attente ; badge = propositions en
+   attente + demandes de connexion reçues (`GET /api/notifications/count`, D81, D84). Pas d'e-mail
+   ni de push.
 7. **Recherche** : sur quoi (sites, notes, binômes) ? Déterminera `pg_trgm` ou plein texte.
 8. ~~**`stats.mainArea`**~~ : résolue par D-20 (`dive_sites.area`, zone la plus fréquente
    calculée).
@@ -1288,8 +1289,8 @@ Données de plongée absentes des sources, **non ajoutées** :
     couvrent pas la suppression.
 20. **Mise à jour d'un client périmé** (D-22) : comment la PWA signale-t-elle qu'elle doit se mettre
     à jour avant de pousser (version de protocole, code d'erreur dédié) ?
-21. ~~**Notice de confidentialité** (DPO)~~ : à mettre à jour pour la finalité « mise en relation »
-    (D-46 à D-53) avant la mise en production des connexions (porteur, 2026-12-01).
+21. **Notice de confidentialité** (DPO), finalité « mise en relation » (D-46 à D-53) : en partie
+    résolue : promesse de l'accueil mise à jour le 2026-12-03 ; notice `/privacy` encore à rédiger.
 22. ~~**Site d'une proposition**~~ : région, localité, zone, position et type du site de
     l'expéditeur sont repris à la création du site du destinataire (`DiveWriteSite.details`,
     accepté avec `isNew` seulement ; porteur, 2026-12-01). Le site créé est privé (Q1), sans lien
