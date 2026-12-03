@@ -4,10 +4,22 @@
  * mocks (`dive-log.data.ts`, absolute dates); the two other accounts, linked to two of her
  * buddies, get a few generated dives. Deterministic: a fixed-seed PRNG drives their
  * measures, and their dates are relative to the day the seed runs.
+ *
+ * Five more accounts, without a dive log, give Marine the connections of the `/buddies` mockups
+ * (`SEED_CONNECTIONS`, `SEED_BLOCKS`): Élise connected but not linked (her contact is suggested),
+ * a request received from Rémi, one sent to Sofia, Paul blocked, and Julien findable by pseudo.
  */
 import { toLocalDateTime } from '../../modules/dives/dive-contract.mapper';
 import { DIVE_LOG_BUDDIES, DIVE_LOG_DIVES, DIVE_LOG_SITES } from './dive-log.data';
-import type { SeedDive, SeedDiver, SeedSite } from './dev-seed.types';
+import type {
+  LevelCode,
+  SeedBlock,
+  SeedConnection,
+  SeedDive,
+  SeedDiver,
+  SeedHandle,
+  SeedSite,
+} from './dev-seed.types';
 
 const MS_PER_DAY = 86_400_000;
 const MS_PER_MINUTE = 60_000;
@@ -156,6 +168,27 @@ const DELETED_DIVE: SeedDive = {
   deleted: true,
 };
 
+/** A complete profile and an account, without a dive log. */
+function accountOnly(
+  key: string,
+  firstName: string,
+  lastName: string,
+  levelCode: LevelCode,
+  handle?: SeedHandle,
+): SeedDiver {
+  return {
+    key,
+    email: `${key}@example.test`,
+    firstName,
+    lastName,
+    levelCode,
+    ...(handle === undefined ? {} : { handle }),
+    sites: [],
+    buddies: [],
+    dives: [],
+  };
+}
+
 export const SEED_DIVERS: readonly SeedDiver[] = [
   {
     key: 'marine',
@@ -163,6 +196,7 @@ export const SEED_DIVERS: readonly SeedDiver[] = [
     firstName: 'Marine',
     lastName: 'Rousseau',
     levelCode: 'N2',
+    handle: { handle: 'marine_rsu', discoverable: true },
     sites: DIVE_LOG_SITES,
     buddies: DIVE_LOG_BUDDIES,
     dives: [...DIVE_LOG_DIVES, DELETED_DIVE],
@@ -206,4 +240,22 @@ export const SEED_DIVERS: readonly SeedDiver[] = [
       maxDepthM: 20,
     }),
   },
+  accountOnly('julien', 'Julien', 'Kervella', 'N2', { handle: 'julien_k', discoverable: true }),
+  accountOnly('elise', 'Élise', 'Marchand', 'N2'),
+  accountOnly('remi', 'Rémi', 'Pascal', 'N4'),
+  accountOnly('sofia', 'Sofia', 'Barros', 'N1'),
+  accountOnly('paul', 'Paul', 'Garnier', 'N1'),
 ];
+
+/**
+ * Marine's connections besides Lucas and Thao (connected and linked through her contacts): Élise
+ * accepted but not linked, so her contact "Élise Marchand" is suggested; a request received from
+ * Rémi and one sent to Sofia, both pending.
+ */
+export const SEED_CONNECTIONS: readonly SeedConnection[] = [
+  { requestedBy: 'elise', other: 'marine', status: 'accepted' },
+  { requestedBy: 'remi', other: 'marine', status: 'pending' },
+  { requestedBy: 'marine', other: 'sofia', status: 'pending' },
+];
+
+export const SEED_BLOCKS: readonly SeedBlock[] = [{ blocker: 'marine', blocked: 'paul' }];

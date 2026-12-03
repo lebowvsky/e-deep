@@ -32,6 +32,22 @@ export interface SeedSite extends SeedSiteDetails {
   readonly longitude: number | null;
 }
 
+/**
+ * A connection between two seeded divers that no linked contact creates (D-47): `requestedBy` asked
+ * `other`. A linked contact (`SeedBuddy.linkedDiverKey`) creates its accepted connection itself.
+ */
+export interface SeedConnection {
+  readonly requestedBy: string;
+  readonly other: string;
+  readonly status: 'pending' | 'accepted';
+}
+
+/** `blocker` blocked `blocked` (D-50). */
+export interface SeedBlock {
+  readonly blocker: string;
+  readonly blocked: string;
+}
+
 export interface SeedBuddy {
   readonly key: string;
   readonly firstName: string;
@@ -67,6 +83,12 @@ export interface SeedDive {
   readonly deleted?: boolean;
 }
 
+/** Pseudo of a diver (D-48) and whether the search finds it. */
+export interface SeedHandle {
+  readonly handle: string;
+  readonly discoverable: boolean;
+}
+
 export interface SeedDiver {
   readonly key: string;
   /** Email of the diver's account (`@example.test`, a reserved domain: never a real address). */
@@ -74,6 +96,8 @@ export interface SeedDiver {
   readonly firstName: string;
   readonly lastName: string;
   readonly levelCode: LevelCode;
+  /** No pseudo when omitted. */
+  readonly handle?: SeedHandle;
   readonly sites: readonly SeedSite[];
   readonly buddies: readonly SeedBuddy[];
   readonly dives: readonly SeedDive[];
