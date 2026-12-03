@@ -1,5 +1,5 @@
 import type { BuddyListItem, DiverCard } from '@e-deep/shared';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { avatarColorOf } from '@/shared/lib/avatarColor';
 import { cx } from '@/shared/lib/classNames';
 import { formatFullName, formatInitials, formatInstantMonthYear } from '@/shared/lib/format';
@@ -31,6 +31,24 @@ export interface InviteCardProps {
 }
 
 const CONNECTED_TITLE = 'Vous êtes connectés';
+const INVALID_TITLE = 'Ce lien d’invitation n’est pas valide';
+const THROTTLED_TITLE = 'Trop de tentatives';
+
+type TitleRef = RefObject<HTMLHeadingElement | null>;
+
+/** What the status region says: the outcomes of a confirmation, nothing for the other screens. */
+function announcementOf(state: InviteState): string | null {
+  switch (state.status) {
+    case 'connected':
+      return CONNECTED_TITLE;
+    case 'invalid':
+      return INVALID_TITLE;
+    case 'throttled':
+      return THROTTLED_TITLE;
+    default:
+      return null;
+  }
+}
 
 function DiverAvatar({ diver, success = false }: { diver: DiverCard; success?: boolean }) {
   return (
@@ -51,6 +69,7 @@ function DiverAvatar({ diver, success = false }: { diver: DiverCard; success?: b
 }
 
 interface NoticeProps {
+  titleRef: TitleRef;
   icon: IconName;
   title: string;
   text: string;
@@ -58,13 +77,15 @@ interface NoticeProps {
 }
 
 /** A screen without a diver: an icon in a circle, a title, a text, one action. */
-function Notice({ icon, title, text, action }: NoticeProps) {
+function Notice({ titleRef, icon, title, text, action }: NoticeProps) {
   return (
     <>
       <span className={styles.noticeIcon} aria-hidden="true">
         <Icon name={icon} size="xxl" />
       </span>
-      <h1 className={styles.title}>{title}</h1>
+      <h1 ref={titleRef} className={styles.title} tabIndex={-1}>
+        {title}
+      </h1>
       <p className={styles.text}>{text}</p>
       <div className={styles.actions}>{action}</div>
     </>
@@ -78,21 +99,32 @@ function Notice({ icon, title, text, action }: NoticeProps) {
  */
 export function InviteCard(props: InviteCardProps) {
   const { state } = props;
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const previousStatus = useRef(state.status);
+
+  // The confirmation replaces the screen and its button: the focus goes to the title of the
+  // outcome rather than back to the page.
+  useEffect(() => {
+    if (previousStatus.current === 'confirm' && state.status !== 'confirm') {
+      titleRef.current?.focus();
+    }
+    previousStatus.current = state.status;
+  }, [state.status]);
+
   return (
     <section
       className={cx(styles.card, state.status === 'loading' && styles.loading)}
       aria-busy={state.status === 'loading' || undefined}
     >
-      <InviteBody {...props} />
-      {/* Mounted with the card, so that the confirmation is announced when it lands. */}
-      <LiveRegion visuallyHidden>
-        {state.status === 'connected' ? CONNECTED_TITLE : null}
-      </LiveRegion>
+      <InviteBody {...props} titleRef={titleRef} />
+      {/* Mounted with the card, so that the outcome is announced when it lands. */}
+      <LiveRegion visuallyHidden>{announcementOf(state)}</LiveRegion>
     </section>
   );
 }
 
 function InviteBody({
+  titleRef,
   state,
   onConfirm,
   confirming,
@@ -103,7 +135,7 @@ function InviteBody({
   onCreate,
   linking,
   linkError,
-}: InviteCardProps) {
+}: InviteCardProps & { titleRef: TitleRef }) {
   switch (state.status) {
     case 'loading':
       return (
@@ -116,8 +148,9 @@ function InviteBody({
     case 'invalid':
       return (
         <Notice
+          titleRef={titleRef}
           icon="unlink"
-          title="Ce lien d’invitation n’est pas valide"
+          title={INVALID_TITLE}
           text="Il a peut-être été régénéré. Demande à ton binôme de te montrer son QR à nouveau."
           action={
             <ButtonLink to="/buddies" size="lg" className={styles.wide}>
@@ -129,8 +162,9 @@ function InviteBody({
     case 'throttled':
       return (
         <Notice
+          titleRef={titleRef}
           icon="clock"
-          title="Trop de tentatives"
+          title={THROTTLED_TITLE}
           text="Réessaie dans quelques minutes."
           action={
             <ButtonLink to="/buddies" size="lg" className={styles.wide}>
@@ -142,6 +176,7 @@ function InviteBody({
     case 'error':
       return (
         <Notice
+          titleRef={titleRef}
           icon="wifi"
           title="L’invitation n’a pas pu être chargée"
           text="Vérifie ta connexion, puis réessaie."
@@ -156,7 +191,9 @@ function InviteBody({
       return (
         <>
           <DiverAvatar diver={state.diver} />
-          <h1 className={styles.title}>Vous êtes déjà connectés</h1>
+          <h1 ref={titleRef} className={styles.title} tabIndex={-1}>
+            Vous êtes déjà connectés
+          </h1>
           <p className={styles.text}>
             {diverName(state.diver)} fait partie de tes connexions
             {state.since ? ` depuis ${formatInstantMonthYear(state.since)}` : ''}.
@@ -172,7 +209,9 @@ function InviteBody({
       return (
         <>
           <DiverAvatar diver={state.diver} success />
-          <h1 className={styles.title}>{CONNECTED_TITLE}</h1>
+          <h1 ref={titleRef} className={styles.title} tabIndex={-1}>
+            {CONNECTED_TITLE}
+          </h1>
           <p className={styles.text}>
             Associe {state.diver.firstName} à ton contact pour lui proposer tes prochaines plongées.
           </p>
@@ -193,7 +232,7 @@ function InviteBody({
         <>
           <DiverAvatar diver={state.diver} />
           <Overline className={styles.overline}>Invitation</Overline>
-          <h1 className={cx(styles.title, styles.question)}>
+          <h1 ref={titleRef} className={cx(styles.title, styles.question)} tabIndex={-1}>
             Te connecter avec {formatFullName(state.diver.firstName, state.diver.lastName)} ?
           </h1>
           <p className={styles.text}>

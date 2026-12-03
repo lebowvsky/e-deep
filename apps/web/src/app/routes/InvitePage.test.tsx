@@ -142,7 +142,8 @@ describe('/invite/:token', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Confirmer la connexion' }));
 
-    expect(await screen.findByRole('heading', { name: 'Vous êtes connectés' })).toBeTruthy();
+    const title = await screen.findByRole('heading', { name: 'Vous êtes connectés' });
+    await waitFor(() => expect(document.activeElement).toBe(title));
     expect(
       screen.getAllByRole('status').some((region) => region.textContent === 'Vous êtes connectés'),
     ).toBe(true);
@@ -162,6 +163,26 @@ describe('/invite/:token', () => {
       expect(queryClient.getQueryCache().findAll({ queryKey: ['connections', 'invite'] })).toEqual(
         [],
       ),
+    );
+  });
+
+  it.each([
+    [new ApiError('http', '404', { status: 404 }), 'Ce lien d’invitation n’est pas valide'],
+    [
+      new ApiError('http', '429', { status: 429, code: 'too-many-attempts', retryAfterS: 60 }),
+      'Trop de tentatives',
+    ],
+  ])('focuses and announces a failed confirmation (%s)', async (error, outcome) => {
+    const get = getOf({ 'invites/tok': preview('none') });
+    const post = vi.fn().mockRejectedValue(error);
+    renderInvite(fakeApiClient({ get, post }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirmer la connexion' }));
+
+    const title = await screen.findByRole('heading', { name: outcome });
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(screen.getAllByRole('status').some((region) => region.textContent === outcome)).toBe(
+      true,
     );
   });
 
