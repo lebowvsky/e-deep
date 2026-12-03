@@ -85,6 +85,16 @@ describe('/buddies', () => {
     );
   });
 
+  it('reads the cards in the order they are shown below 1280px, « Plongeurs bloqués » last', async () => {
+    renderBuddies();
+
+    const blocked = await screen.findByRole('button', { name: /Plongeurs bloqués/ });
+    const handle = await screen.findByRole('region', { name: 'Mon pseudo' });
+    const sent = card('Demandes envoyées');
+    expect(sent.compareDocumentPosition(handle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(handle.compareDocumentPosition(blocked) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('refuses a request: the row leaves, the focus goes to « Mes connexions », a toast says so', async () => {
     const remove = vi.fn(() => Promise.resolve());
     renderBuddies({ delete: remove });
