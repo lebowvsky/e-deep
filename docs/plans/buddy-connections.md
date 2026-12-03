@@ -211,6 +211,7 @@ j'ai bloqué, un plongeur inconnu, non découvrable ou bloqué donnent **la mêm
 | `POST /api/blocks`                       | `{ diverId }`                                       | 204 ; idempotent ; applique RG-47 puis RG-48                                                                                                                                                                                    | 404 (plongeur inconnu ou soi-même)                                                                                             |
 | `DELETE /api/blocks/:diverId`            | —                                                   | 204 ; idempotent ; ne recrée aucune connexion                                                                                                                                                                                   | —                                                                                                                              |
 | `GET /api/blocks`                        | —                                                   | 200 `{ blocked: { diverId, firstName, lastName, avatarUrl, blockedAt }[] }`                                                                                                                                                     | —                                                                                                                              |
+| `GET /api/buddies` (lot 3, D83)          | —                                                   | 200 `{ buddies: [{ id, firstName, lastName, linkedDiverId, diveCount }] }` : contacts vivants, plongées en commun décroissantes puis nom (collation ICU)                                                                        | —                                                                                                                              |
 | `PUT /api/buddies/:id/link`              | `{ diverId: string \| null }`                       | 200 : contact relié ou délié (`updated_at` avance, synchro)                                                                                                                                                                     | 404 (contact absent, supprimé ou d'un autre) ; 422 `invalid-reference` (pas de connexion acceptée) ; 409 `buddy-link-conflict` |
 | `POST /api/connections/:diverId/contact` | `{ firstName, lastName }`                           | 201 contact créé (id `uuidv7()` serveur), relié ; prénom et nom pré-remplis par le front depuis le profil, modifiables, **nom obligatoire** (saisi à l'écran si le profil n'en a pas) ; 200 si un contact vivant est déjà relié | 400 `fieldErrors` (bornes du contact) ; 404 (pas de connexion acceptée)                                                        |
 
@@ -411,6 +412,14 @@ avec le skill `implement-screen` ; **notice de confidentialité** mise à jour (
   au-delà de l'appel.
 - Génération du QR côté client (dépendance à choisir et justifier au lot, ou SVG maison) ; chargée
   à la demande, hors du bundle public.
+
+**Réalisé** (D82, D83) : route `/invite/:token` (celle du lot 1, aucune redirection) ; QR par `lean-qr`
+(correction M, marge 4, un `<path>` SVG, décodage d'une capture vérifié) ; `GET /api/buddies` ajouté pour
+l'association à un contact, la ligne « Contact : … · N plongées » et le badge « E-Deep » de la palanquée ;
+groupe « Binômes » dans la navigation, sans badge (lot 4) ; seed : pseudos, connexion non associée,
+demandes reçue et envoyée, blocage. Écarts restants avec les maquettes : pas d'icône dans le titre des
+dialogues 63 et 64 (`ConfirmDialog`), liste du dialogue 65 en popup de la combobox, overline masquée sur
+mobile, lien du QR tronqué au début. Reste avant le merge : **notice de confidentialité** (§9).
 
 ### Lot 4 : web, propositions
 
