@@ -1,3 +1,4 @@
+import type { BuddyListItem, BuddyListResponse } from '@e-deep/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { DataSource, IsNull, type EntityManager } from 'typeorm';
 import { upsertOwnedRow } from '../../common/database/owned-upsert';
@@ -52,6 +53,17 @@ export class BuddiesService {
     private readonly dataSource: DataSource,
     @Inject(SYNC_SETTINGS) private readonly settings: SyncSettings,
   ) {}
+
+  /**
+   * `GET /api/buddies` (D83): the live contacts of the owner, with the number of the owner's live
+   * dives (participation and event both alive, D-08) whose team holds each of them, as the dashboard
+   * counts them. Most dives first, then last name, first name (ICU root collation: case and accents
+   * do not decide the order, unlike the byte order of the database's default collation), then id.
+   */
+  async list(ownerId: string): Promise<BuddyListResponse> {
+    const rows = await queryRows<BuddyListRow>(this.dataSource, BUDDY_LIST_SQL, [ownerId]);
+    return { buddies: rows.map(toBuddyListItem) };
+  }
 
   /**
    * Synchronised write (create, update, tombstone or restore). A tombstone also removes the buddy
@@ -226,6 +238,45 @@ export class BuddiesService {
       .where('buddy.ownerId = :ownerId', { ownerId });
     return pullPage(query, cursor, limit);
   }
+}
+
+interface BuddyListRow {
+  id: string;
+  first_name: string;
+  last_name: string;
+  linked_diver_id: string | null;
+  dive_count: number;
+}
+
+/**
+ * Live contacts of the owner ($1) with their count of shared live dives. The team lines are those of
+ * the owner's own participations (`dive_buddies.owner_id`), joined to a live participation and a
+ * live event, as `LIVE_DIVES` of the dashboard.
+ */
+const BUDDY_LIST_SQL = `
+  WITH shared AS (
+    SELECT db.buddy_id, count(*)::int AS dive_count
+      FROM dive_buddies db
+      JOIN dive_participations p ON p.id = db.participation_id
+      JOIN dive_events e ON e.id = p.dive_event_id
+     WHERE db.owner_id = $1 AND p.diver_id = $1 AND p.deleted_at IS NULL AND e.deleted_at IS NULL
+     GROUP BY db.buddy_id
+  )
+  SELECT b.id, b.first_name, b.last_name, b.linked_diver_id,
+         coalesce(s.dive_count, 0)::int AS dive_count
+    FROM buddies b
+    LEFT JOIN shared s ON s.buddy_id = b.id
+   WHERE b.owner_id = $1 AND b.deleted_at IS NULL
+   ORDER BY dive_count DESC, b.last_name COLLATE "und-x-icu", b.first_name COLLATE "und-x-icu", b.id`;
+
+function toBuddyListItem(row: BuddyListRow): BuddyListItem {
+  return {
+    id: row.id,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    linkedDiverId: row.linked_diver_id,
+    diveCount: row.dive_count,
+  };
 }
 
 /**

@@ -112,6 +112,22 @@ export interface LinkedContactRequest {
   lastName: string;
 }
 
+/** A live contact of the current diver, as listed by `GET /api/buddies` (D83). */
+export interface BuddyListItem {
+  id: string;
+  firstName: string;
+  lastName: string;
+  /** The connected diver this contact is linked to (RG-45), `null` when not linked. */
+  linkedDiverId: string | null;
+  /** Live dives of the current diver with this contact in the team. */
+  diveCount: number;
+}
+
+/** `GET /api/buddies`: the live contacts, most dives together first, then by name. */
+export interface BuddyListResponse {
+  buddies: BuddyListItem[];
+}
+
 /** A contact (buddy) of the current diver, after a link or a creation from a connection. */
 export interface ContactResponse {
   id: string;
