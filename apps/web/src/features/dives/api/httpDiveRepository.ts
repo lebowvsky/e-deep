@@ -72,10 +72,16 @@ function fieldErrorsOf(error: unknown, input: SaveDiveInput): DiveFormFieldError
     errors = DOMAIN_CODE_ERRORS[error.code] ?? null;
   } else if (error.status === 422 && error.code === 'invalid-reference') {
     errors = invalidReferenceErrors(input);
+  } else if (error.status === 409 && error.code === 'buddy-link-conflict') {
+    // A new contact linked to a diver one of the diver's contacts is already linked to (RG-45).
+    errors = { team: TEAM_LINK_CONFLICT };
   }
   // Never an empty result: the form would show no message for a refused save.
   return errors !== null && Object.keys(errors).length > 0 ? errors : null;
 }
+
+const TEAM_LINK_CONFLICT =
+  'Un plongeur de la palanquée est déjà associé à un de tes contacts : retire-le, puis ajoute ce contact.';
 
 /** The proposal was accepted or declined meanwhile, or its dive deleted (D80). */
 const isShareUnavailable = (error: unknown) => isApiHttpError(error, 409, 'share-unavailable');

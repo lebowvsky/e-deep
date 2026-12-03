@@ -52,7 +52,8 @@ export function useNotificationsPage(): NotificationsPageState {
       status: 'ready',
       shares: shares.data.shares,
       connectionRequests: count?.connectionRequests ?? 0,
-      pendingTotal: count?.total ?? shares.data.shares.length,
+      // The cards listed plus the requests: the overline never disagrees with the list below it.
+      pendingTotal: shares.data.shares.length + (count?.connectionRequests ?? 0),
       sites: sites.status === 'ready' ? sites.entries.map(({ site }) => site) : null,
     };
   }

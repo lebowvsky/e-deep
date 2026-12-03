@@ -259,10 +259,11 @@ interface ShareLoaderProps {
  */
 function ShareLoader({ mode, ...props }: ShareLoaderProps) {
   const state = useShare(mode.shareId);
-  const buddies = useBuddies();
+  // Read again on opening: a contact linked meanwhile (another tab) must not become a second one.
+  const buddies = useBuddies({ fresh: true });
   // Ready here: the form's sources wait for them.
   const sites = useSites();
-  const buddiesFailed = buddies.data === undefined && buddies.isError && !buddies.isFetching;
+  const buddiesFailed = buddies.isError && !buddies.isFetching;
   switch (state.status) {
     case 'loading':
       return (
@@ -306,7 +307,7 @@ function ShareLoader({ mode, ...props }: ShareLoaderProps) {
           </>
         );
       }
-      if (buddies.data === undefined) {
+      if (buddies.data === undefined || !buddies.isFetchedAfterMount) {
         return (
           <>
             <PendingTopBar mode={mode} />

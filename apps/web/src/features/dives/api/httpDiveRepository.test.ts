@@ -282,6 +282,17 @@ describe('createHttpDiveRepository', () => {
     });
   });
 
+  it('maps a 409 buddy-link-conflict to the team, never a generic failure', async () => {
+    const error = httpError(409, { code: 'buddy-link-conflict' });
+    const { saveDive } = setup({ post: () => Promise.reject(error) });
+
+    const result = await saveDive(created());
+    expect(result.ok).toBe(false);
+    expect(!result.ok && 'fieldErrors' in result ? result.fieldErrors.team : undefined).toMatch(
+      /déjà associé à un de tes contacts/,
+    );
+  });
+
   it('blames only what may be unknown on a 422: not a site created by its name', async () => {
     const error = httpError(422, { code: 'invalid-reference' });
     const { saveDive } = setup({ post: () => Promise.reject(error) });

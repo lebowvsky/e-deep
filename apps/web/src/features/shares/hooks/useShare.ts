@@ -19,6 +19,8 @@ export function useShare(id: string): ShareState {
     queryKey: sharesKeys.detail(id),
     queryFn: ({ signal }) => fetchShare(client, id, { signal }),
   });
+  // Answered or gone since it was cached: never a form for it.
+  if (query.isError && isShareNotFound(query.error)) return { status: 'not-found' };
   if (query.data) return { status: 'ready', prefill: query.data };
   if (query.isError && !query.isFetching) {
     return isShareNotFound(query.error)

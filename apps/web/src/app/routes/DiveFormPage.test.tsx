@@ -569,6 +569,9 @@ describe('DiveFormPage — a proposed dive (?share=)', () => {
     const client: ApiClient = {
       ...api.client,
       get: (path, guard, options) => {
+        if (path === 'shares/not-an-id') {
+          return Promise.reject(new ApiError('http', 'HTTP 400', { status: 400 }));
+        }
         if (path === 'shares/sh-1') {
           return share === null
             ? Promise.reject(new ApiError('http', 'HTTP 404', { status: 404 }))
@@ -715,6 +718,19 @@ describe('DiveFormPage — a proposed dive (?share=)', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
     expect(await screen.findByText(/^Proposée par Lucas Bernard\./)).toBeTruthy();
+  });
+
+  it('says a malformed proposal link is no longer available, without a retry', async () => {
+    const { client } = shareApi();
+    renderAt('/dives/new?share=not-an-id', {}, client);
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Cette proposition n’est plus disponible',
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
   });
 
   it('says a proposal answered or gone is no longer available', async () => {

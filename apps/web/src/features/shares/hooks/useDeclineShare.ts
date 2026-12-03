@@ -24,6 +24,8 @@ export function useDeclineShare() {
       queryClient.setQueryData<ShareListResponse>(sharesKeys.list(), (list) =>
         list ? { shares: list.shares.filter((share) => share.id !== id) } : list,
       );
+      // Its form must not open again from the cache (history, another link).
+      queryClient.removeQueries({ queryKey: sharesKeys.detail(id) });
       return refresh();
     },
     onError: (error) => (isShareUnavailable(error) ? refresh() : undefined),

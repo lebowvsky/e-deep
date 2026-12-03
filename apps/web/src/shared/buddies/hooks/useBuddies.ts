@@ -6,12 +6,18 @@ import { buddiesQueryOptions } from '../api/buddiesApi';
 export interface UseBuddiesOptions {
   /** `false` while a dev `?state=` shows mocks instead. Default `true`. */
   enabled?: boolean;
+  /** Read again on mount even when cached: a decision is taken on them (`isFetchedAfterMount`). */
+  fresh?: boolean;
 }
 
 /** The diver's contacts (`GET /api/buddies`), as TanStack Query gives them. */
-export function useBuddies({ enabled = true }: UseBuddiesOptions = {}) {
+export function useBuddies({ enabled = true, fresh = false }: UseBuddiesOptions = {}) {
   const client = useApiClient();
-  return useQuery({ ...buddiesQueryOptions(client), enabled });
+  return useQuery({
+    ...buddiesQueryOptions(client),
+    enabled,
+    ...(fresh ? { refetchOnMount: 'always' as const } : {}),
+  });
 }
 
 const NONE: readonly string[] = [];

@@ -11,8 +11,12 @@ export const SHARE_UNAVAILABLE = 'Cette proposition n’est plus disponible.';
 export const isShareUnavailable = (error: unknown) =>
   isApiHttpError(error, 409, 'share-unavailable');
 
-/** One neutral `404` for a proposal unknown, answered or whose dive is gone. */
-export const isShareNotFound = (error: unknown) => isApiHttpError(error, 404);
+/**
+ * One neutral state for a proposal unknown, answered or whose dive is gone (`404`), or a link
+ * whose id is not one (`400`): reading it again would never succeed.
+ */
+export const isShareNotFound = (error: unknown) =>
+  isApiHttpError(error, 404) || isApiHttpError(error, 400);
 
 /** « 1 demande de connexion » + « t’attend » · « 3 demandes de connexion » + « t’attendent ». */
 export function connectionRequestsText(count: number): { subject: string; verb: string } {

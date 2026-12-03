@@ -39,9 +39,9 @@ export function ShareCard({ share, view, selfInitials, onIgnore }: ShareCardProp
           color={view.senderColor}
         />
         <div className={styles.heading}>
-          <h2 id={titleId} className={styles.title}>
+          <h3 id={titleId} className={styles.title}>
             <strong className={styles.name}>{view.senderName}</strong> t’a ajouté à sa palanquée
-          </h2>
+          </h3>
           <p className={styles.ago}>{view.receivedAgo}</p>
         </div>
       </div>
