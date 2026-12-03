@@ -15,5 +15,8 @@ export function useShares({ enabled = true }: UseSharesOptions = {}) {
     queryKey: sharesKeys.list(),
     queryFn: ({ signal }) => fetchShares(client, { signal }),
     enabled,
+    // The bell's policy: a proposal arrives from another diver, behind the user's back; read again
+    // when the tab comes back, once stale (60 s).
+    refetchOnWindowFocus: true,
   });
 }

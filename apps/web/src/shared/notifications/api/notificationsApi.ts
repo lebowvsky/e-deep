@@ -27,7 +27,7 @@ export const notificationCountQueryOptions = (client: ApiClient) =>
     queryKey: NOTIFICATIONS_COUNT_QUERY_KEY,
     queryFn: ({ signal }) => fetchNotificationCount(client, { signal }),
     staleTime: COUNT_STALE_TIME_MS,
-    // The only query read again on focus (the default is off): a proposal or a request arrives from
-    // another diver, behind the user's back.
+    // Read again on focus (the default is off), as the list of the proposals: a proposal or a
+    // request arrives from another diver, behind the user's back.
     refetchOnWindowFocus: true,
   });
