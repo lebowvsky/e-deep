@@ -80,6 +80,90 @@ describe('toDiveWriteRequest', () => {
   });
 });
 
+describe('toDiveWriteRequest, a proposed dive (D80)', () => {
+  const proposed = () =>
+    inputOf(
+      toSaveDiveInput(
+        validValues({
+          site: {
+            id: null,
+            name: 'Grand Congloué',
+            details: {
+              locality: 'Riou',
+              region: 'Marseille',
+              area: null,
+              latitude: 43.18,
+              longitude: 5.4,
+              type: 'epave',
+            },
+          },
+          team: [
+            { key: 'b1', id: 'b1', firstName: 'Lucas', lastName: 'Bernard', level: '' },
+            {
+              key: 'k-tn',
+              id: null,
+              firstName: 'Thao',
+              lastName: 'Nguyen',
+              level: '',
+              linkedDiverId: 'd-tn',
+            },
+          ],
+        }),
+        { kind: 'create', fromShareId: 'sh-1', utcOffsetMinutes: 120 },
+        IDS,
+        ALL_SITES_SAVED,
+      ),
+    );
+
+  it('sends the proposal, the place of the new site and the link of the new contact', () => {
+    const request = toDiveWriteRequest(proposed());
+    expect(request.fromShareId).toBe('sh-1');
+    expect(request.event.utcOffsetMinutes).toBe(120);
+    expect(request.site).toStrictEqual({
+      id: 'new-site',
+      name: 'Grand Congloué',
+      isNew: true,
+      details: {
+        locality: 'Riou',
+        region: 'Marseille',
+        area: null,
+        latitude: 43.18,
+        longitude: 5.4,
+        type: 'epave',
+      },
+    });
+    expect(request.buddies).toStrictEqual([
+      { id: 'b1', firstName: 'Lucas', lastName: 'Bernard', levelCode: null, isNew: false },
+      {
+        id: 'k-tn',
+        firstName: 'Thao',
+        lastName: 'Nguyen',
+        levelCode: null,
+        isNew: true,
+        linkedDiverId: 'd-tn',
+      },
+    ]);
+  });
+
+  it('resolves a 409 share-unavailable as its own result, nothing refreshed', async () => {
+    const post = vi.fn().mockRejectedValue(httpError(409, { code: 'share-unavailable' }));
+    const { saveDive, invalidate } = setup({ post });
+
+    await expect(saveDive(proposed())).resolves.toEqual({ ok: false, shareUnavailable: true });
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('never sends the proposal with a replacement (PUT after a 409 identifier-conflict)', async () => {
+    const post = vi.fn().mockRejectedValue(httpError(409, { code: 'identifier-conflict' }));
+    const put = vi.fn().mockResolvedValue(SAVED);
+    const { saveDive } = setup({ post, put });
+
+    await saveDive(proposed());
+    expect(post.mock.calls[0]?.[1]).toMatchObject({ fromShareId: 'sh-1' });
+    expect(put.mock.calls[0]?.[1]).not.toHaveProperty('fromShareId');
+  });
+});
+
 describe('isDiveWriteResponse', () => {
   it('accepts the contract and rejects anything else', () => {
     expect(isDiveWriteResponse(SAVED)).toBe(true);

@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { formatUtcOffset } from '@/shared/lib/format';
+import type { ApiClient } from '@/shared/lib/apiClient';
 import type { MapViewProps } from '@/shared/ui/MapView';
+import { answerWith, fakeApiClient } from '@/test/fakeApiClient';
+import { TestProviders } from '@/test/TestProviders';
 import { mockPayload } from '../../mocks/dashboard';
 import type { DashboardPayload } from '../../types';
 import { DashboardReady } from './DashboardReady';
@@ -35,11 +38,17 @@ const map = () => screen.getByRole('group', { name: 'Carte de tes sites de plong
 
 const NOW = new Date('2025-09-22T15:00:00Z'); // 14 days after the last dive
 
+/** The bell of the header reads its count: 2 proposals and 1 connection request. */
+const get: ApiClient['get'] = (_path, guard) =>
+  answerWith({ proposals: 2, connectionRequests: 1 }, guard);
+
 function renderReady(data: DashboardPayload = mockPayload) {
   return render(
-    <MemoryRouter>
-      <DashboardReady data={data} now={NOW} />
-    </MemoryRouter>,
+    <TestProviders client={fakeApiClient({ get })}>
+      <MemoryRouter>
+        <DashboardReady data={data} now={NOW} />
+      </MemoryRouter>
+    </TestProviders>,
   );
 }
 
@@ -106,6 +115,14 @@ describe('DashboardReady', () => {
     expect(href('Voir le détail de la dernière plongée')).toBe('/dives/d1');
     expect(href('Voir tous les binômes')).toBe('/buddies');
     expect(href('Rechercher')).toBe('/search');
+  });
+
+  it('counts what waits behind the bell, proposals and connection requests together', async () => {
+    renderReady();
+    const bell = await screen.findByRole('link', { name: 'Notifications, 3 en attente' });
+    expect(bell.getAttribute('href')).toBe('/notifications');
+    expect(bell.textContent).toBe('3');
+    expect(screen.queryByText(/nouvelles notifications/)).toBeNull();
   });
 });
 

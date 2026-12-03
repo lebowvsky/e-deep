@@ -17,12 +17,60 @@ describe('draftKey', () => {
     expect(draftKey({ kind: 'new' })).toBe('new');
     expect(draftKey({ kind: 'duplicate', sourceId: 'd127' })).toBe('new:from:d127');
     expect(draftKey({ kind: 'edit', diveId: 'd127' })).toBe('edit:d127');
+    expect(draftKey({ kind: 'share', shareId: 'sh-1' })).toBe('share:sh-1');
   });
 
   it('is stored under the diver (D41)', () => {
     expect(storageKeyOf(DIVER, draftKey({ kind: 'edit', diveId: 'd127' }))).toBe(
       `e-deep:dive-draft:${DIVER}:edit:d127`,
     );
+  });
+});
+
+describe('isDiveFormValues, values of a proposal', () => {
+  it('accepts the place of a new site and the diver a new contact is linked to', () => {
+    const values = validValues({
+      site: {
+        id: null,
+        name: 'Grand Congloué',
+        details: {
+          locality: 'Riou',
+          region: 'Marseille',
+          area: null,
+          latitude: 43.18,
+          longitude: 5.4,
+          type: 'epave',
+        },
+      },
+      team: [
+        {
+          key: 'k',
+          id: null,
+          firstName: 'Thao',
+          lastName: 'Nguyen',
+          level: '',
+          linkedDiverId: 'd-tn',
+        },
+      ],
+    });
+    expect(isDiveFormValues(values)).toBe(true);
+  });
+
+  it('still accepts a draft written before (no place, no link)', () => {
+    expect(isDiveFormValues(validValues())).toBe(true);
+  });
+
+  it('rejects a broken place or link', () => {
+    const base = validValues();
+    expect(
+      isDiveFormValues({ ...base, site: { id: null, name: 'X', details: { latitude: 1 } } }),
+    ).toBe(false);
+    expect(
+      isDiveFormValues({
+        ...base,
+        team: [{ key: 'k', id: null, firstName: 'T', lastName: 'N', level: '', linkedDiverId: 4 }],
+      }),
+    ).toBe(false);
   });
 });
 

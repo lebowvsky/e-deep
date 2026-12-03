@@ -7,18 +7,25 @@ import type { MapViewProps } from '@/shared/ui/MapView';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { createTestAppRouter } from '@/test/appRouter';
 import { TestProviders } from '@/test/TestProviders';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { answerWith, fakeApiClient } from '@/test/fakeApiClient';
 
 // No WebGL in jsdom: the map is a labelled picture.
 vi.mock('@/shared/ui/MapView', () => ({
   MapView: ({ label }: MapViewProps) => <div role="img" aria-label={label} />,
 }));
 
+/** `get` answers the dashboard; the bell of the app frame reads its own count. */
+const NO_NOTIFICATION = { proposals: 0, connectionRequests: 0 };
+
 function renderAt(path: string, get: ApiClient['get'] = vi.fn()) {
   const { router, queryClient, authClient } = createTestAppRouter(path);
+  const routed: ApiClient['get'] = (route, guard, options) =>
+    route === 'notifications/count'
+      ? answerWith(NO_NOTIFICATION, guard)
+      : get(route, guard, options);
   return render(
     <TestProviders
-      client={fakeApiClient({ get })}
+      client={fakeApiClient({ get: routed })}
       queryClient={queryClient}
       authClient={authClient}
     >
