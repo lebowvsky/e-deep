@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { BuddiesActions } from '../../hooks/useBuddiesActions';
 import { diverName } from '../../lib/contacts';
 import type { BuddiesData } from '../../types';
@@ -21,6 +22,7 @@ export interface BuddiesDialogsProps {
  */
 export function BuddiesDialogs({ data, actions, me }: BuddiesDialogsProps) {
   const { dialog, close, pending } = actions;
+  const searchFieldRef = useRef<HTMLInputElement>(null);
   const removing = dialog?.kind === 'remove' ? dialog.connection : null;
   const blocking = dialog?.kind === 'block' ? dialog.connection : null;
   const linking = dialog?.kind === 'link' ? dialog.connection : null;
@@ -40,9 +42,10 @@ export function BuddiesDialogs({ data, actions, me }: BuddiesDialogsProps) {
         onClose={close}
         title="Ajouter par pseudo"
         height="content"
+        initialFocusRef={searchFieldRef}
       >
         <div className={styles.searchSheet}>
-          <HandleSearch />
+          <HandleSearch inputRef={searchFieldRef} />
         </div>
       </Sheet>
       {linking && (
@@ -50,6 +53,7 @@ export function BuddiesDialogs({ data, actions, me }: BuddiesDialogsProps) {
           key={linking.diver.id}
           connection={linking}
           buddies={data.buddies}
+          contactsState={data.contactsState}
           accepted={data.connections.accepted}
           onClose={close}
           onLinked={() => actions.linked(linking)}

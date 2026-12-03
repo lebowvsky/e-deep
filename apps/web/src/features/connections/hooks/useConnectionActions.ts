@@ -113,15 +113,31 @@ export interface LinkContactVariables {
   buddyId: string;
   /** `null` unlinks the contact (« Dissocier »). */
   diverId: string | null;
+  /**
+   * The contact linked to `diverId` until now (« Associer à un autre contact »): one contact per
+   * connected diver (RG-45), so it is unlinked first. Linked again if the new link fails.
+   */
+  previousBuddyId?: string | null;
 }
 
-/** « Associer à ce contact », « Dissocier ». */
+/** « Associer à ce contact », « Associer à un autre contact », « Dissocier ». */
 export function useLinkContact() {
   const client = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ buddyId, diverId }: LinkContactVariables) =>
-      linkContact(client, buddyId, diverId),
+    mutationFn: async ({ buddyId, diverId, previousBuddyId }: LinkContactVariables) => {
+      const previous =
+        diverId !== null && previousBuddyId && previousBuddyId !== buddyId ? previousBuddyId : null;
+      if (previous === null) return linkContact(client, buddyId, diverId);
+      await linkContact(client, previous, null);
+      try {
+        return await linkContact(client, buddyId, diverId);
+      } catch (error) {
+        // Best effort: give the connection its contact back, then report the failure.
+        await linkContact(client, previous, diverId).catch(() => undefined);
+        throw error;
+      }
+    },
     onSuccess: () => invalidate(queryClient, [connectionsKeys.list(), ...CONTACTS]),
   });
 }

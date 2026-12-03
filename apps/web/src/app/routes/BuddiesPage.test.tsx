@@ -117,6 +117,27 @@ describe('/buddies', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
+  it('offers no contact to create while the contacts are unknown, and reads them again', async () => {
+    let fail = true;
+    const get = getOf({
+      buddies: () =>
+        fail
+          ? Promise.reject(new ApiError('http', 'down', { status: 500 }))
+          : Promise.resolve({ buddies: MOCK_BUDDIES }),
+    });
+    renderBuddies({ get });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Associer à un contact' }));
+    const sheet = screen.getByRole('dialog', { name: 'Associer Élise Marchand à un contact' });
+    expect(await within(sheet).findByText('Tes contacts n’ont pas pu être chargés.')).toBeTruthy();
+    expect(within(sheet).queryByRole('button', { name: /Créer un contact/ })).toBeNull();
+
+    fail = false;
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Réessayer' }));
+    expect(await within(sheet).findByRole('combobox')).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: /Créer un contact/ })).toBeTruthy();
+  });
+
   it('links a connection to the suggested contact', async () => {
     const put = vi.fn().mockResolvedValue({
       id: 'b-em',

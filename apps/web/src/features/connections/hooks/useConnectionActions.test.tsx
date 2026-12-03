@@ -110,6 +110,38 @@ describe('useConnectionActions', () => {
     expect(isStale(NOTIFICATIONS_COUNT_QUERY_KEY)).toBe(false);
   });
 
+  it('unlinks the previous contact before linking another one (one contact per connection)', async () => {
+    const put = vi.fn().mockResolvedValue(CONTACT);
+    const { wrapper } = setup(fakeApiClient({ put }));
+    const { result } = renderHook(() => useLinkContact(), { wrapper });
+
+    await act(() =>
+      result.current.mutateAsync({ buddyId: 'b-new', diverId: 'd-em', previousBuddyId: 'b-em' }),
+    );
+
+    expect(put.mock.calls.map(([path, body]: unknown[]) => [path, body])).toEqual([
+      ['buddies/b-em/link', { diverId: null }],
+      ['buddies/b-new/link', { diverId: 'd-em' }],
+    ]);
+  });
+
+  it('gives the previous contact back when the new link fails', async () => {
+    const put = vi
+      .fn()
+      .mockResolvedValueOnce({ ...CONTACT, linkedDiverId: null })
+      .mockRejectedValueOnce(new Error('refused'))
+      .mockResolvedValueOnce(CONTACT);
+    const { wrapper } = setup(fakeApiClient({ put }));
+    const { result } = renderHook(() => useLinkContact(), { wrapper });
+
+    await expect(
+      act(() =>
+        result.current.mutateAsync({ buddyId: 'b-new', diverId: 'd-em', previousBuddyId: 'b-em' }),
+      ),
+    ).rejects.toThrow('refused');
+    expect(put.mock.calls.at(-1)?.slice(0, 2)).toEqual(['buddies/b-em/link', { diverId: 'd-em' }]);
+  });
+
   it('writes the stored pseudo into /me', async () => {
     const put = vi.fn().mockResolvedValue({ handle: 'marine_rsu', discoverable: true });
     const { queryClient, wrapper } = setup(fakeApiClient({ put }));

@@ -7,8 +7,11 @@ import { FormField } from '@/shared/ui/FormField';
 import { Icon } from '@/shared/ui/Icon';
 import { Sheet } from '@/shared/ui/Sheet';
 import { TextInput } from '@/shared/ui/TextInput';
+import { formatFullName } from '@/shared/lib/format';
+import { Button } from '@/shared/ui/Button';
 import { useCreateLinkedContact, useLinkContact } from '../../hooks/useConnectionActions';
-import { contactChoices, diverName, type ContactChoice } from '../../lib/contacts';
+import { contactChoices, contactName, diverName, type ContactChoice } from '../../lib/contacts';
+import type { ContactsState } from '../../types';
 import { ACTION_FAILED } from '../../lib/messages';
 import styles from './LinkContactSheet.module.scss';
 
@@ -16,6 +19,8 @@ export interface LinkContactSheetProps {
   /** The connection to link (mount the sheet with `key` = its diver: a fresh state each time). */
   connection: ConnectionView;
   buddies: readonly BuddyListItem[];
+  /** Whether `buddies` is known: nothing is offered before (no duplicate of a contact unseen). */
+  contactsState: ContactsState;
   /** The accepted connections, to name the one a contact is already linked to. */
   accepted: readonly ConnectionView[];
   onClose: () => void;
@@ -46,6 +51,7 @@ const filterChoices = (choices: readonly ContactChoice[], query: string) =>
 export function LinkContactSheet({
   connection,
   buddies,
+  contactsState,
   accepted,
   onClose,
   onLinked,
@@ -62,6 +68,9 @@ export function LinkContactSheet({
   const lastName = diver.lastName ?? typedLastName.trim();
   const busy = link.isPending || create.isPending;
   const error = errorMessage(link.error ?? create.error);
+  const ready = contactsState.status === 'ready';
+  // A connection already linked keeps its contact: the API would hand it back, not create one.
+  const canCreate = ready && connection.linkedBuddyId === null;
 
   const close = () => {
     if (!busy) onClose();
@@ -71,17 +80,17 @@ export function LinkContactSheet({
     if (busy) return;
     create.reset();
     link.mutate(
-      { buddyId: choice.buddy.id, diverId: diver.id },
+      { buddyId: choice.buddy.id, diverId: diver.id, previousBuddyId: connection.linkedBuddyId },
       { onSuccess: () => onLinked(choice.label) },
     );
   };
 
   const createContact = () => {
-    if (busy || lastName === '') return;
+    if (busy || !canCreate || lastName === '') return;
     link.reset();
     create.mutate(
       { diverId: diver.id, firstName: diver.firstName, lastName },
-      { onSuccess: (contact) => onLinked(`${contact.firstName} ${contact.lastName}`) },
+      { onSuccess: (contact) => onLinked(contactName(contact)) },
     );
   };
 
@@ -94,7 +103,20 @@ export function LinkContactSheet({
       dialogFromTablet
     >
       <div className={styles.body}>
-        {choices.length > 0 && (
+        {contactsState.status === 'loading' && (
+          <p className={styles.status} role="status">
+            Chargement de tes contacts…
+          </p>
+        )}
+        {contactsState.status === 'error' && (
+          <div className={styles.status} role="alert">
+            <p>Tes contacts n’ont pas pu être chargés.</p>
+            <Button variant="secondary" onClick={contactsState.retry}>
+              Réessayer
+            </Button>
+          </div>
+        )}
+        {ready && choices.length > 0 && (
           <FormField label="Associer à un contact de ta palanquée">
             <Combobox
               options={choices}
@@ -108,37 +130,38 @@ export function LinkContactSheet({
             />
           </FormField>
         )}
-        <div className={styles.create}>
-          {diver.lastName === null && (
-            <FormField label="Nom du contact" hint="Son profil n’a pas de nom de famille.">
-              <TextInput
-                value={typedLastName}
-                autoComplete="off"
-                readOnly={busy}
-                onChange={(event) => setTypedLastName(event.target.value)}
-              />
-            </FormField>
-          )}
-          <button
-            type="button"
-            className={styles.createButton}
-            aria-describedby={hintId}
-            aria-disabled={busy || lastName === '' || undefined}
-            aria-busy={create.isPending || undefined}
-            onClick={createContact}
-          >
-            <Icon name="plus" size="md" weight="bold" />
-            <span className={styles.createText}>
-              <span className={styles.createLabel}>
-                Créer un contact « {diver.firstName}
-                {lastName ? ` ${lastName}` : ''} »
+        {canCreate && (
+          <div className={styles.create}>
+            {diver.lastName === null && (
+              <FormField label="Nom du contact" hint="Son profil n’a pas de nom de famille.">
+                <TextInput
+                  value={typedLastName}
+                  autoComplete="off"
+                  readOnly={busy}
+                  onChange={(event) => setTypedLastName(event.target.value)}
+                />
+              </FormField>
+            )}
+            <button
+              type="button"
+              className={styles.createButton}
+              aria-describedby={hintId}
+              aria-disabled={busy || lastName === '' || undefined}
+              aria-busy={create.isPending || undefined}
+              onClick={createContact}
+            >
+              <Icon name="plus" size="md" weight="bold" />
+              <span className={styles.createText}>
+                <span className={styles.createLabel}>
+                  Créer un contact « {formatFullName(diver.firstName, lastName || null)} »
+                </span>
+                <span id={hintId} className={styles.createHint}>
+                  Prénom et nom repris de son profil
+                </span>
               </span>
-              <span id={hintId} className={styles.createHint}>
-                Prénom et nom repris de son profil
-              </span>
-            </span>
-          </button>
-        </div>
+            </button>
+          </div>
+        )}
         {error && (
           <p className={styles.error} role="alert">
             {error}

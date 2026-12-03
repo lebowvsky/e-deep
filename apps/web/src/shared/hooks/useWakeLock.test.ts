@@ -70,6 +70,16 @@ describe('useWakeLock', () => {
     expect(sentinels[0]?.released).toBe(true);
   });
 
+  it('asks once while a request is pending, so no lock is left behind', async () => {
+    const { request } = stubWakeLock();
+    renderHook(() => useWakeLock(true));
+    // Shown again before the first request settles.
+    act(() => setVisibility('visible'));
+    await act(() => Promise.resolve());
+
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it('does nothing without the API, or while inactive', () => {
     vi.stubGlobal('navigator', {});
     expect(() => renderHook(() => useWakeLock(true))).not.toThrow();

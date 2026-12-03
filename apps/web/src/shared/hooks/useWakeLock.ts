@@ -11,15 +11,21 @@ export function useWakeLock(active: boolean): void {
     let sentinel: WakeLockSentinel | null = null;
     let released = false;
 
+    let pending = false;
+
     const request = async () => {
-      if (document.visibilityState !== 'visible') return;
+      // One lock at a time: a page shown again while a request is pending asks nothing more.
+      if (document.visibilityState !== 'visible' || pending || sentinel) return;
+      pending = true;
       try {
         const lock = await navigator.wakeLock.request('screen');
-        // Released while the request was pending (closed at once): let it go at once.
-        if (released) void lock.release();
+        // Released while the request was pending (closed, or hidden again): let it go at once.
+        if (released || document.visibilityState !== 'visible') void lock.release();
         else sentinel = lock;
       } catch {
         // Refused (battery saver, no permission): the screen may sleep, nothing else to do.
+      } finally {
+        pending = false;
       }
     };
 

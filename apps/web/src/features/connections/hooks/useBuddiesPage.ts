@@ -59,6 +59,11 @@ export function useBuddiesPage(): BuddiesPageState {
       connections: connections.data,
       blocked: blocks.data.blocked,
       buddies: buddies.data?.buddies ?? [],
+      contactsState: buddies.data
+        ? { status: 'ready' }
+        : buddies.isError && !buddies.isFetching
+          ? { status: 'error', retry: () => void buddies.refetch() }
+          : { status: 'loading' },
       invite,
       profile: { handle: diver.handle, discoverable: diver.discoverable },
     };

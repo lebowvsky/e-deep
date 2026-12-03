@@ -4,6 +4,10 @@ import type { BlockedDiver, BuddyListItem, ConnectionsResponse, DiverCard } from
 export type Loadable<T> =
   { status: 'loading' } | { status: 'error'; retry: () => void } | { status: 'ready'; value: T };
 
+/** Where the list of contacts stands (`GET /api/buddies`). */
+export type ContactsState =
+  { status: 'loading' } | { status: 'error'; retry: () => void } | { status: 'ready' };
+
 /** The pseudo of the diver and whether it can be found (`GET /api/me`). */
 export interface HandleProfile {
   handle: string | null;
@@ -16,6 +20,8 @@ export interface BuddiesData {
   blocked: BlockedDiver[];
   /** The contacts of the dive team; empty while they load (the rows say less meanwhile). */
   buddies: BuddyListItem[];
+  /** Whether `buddies` is known: linking a contact waits for it (never « none » by mistake). */
+  contactsState: ContactsState;
   /** The link of the QR. */
   invite: Loadable<string>;
   profile: HandleProfile;
