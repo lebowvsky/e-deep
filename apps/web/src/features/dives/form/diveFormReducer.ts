@@ -107,6 +107,8 @@ export type DiveFormAction =
   | { type: 'submitValidated'; issues: DiveFormIssues }
   | { type: 'submitRejected'; fieldErrors: FieldMessages }
   | { type: 'submitFailed' }
+  /** The proposal the dive accepted is gone (`409 share-unavailable`): nothing saved, ready again. */
+  | { type: 'submitShareUnavailable' }
   | { type: 'submitSucceeded'; id: string };
 
 export function initDiveFormState(values: DiveFormValues, ids: DiveFormIds): DiveFormState {
@@ -399,6 +401,8 @@ export function diveFormReducer(state: DiveFormState, action: DiveFormAction): D
       };
     case 'submitFailed':
       return { ...state, submit: { status: 'failed' } };
+    case 'submitShareUnavailable':
+      return { ...state, submit: { status: 'idle' } };
     case 'submitSucceeded':
       return { ...state, initial: state.values, submit: { status: 'saved', id: action.id } };
   }

@@ -146,6 +146,11 @@ export const type = {
   name: { size: 15, lh: 20, w: 500, ls: 0 }, // diver name in a connection row
   initialsLg: { size: 20, lh: 24, w: 600, ls: 0 }, // initials of a 56px avatar
   initialsXl: { size: 26, lh: 30, w: 600, ls: 0 }, // initials of a 72px avatar
+  // Notifications (connections.jsx · NavLink, MobileTopBar, ShareCard)
+  count: { size: 11, lh: 14, w: 600, ls: 0 }, // mono — count of a navigation entry
+  countSm: { size: 10, lh: 12, w: 700, ls: 0 }, // mono — badge of the bell
+  shareTitle: { size: 16, lh: 22, w: 400, ls: 0 }, // « Lucas Bernard t'a ajouté à sa palanquée »
+  shareTitleSm: { size: 15, lh: 21, w: 400, ls: 0 },
 } as const;
 
 // 4px scale
@@ -433,6 +438,12 @@ export const layout = {
   inviteBadge: 28, // success tick on the avatar
   linkDialogWidth: 480, // « Associer à un contact » from the tablet
   fieldButtonHeight: 36, // « Rechercher », « Enregistrer » inside a 44px field
+  // Notifications (connections.jsx · /notifications, bell)
+  countBadge: 18, // numeric badge of the bell (top bar, header)
+  navCountHeight: 20, // count of the « Notifications » entry of the sidebar and the drawer
+  navCountMinWidth: 22,
+  notificationsMaxWidth: 820, // column of the proposals
+  emptyIconXl: 64, // inbox of the empty notifications
 } as const;
 
 // Icon sizes (px) — TS only: used as SVG width/height attributes.

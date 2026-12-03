@@ -31,6 +31,7 @@ export function DiveDetailReady({ dive, insights }: DiveDetailReadyProps) {
         stopsOk={dive.stopsOk}
         area={dive.site.area}
         entryType={dive.conditions.entryType}
+        sharedBy={dive.sharedBy}
         actions={
           <>
             <ButtonLink to={`/dives/${dive.id}/edit`} icon="pencil">

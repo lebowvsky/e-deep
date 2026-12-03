@@ -21,6 +21,26 @@
   }
 }
 
+.label {
+  flex: 1;
+  min-width: 0;
+}
+
+// connections.jsx · NavLink count: accent pill, mono.
+.count {
+  @include type($type-count, $font: $font-mono, $tabular: true);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: $layout-nav-count-min-width;
+  height: $layout-nav-count-height;
+  padding: 0 $space-2;
+  color: $color-accent-ink;
+  background: $color-accent;
+  border-radius: $radius-pill;
+}
+
 .md {
   min-height: $layout-hit-target;
 }

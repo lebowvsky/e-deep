@@ -25,13 +25,17 @@ export interface SaveDiveInput {
   contacts: { site: DiveWriteSite; buddies: DiveWriteBuddy[] };
   /** `updatedAt` of the detail the edit started from; `null` for a creation (D-25). */
   baseUpdatedAt: string | null;
+  /** A creation that accepts this proposal (D80); `null` otherwise. */
+  fromShareId: string | null;
 }
 
 /** Field errors are expected rejections (validation); anything unexpected is a rejected promise. */
 export type SaveDiveResult =
   /** `number`: the logbook number the dive got once saved (D26, computed by the store). */
   | { ok: true; id: string; number: number }
-  | { ok: false; fieldErrors: Partial<Record<DiveFormField, string>> };
+  | { ok: false; fieldErrors: Partial<Record<DiveFormField, string>> }
+  /** `409 share-unavailable`: the proposal was answered or its dive deleted; nothing was saved. */
+  | { ok: false; shareUnavailable: true };
 
 /** Port of the dive writes: `POST /api/dives` and `PUT /api/dives/:id` (`httpDiveRepository`). */
 export type SaveDive = (input: SaveDiveInput) => Promise<SaveDiveResult>;

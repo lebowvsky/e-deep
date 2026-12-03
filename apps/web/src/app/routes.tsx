@@ -78,6 +78,13 @@ const lazyInviteLayout = async () => ({
 });
 const lazyInvite = async () => ({ Component: (await import('./routes/InvitePage')).InvitePage });
 
+// The dive proposals and the connection requests waiting (D79, D81). No « + » on phones: it would
+// cover the actions of the last card.
+const lazyNotifications = async () => ({
+  Component: (await import('./routes/NotificationsPage')).NotificationsPage,
+});
+const notificationsHandle: AppRouteHandle = { hideFab: true };
+
 // Technical page: API health (outside the app frame).
 const lazyStatus = async () => ({ Component: (await import('./routes/StatusPage')).StatusPage });
 
@@ -168,7 +175,8 @@ export function createRoutes({ queryClient, authServices }: RouteDependencies): 
       children: [
         { path: '/dashboard', lazy: lazyDashboard },
         { path: '/dives', lazy: lazyDives },
-        // Also `/dives/new?from=:id` (duplicate); the static segment wins over `:diveId`.
+        // Also `/dives/new?from=:id` (duplicate) and `?share=:id` (a proposal); the static segment wins
+        // over `:diveId`.
         { path: '/dives/new', lazy: lazyDiveForm, handle: diveFormHandle },
         { path: '/dives/:diveId', lazy: lazyDiveDetail },
         { path: '/dives/:diveId/edit', lazy: lazyDiveForm, handle: diveFormHandle },
@@ -177,7 +185,7 @@ export function createRoutes({ queryClient, authServices }: RouteDependencies): 
         placeholder('/stats', 'Statistiques'),
         { path: '/buddies', lazy: lazyBuddies, handle: buddiesHandle },
         placeholder('/search', 'Recherche'),
-        placeholder('/notifications', 'Notifications'),
+        { path: '/notifications', lazy: lazyNotifications, handle: notificationsHandle },
         { path: '/settings', lazy: lazySettings, handle: settingsHandle },
         {
           path: '*',

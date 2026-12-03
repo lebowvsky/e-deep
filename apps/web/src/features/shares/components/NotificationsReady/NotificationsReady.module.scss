@@ -1,0 +1,33 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · NotificationsDesktop: one column of at most 820, gap 16 (12 on phones).
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  max-width: $layout-notifications-max-width;
+
+  @include from($bp-tablet) {
+    gap: $space-4;
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+
+  @include from($bp-tablet) {
+    gap: $space-4;
+  }
+}
+
+.listTitle {
+  @include overline;
+
+  margin: $space-2 0 0;
+
+  @include from($bp-tablet) {
+    margin-top: $space-3;
+  }
+}

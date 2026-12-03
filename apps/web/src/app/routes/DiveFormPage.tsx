@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState, type ReactNode } from 'react';
+import type { BuddyListItem, SharePrefill } from '@e-deep/shared';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { dashboardKeys } from '@/features/dashboard/api/queryKeys';
 import { DivesError } from '@/features/dives/components/DivesError';
@@ -21,6 +22,7 @@ import {
   newDiveValues,
   type DiveFormMode,
 } from '@/features/dives/form/prefill';
+import { shareDiveValues, type ShareSiteOption } from '@/features/dives/form/sharePrefill';
 import type { DiveFormSources } from '@/features/dives/form/sources';
 import { toDayValue } from '@/features/dives/form/timeLink';
 import { useDiveFormSources } from '@/features/dives/form/useDiveFormSources';
@@ -29,10 +31,18 @@ import { useSaveDive } from '@/features/dives/hooks/useSaveDive';
 import { DIVE_LOAD_ERROR_HINT, DIVE_LOAD_ERROR_MESSAGE } from '@/features/dives/lib/labels';
 import type { DiveDetailView, LoggedDive } from '@/features/dives/types';
 import { DiveFormTopBar } from '@/features/dives/components/form/DiveFormTopBar';
+import { sharesKeys } from '@/features/shares/api/queryKeys';
+import { ShareUnavailable } from '@/features/shares/components/ShareUnavailable';
+import { useShare } from '@/features/shares/hooks/useShare';
+import { BUDDIES_QUERY_KEY } from '@/shared/buddies/api/buddiesApi';
+import { useBuddies } from '@/shared/buddies/hooks/useBuddies';
 import { pageTitle } from '@/shared/config/app';
+import { formatFullName } from '@/shared/lib/format';
+import { NOTIFICATIONS_COUNT_QUERY_KEY } from '@/shared/notifications/queryKeys';
 import type { SiteDraft } from '@/shared/model/site';
 import { useCurrentDiver } from '@/shared/session/hooks/useCurrentDiver';
 import { useSiteCommands } from '@/shared/sites/hooks/useSiteCommands';
+import { useSites } from '@/shared/sites/hooks/useSites';
 import { useToast } from '@/shared/ui/Toast';
 
 /**
@@ -41,26 +51,30 @@ import { useToast } from '@/shared/ui/Toast';
  */
 const CAN_EDIT_EVENT = true;
 
-/** `/dives/:diveId/edit`, `/dives/new?from=:id`, or `/dives/new`. */
+/** `/dives/:diveId/edit`, `/dives/new?from=:id`, `/dives/new?share=:id`, or `/dives/new`. */
 function useDiveFormMode(): DiveFormMode {
   const { diveId } = useParams();
   const [searchParams] = useSearchParams();
   const sourceId = searchParams.get('from');
+  const shareId = searchParams.get('share');
   if (diveId !== undefined) return { kind: 'edit', diveId };
   if (sourceId !== null && sourceId !== '') return { kind: 'duplicate', sourceId };
+  if (shareId !== null && shareId !== '') return { kind: 'share', shareId };
   return { kind: 'new' };
 }
 
 const titleOf = (mode: DiveFormMode) =>
   mode.kind === 'edit' ? 'Modifier la plongée' : 'Nouvelle plongée';
 
-/** Where « Annuler » and ✕ go: the log, or the dive duplicated or edited. */
+/** Where « Annuler » and ✕ go: the log, the dive duplicated or edited, or the proposals. */
 function exitHref(mode: DiveFormMode): string {
   switch (mode.kind) {
     case 'new':
       return '/dives';
     case 'duplicate':
       return `/dives/${mode.sourceId}`;
+    case 'share':
+      return '/notifications';
     case 'edit':
       return `/dives/${mode.diveId}`;
   }
@@ -170,6 +184,8 @@ function ModeForm({ mode, log, sources, canEditEvent }: ModeFormProps) {
           )}
         </SourceLoader>
       );
+    case 'share':
+      return <ShareLoader {...common} mode={mode} />;
     case 'edit':
       return (
         <SourceLoader id={mode.diveId} mode={mode}>
@@ -228,6 +244,117 @@ function SourceLoader({ id, mode, children }: SourceLoaderProps) {
   }
 }
 
+interface ShareLoaderProps {
+  mode: Extract<DiveFormMode, { kind: 'share' }>;
+  log: LoggedDive[];
+  sources: DiveFormSources;
+  today: string;
+  cancelHref: string;
+}
+
+/**
+ * The proposal to log (`GET /api/shares/:id`), and the diver's contacts that its dive team may
+ * already be (`GET /api/buddies`, waited for: a wrong guess would create a second contact).
+ * A proposal answered or gone is one neutral « plus disponible ».
+ */
+function ShareLoader({ mode, ...props }: ShareLoaderProps) {
+  const state = useShare(mode.shareId);
+  const buddies = useBuddies();
+  // Ready here: the form's sources wait for them.
+  const sites = useSites();
+  const buddiesFailed = buddies.data === undefined && buddies.isError && !buddies.isFetching;
+  switch (state.status) {
+    case 'loading':
+      return (
+        <>
+          <PendingTopBar mode={mode} />
+          <DiveFormSkeleton title="Chargement de la proposition" />
+        </>
+      );
+    case 'not-found':
+      return (
+        <>
+          <PendingTopBar mode={mode} />
+          <ShareUnavailable />
+        </>
+      );
+    case 'error':
+      return (
+        <>
+          <PendingTopBar mode={mode} />
+          <DivesError
+            overline="Erreur"
+            message="Impossible de charger cette proposition pour l’instant."
+            hint={DIVE_LOAD_ERROR_HINT}
+            onRetry={state.retry}
+          />
+        </>
+      );
+    case 'ready':
+      // Unknown contacts: no guess (a member taken for a new contact would make a second one,
+      // refused by the one-contact-per-diver rule). Wait for them, or offer to read them again.
+      if (buddiesFailed) {
+        return (
+          <>
+            <PendingTopBar mode={mode} />
+            <DivesError
+              overline="Erreur"
+              message="Impossible de charger tes contacts pour l’instant."
+              hint={DIVE_LOAD_ERROR_HINT}
+              onRetry={() => void buddies.refetch()}
+            />
+          </>
+        );
+      }
+      if (buddies.data === undefined) {
+        return (
+          <>
+            <PendingTopBar mode={mode} />
+            <DiveFormSkeleton title="Chargement de la proposition" />
+          </>
+        );
+      }
+      return (
+        <ShareDiveForm
+          {...props}
+          mode={mode}
+          prefill={state.prefill}
+          sites={sites.status === 'ready' ? sites.entries.map(({ site }) => site) : []}
+          buddies={buddies.data.buddies}
+        />
+      );
+  }
+}
+
+interface ShareDiveFormProps extends ShareLoaderProps {
+  prefill: SharePrefill;
+  sites: readonly ShareSiteOption[];
+  buddies: readonly BuddyListItem[];
+}
+
+/** The form of a proposed dive: its values and its target read once, when it opens. */
+function ShareDiveForm({ mode, prefill, sites, buddies, ...props }: ShareDiveFormProps) {
+  const [initialValues] = useState(() =>
+    shareDiveValues(prefill, { sites, buddies, newId: () => crypto.randomUUID() }),
+  );
+  const [target] = useState<DiveFormTarget>(() => ({
+    kind: 'create',
+    fromShareId: mode.shareId,
+    utcOffsetMinutes: prefill.event.utcOffsetMinutes,
+  }));
+  const { sender } = prefill;
+  return (
+    <PageDiveForm
+      {...props}
+      mode={mode}
+      initialValues={initialValues}
+      target={target}
+      canEditEvent
+      prefill={{ kind: 'share', senderName: formatFullName(sender.firstName, sender.lastName) }}
+    />
+  );
+}
+
 interface SharedFormProps {
   mode: DiveFormMode;
   log: LoggedDive[];
@@ -284,6 +411,17 @@ function PageDiveForm({ today, ...props }: SharedFormProps & Pick<DiveFormProps,
         // The dashboard sums up the log (stats, last dive, sites): another feature, so marked
         // stale here rather than by the dive write. Not awaited: the dashboard is not the next page.
         void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+        if (props.mode.kind === 'share') {
+          // The proposal is answered (the inbox, the bell), and its dive team may have made new
+          // contacts. Not awaited either: none of them is the next page.
+          for (const queryKey of [
+            sharesKeys.all,
+            NOTIFICATIONS_COUNT_QUERY_KEY,
+            BUDDIES_QUERY_KEY,
+          ]) {
+            void queryClient.invalidateQueries({ queryKey });
+          }
+        }
         // The number the dive got (D26): another one than shown if the log moved meanwhile.
         notify(`Plongée #${number} enregistrée`);
         // The saved dive replaces the form in the history: « Retour » does not reopen it.

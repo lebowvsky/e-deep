@@ -2,9 +2,7 @@
 import type {
   CurrentStrength,
   DiveObservation,
-  EntryType,
   GasMix,
-  SeaState,
   SuitType,
   TankMaterial,
   TimeOfDay,
@@ -94,8 +92,7 @@ export type MissingLabel = (typeof MISSING_LABELS)[keyof typeof MISSING_LABELS];
 /** A card with no value at all. */
 export const NOTHING_ENTERED = 'Rien de renseigné';
 
-/** Header tag and « Type » of the conditions: « Bateau », « Bord ». */
-export const ENTRY_TYPE_LABELS: Record<EntryType, string> = { BOAT: 'Bateau', SHORE: 'Bord' };
+export { ENTRY_TYPE_LABELS, SEA_STATE_LABELS } from '@/shared/model/conditions';
 
 /** Lower case: it follows the entry type (« Bateau · jour »). */
 export const TIME_OF_DAY_LABELS: Record<TimeOfDay, string> = { DAY: 'jour', NIGHT: 'nuit' };
@@ -105,13 +102,6 @@ export const WEATHER_LABELS: Record<Weather, string> = {
   CLOUDY: 'Nuageux',
   OVERCAST: 'Couvert',
   RAIN: 'Pluie',
-};
-
-export const SEA_STATE_LABELS: Record<SeaState, string> = {
-  CALM: 'Calme',
-  SLIGHT: 'Peu agitée',
-  MODERATE: 'Agitée',
-  ROUGH: 'Forte',
 };
 
 export const CURRENT_STRENGTH_LABELS: Record<CurrentStrength, string> = {

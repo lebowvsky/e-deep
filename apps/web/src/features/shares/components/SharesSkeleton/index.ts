@@ -1,0 +1,1 @@
+export { SharesSkeleton } from './SharesSkeleton';

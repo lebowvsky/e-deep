@@ -1,36 +1,11 @@
 // Every value of the unions of the dive contract: the guards of the API module, the draft guard
 // and the choices of the form read them here (domain values, not HTTP).
-import type {
-  CurrentStrength,
-  SeaState,
-  SuitType,
-  TankMaterial,
-  TimeOfDay,
-  Weather,
-} from '@e-deep/shared';
+import type { SuitType, TankMaterial } from '@e-deep/shared';
 
 // Every value of each union: a value the front does not know breaks the contract (D-14, deployed
-// front first). The gas mixes and the entry types live in `@/shared/model/` (the dive log and the
-// dashboard read them).
+// front first). The gas mixes, the entry types and the conditions live in `@/shared/model/` (the
+// dive log, the dashboard and the proposals read them).
 export { ENTRY_TYPES } from '@/shared/model/entryType';
-export const TIMES_OF_DAY = ['DAY', 'NIGHT'] as const satisfies readonly TimeOfDay[];
-export const WEATHERS = [
-  'SUNNY',
-  'CLOUDY',
-  'OVERCAST',
-  'RAIN',
-] as const satisfies readonly Weather[];
-export const SEA_STATES = [
-  'CALM',
-  'SLIGHT',
-  'MODERATE',
-  'ROUGH',
-] as const satisfies readonly SeaState[];
-export const CURRENT_STRENGTHS = [
-  'NONE',
-  'WEAK',
-  'MODERATE',
-  'STRONG',
-] as const satisfies readonly CurrentStrength[];
+export { CURRENT_STRENGTHS, SEA_STATES, TIMES_OF_DAY, WEATHERS } from '@/shared/model/conditions';
 export const TANK_MATERIALS = ['STEEL', 'ALUMINIUM'] as const satisfies readonly TankMaterial[];
 export const SUIT_TYPES = ['WET', 'SEMI_DRY', 'DRY'] as const satisfies readonly SuitType[];

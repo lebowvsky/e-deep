@@ -294,6 +294,20 @@ export const ICON_PATHS = {
       <path d="m5.6 5.6 12.8 12.8" />
     </>
   ),
+  // connections.jsx · Ix (/notifications: empty inbox, conditions of a proposal).
+  inbox: (
+    <>
+      <path d="M3 13h5l1.5 3h5L16 13h5" />
+      <path d="M5 5h14l2 8v6H3v-6z" />
+    </>
+  ),
+  boat: (
+    <>
+      <path d="M3 17l2 3h14l2-3" />
+      <path d="M5 17V11h14v6" />
+      <path d="M12 11V4l5 4h-5" />
+    </>
+  ),
   unlink: (
     <>
       <path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-3-8.5" />

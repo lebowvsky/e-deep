@@ -1,0 +1,52 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · RequestsBanner — 12 14 (phones) / 14 18, control fill, hairline.
+.banner {
+  display: flex;
+  gap: $space-3;
+  align-items: center;
+  padding: $space-3;
+  background: $color-control-fill;
+  border-radius: $radius-md;
+  box-shadow: inset 0 0 0 1px $color-line;
+
+  @include from($bp-tablet) {
+    padding: $space-3 $space-5;
+  }
+}
+
+.icon {
+  flex-shrink: 0;
+  color: $color-text-med;
+}
+
+.text {
+  @include type($type-body);
+
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: $color-text-med;
+}
+
+.subject {
+  font-weight: 500;
+  color: $color-text-high;
+}
+
+.link {
+  @include type($type-body-sm);
+  @include focus-ring;
+  @include hit-area;
+
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: $space-1;
+  align-items: center;
+  color: $color-accent;
+  border-radius: $radius-xs;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

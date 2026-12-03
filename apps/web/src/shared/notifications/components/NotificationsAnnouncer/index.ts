@@ -1,0 +1,1 @@
+export { NotificationsAnnouncer } from './NotificationsAnnouncer';

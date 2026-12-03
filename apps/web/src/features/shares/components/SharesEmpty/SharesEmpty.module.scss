@@ -1,0 +1,45 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · NotificationsEmptyMobile — centred, inbox 64 in an accent ring.
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: $space-10 $space-4 0;
+  text-align: center;
+}
+
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: $layout-empty-icon-xl;
+  height: $layout-empty-icon-xl;
+  color: $color-accent;
+  background: $color-accent-soft;
+  border-radius: $radius-pill;
+  box-shadow: inset 0 0 0 1px $color-accent-line;
+}
+
+.title {
+  @include type($type-h-2);
+
+  margin: $space-5 0 $space-2;
+  color: $color-text-high;
+}
+
+.text {
+  @include type($type-body-lg-loose);
+
+  max-width: $layout-empty-text-max;
+  margin: 0;
+  color: $color-text-med;
+}
+
+.action {
+  margin-top: $space-6;
+
+  @include until($bp-tablet) {
+    min-height: $layout-hit-target;
+  }
+}

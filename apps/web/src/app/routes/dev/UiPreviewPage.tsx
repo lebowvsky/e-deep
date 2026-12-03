@@ -121,9 +121,9 @@ export function UiPreviewPage() {
             <IconLink
               to="/notifications"
               icon="bell"
-              label="Notifications"
+              label="Notifications, 2 en attente"
               variant="secondary"
-              dot
+              count={2}
             />
             <IconButton icon="menu" label="Menu" iconSize="xl" />
           </div>

@@ -8,7 +8,11 @@ import { exitFromDuration, splitLocalIso } from './timeLink';
 
 /** How the form was opened: decides the defaults, the draft key and what saving does. */
 export type DiveFormMode =
-  { kind: 'new' } | { kind: 'duplicate'; sourceId: string } | { kind: 'edit'; diveId: string };
+  | { kind: 'new' }
+  | { kind: 'duplicate'; sourceId: string }
+  /** A dive proposed by a connection (`/dives/new?share=`, D80). */
+  | { kind: 'share'; shareId: string }
+  | { kind: 'edit'; diveId: string };
 
 const SUGGESTION_WINDOW_MS = 48 * 3_600_000;
 

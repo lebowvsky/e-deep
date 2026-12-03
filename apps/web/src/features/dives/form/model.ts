@@ -5,6 +5,7 @@
 // controls are unions (`null` = nothing chosen yet).
 import type {
   CurrentStrength,
+  DiveWriteSiteDetails,
   EntryType,
   SeaState,
   SuitType,
@@ -20,6 +21,11 @@ export type GasChoice = 'AIR' | 'NITROX';
 export interface SiteValue {
   id: string | null;
   name: string;
+  /**
+   * A new site taken from a proposal (D80): the sender's place, position and type, created with it.
+   * Absent otherwise; dropped as soon as the diver picks or types another site.
+   */
+  details?: DiveWriteSiteDetails;
 }
 
 /**
@@ -33,6 +39,11 @@ export interface TeamMemberValue {
   lastName: string;
   /** Level code (`N2`, `PA40`…), `''` when unknown. */
   level: string;
+  /**
+   * A new contact taken from a proposal: the connected diver it is linked to (RG-45). Absent
+   * otherwise.
+   */
+  linkedDiverId?: string;
 }
 
 /** A decompression stop row: not in the data model yet (D-16), kept by the form only. */

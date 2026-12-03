@@ -14,9 +14,11 @@ import {
   isNullable,
   isNumber,
   isOneOf,
+  isPositionPair,
   isRecord,
   isString,
 } from '@/shared/lib/guards';
+import { SITE_TYPES } from '@/shared/model/site';
 import {
   CURRENT_STRENGTHS,
   ENTRY_TYPES,
@@ -66,13 +68,18 @@ const DRAFT_VERSION = 3;
  */
 export const DRAFT_MAX_AGE_MS = 30 * 24 * 3_600_000;
 
-/** `new`, `new:from:<id>` or `edit:<id>`: the draft of a mode, within the diver's drafts. */
+/**
+ * `new`, `new:from:<id>`, `share:<id>` or `edit:<id>`: the draft of a mode, within the diver's
+ * drafts.
+ */
 export function draftKey(mode: DiveFormMode): string {
   switch (mode.kind) {
     case 'new':
       return 'new';
     case 'duplicate':
       return `new:from:${mode.sourceId}`;
+    case 'share':
+      return `share:${mode.shareId}`;
     case 'edit':
       return `edit:${mode.diveId}`;
   }
@@ -94,8 +101,25 @@ const oneOrNull =
 
 const isNullableString = isNullable(isString);
 
+function isSiteDetails(value: unknown): value is NonNullable<DiveFormValues['site']['details']> {
+  return (
+    isRecord(value) &&
+    isNullableString(value.locality) &&
+    isNullableString(value.region) &&
+    isNullableString(value.area) &&
+    isPositionPair(value.latitude, value.longitude) &&
+    oneOrNull(SITE_TYPES)(value.type)
+  );
+}
+
+/** `details` is optional: a draft written before the proposals has none. */
 function isSite(value: unknown): value is DiveFormValues['site'] {
-  return isRecord(value) && isNullableString(value.id) && isString(value.name);
+  return (
+    isRecord(value) &&
+    isNullableString(value.id) &&
+    isString(value.name) &&
+    (value.details === undefined || isSiteDetails(value.details))
+  );
 }
 
 function isTeamMember(value: unknown): value is DiveFormValues['team'][number] {
@@ -105,7 +129,8 @@ function isTeamMember(value: unknown): value is DiveFormValues['team'][number] {
     isNullableString(value.id) &&
     isString(value.firstName) &&
     isString(value.lastName) &&
-    isString(value.level)
+    isString(value.level) &&
+    (value.linkedDiverId === undefined || isString(value.linkedDiverId))
   );
 }
 

@@ -85,6 +85,18 @@
   }
 }
 
+// Not mocked up (binomes-notifications.md · Non maquetté): the dive team icon, textLow.
+.sharedBy {
+  @include type($type-body-sm);
+
+  display: flex;
+  gap: $space-2;
+  align-items: center;
+  margin: 0;
+  font-weight: 400;
+  color: $color-text-low;
+}
+
 .tags {
   display: flex;
   flex-wrap: wrap;
