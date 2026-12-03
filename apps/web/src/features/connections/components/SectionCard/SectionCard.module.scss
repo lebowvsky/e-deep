@@ -1,0 +1,43 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · Card (pad 16 on phones, 24 from the tablet) + CardHead (16/600, 14 below).
+.card {
+  @include card;
+
+  padding: $space-4;
+
+  @include from($bp-tablet) {
+    padding: $space-6;
+  }
+}
+
+.accent {
+  box-shadow:
+    inset 0 0 0 1px $color-accent-line,
+    $shadow-card;
+}
+
+.title {
+  @include type($type-h-3);
+
+  display: flex;
+  gap: $space-2;
+  align-items: center;
+  margin: 0 0 $space-3;
+  color: $color-text-high;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-accent;
+    outline-offset: 2px;
+  }
+}
+
+.count {
+  @include type($type-unit-sm, $font: $font-mono, $tabular: true);
+
+  color: $color-text-low;
+}

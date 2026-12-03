@@ -1,0 +1,97 @@
+@use '@/styles/tokens' as *;
+
+// Phones (connections.jsx · BuddiesMobile): « Montrer mon QR » and « Par pseudo », 48px, side by side.
+// Grid (justified): two equal columns whatever the length of the labels.
+.quickActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $space-3;
+  margin-bottom: $space-3;
+
+  @include from($bp-tablet) {
+    display: none;
+  }
+}
+
+// One column up to 1280px, in the order of the phone mockup; from 1280px the two columns of
+// BuddiesDesktop: `minmax(0, 1fr) 380px`, gap 24 (grid, justified: a fixed side column).
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+
+  @include from($bp-tablet) {
+    gap: $space-4;
+  }
+
+  @include from($bp-large) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) $layout-buddies-aside-width;
+    gap: $space-6;
+    align-items: start;
+  }
+}
+
+// Below 1280px the cards of both columns are laid out (and ordered) by `.grid` itself.
+.column {
+  display: contents;
+
+  @include from($bp-large) {
+    display: flex;
+    flex-direction: column;
+    gap: $space-4;
+  }
+}
+
+.received {
+  order: 1;
+}
+
+.connections {
+  order: 2;
+}
+
+.sent {
+  order: 3;
+}
+
+.addTitle {
+  order: 4;
+  margin: $space-3 0 0;
+
+  @include from($bp-large) {
+    margin: 0;
+  }
+}
+
+.qr {
+  order: 5;
+}
+
+.search {
+  order: 6;
+}
+
+.handle {
+  order: 7;
+}
+
+.blocked {
+  order: 8;
+}
+
+// A list hidden at 0 leaves no gap behind it.
+.received:empty,
+.sent:empty,
+.blocked:empty {
+  display: none;
+}
+
+// Phones: the QR and the search open from the buttons above.
+.addTitle,
+.qr,
+.search {
+  @include until($bp-tablet) {
+    display: none;
+  }
+}

@@ -1,0 +1,79 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · ConnectionsCard — help 13 textLow, 8 above the list.
+.help {
+  @include type($type-body-compact);
+
+  margin: calc(-1 * #{$space-1}) 0 $space-2;
+  color: $color-text-low;
+}
+
+.empty {
+  @include type($type-body);
+
+  margin: $space-2 0 0;
+  color: $color-text-med;
+}
+
+.list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+// « Contact : Lucas Bernard · 24 plongées » — 13 textMed, link icon textLow, name textHigh.
+.contact {
+  @include type($type-body-compact);
+
+  display: flex;
+  gap: $space-2;
+  align-items: flex-start;
+  margin: 0;
+  color: $color-text-med;
+
+  @include from($bp-desktop) {
+    align-items: center;
+  }
+}
+
+.linkIcon {
+  flex-shrink: 0;
+  margin-top: $space-1;
+  color: $color-text-low;
+
+  @include from($bp-desktop) {
+    margin-top: 0;
+  }
+}
+
+.contactName {
+  @include from($bp-desktop) {
+    color: $color-text-high;
+  }
+}
+
+.dives {
+  @include from($bp-desktop) {
+    @include type($type-chip, $font: $font-mono, $tabular: true);
+
+    color: $color-text-low;
+  }
+}
+
+.unlinked {
+  display: flex;
+  gap: $space-2;
+  align-items: center;
+}
+
+// 300px for the tag and the button side by side (connections.jsx · ConnectionRow: 14px padding).
+.linkButton {
+  padding: 0 $space-3;
+}
+
+// Phones: the button alone under the name (connections.jsx · ConnectionRow compact).
+.unlinkedTag {
+  @include until($bp-desktop) {
+    display: none;
+  }
+}

@@ -15,6 +15,11 @@ export interface SheetProps {
   footer?: ReactNode;
   /** `full`: from under the top bar to the bottom (default) · `content`: as high as its content. */
   height?: 'full' | 'content';
+  /**
+   * From the tablet, a centred dialog instead of a bottom sheet (a choice opened from a desktop
+   * list, connections.jsx · LinkContactPopover). Default: a sheet at every width.
+   */
+  dialogFromTablet?: boolean;
   /** Focused on opening (the first field); default the first focusable element (✕). */
   initialFocusRef?: RefObject<HTMLElement | null>;
   children: ReactNode;
@@ -31,6 +36,7 @@ export function Sheet({
   action,
   footer,
   height = 'full',
+  dialogFromTablet = false,
   initialFocusRef,
   children,
 }: SheetProps) {
@@ -55,7 +61,11 @@ export function Sheet({
       <div className={styles.scrim} onClick={onClose} aria-hidden="true" />
       <div
         ref={panelRef}
-        className={cx(styles.panel, height === 'content' && styles.fitContent)}
+        className={cx(
+          styles.panel,
+          height === 'content' && styles.fitContent,
+          dialogFromTablet && styles.dialogFromTablet,
+        )}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

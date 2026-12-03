@@ -48,6 +48,11 @@
   padding: 0 $layout-nav-pad-x $space-2;
 }
 
+// « Binômes »: 20 above, 8 below (connections.jsx · Sidebar).
+.groupHeading {
+  padding: $space-5 $layout-nav-pad-x $space-2;
+}
+
 .nav {
   display: flex;
   flex: 1;

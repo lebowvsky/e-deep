@@ -64,6 +64,22 @@
   height: $layout-avatar-lg;
 }
 
+// The diver on the full-screen QR (connections.jsx · QrFullscreenMobile).
+.xl {
+  @include type($type-initials-lg);
+
+  width: $layout-avatar-xl;
+  height: $layout-avatar-xl;
+}
+
+// The inviting diver (connections.jsx · InviteBody).
+.xxl {
+  @include type($type-initials-xl);
+
+  width: $layout-avatar-xxl;
+  height: $layout-avatar-xxl;
+}
+
 .image {
   width: 100%;
   height: 100%;

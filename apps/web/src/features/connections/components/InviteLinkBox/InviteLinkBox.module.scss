@@ -1,0 +1,29 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · InviteLink — 40px mono 12 box (surface0, ring) + « Copier le lien », gap 8.
+.root {
+  display: flex;
+  gap: $space-2;
+}
+
+// The start of the link is cut (« …/invite/… »): the end is what tells two links apart.
+.link {
+  @include focus-ring;
+  @include type($type-unit-sm, $font: $font-mono);
+
+  flex: 1;
+  min-width: 0;
+  height: $layout-control-height;
+  padding: 0 $space-3;
+  color: $color-text-med;
+  text-overflow: ellipsis;
+  direction: rtl;
+  background: $color-surface-0;
+  border: 0;
+  border-radius: $radius-md;
+  box-shadow: inset 0 0 0 1px $color-line-strong;
+
+  &:focus {
+    direction: ltr;
+  }
+}

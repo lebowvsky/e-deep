@@ -1,7 +1,7 @@
 import type { CurrentDiver } from '@/shared/session/types';
 import { Overline } from '@/shared/ui/Overline';
 import { Brand } from '@/shared/ui/Brand';
-import { MAIN_NAV_LABEL, NAV_ENTRIES } from '../navigation';
+import { MAIN_NAV_LABEL, NAV_ENTRIES, SOCIAL_NAV_ENTRIES } from '../navigation';
 import { NavItem } from '../NavItem';
 import { UserCard } from '../UserCard';
 import styles from './Sidebar.module.scss';
@@ -18,6 +18,10 @@ export function Sidebar({ user }: SidebarProps) {
       <nav className={styles.nav} aria-label={MAIN_NAV_LABEL}>
         <Overline className={styles.heading}>Navigation</Overline>
         {NAV_ENTRIES.map((entry) => (
+          <NavItem key={entry.to} entry={entry} />
+        ))}
+        <Overline className={styles.groupHeading}>Binômes</Overline>
+        {SOCIAL_NAV_ENTRIES.map((entry) => (
           <NavItem key={entry.to} entry={entry} />
         ))}
       </nav>

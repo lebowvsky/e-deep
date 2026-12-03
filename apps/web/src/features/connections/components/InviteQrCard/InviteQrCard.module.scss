@@ -1,0 +1,55 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · QrCard — QR 196 centred (4 above, 16 below), text 13 textMed, footer with a
+// hairline above (14 / 14).
+.qr {
+  display: flex;
+  justify-content: center;
+  margin: $space-1 0 $space-4;
+}
+
+.skeleton {
+  width: $layout-qr-size;
+  height: $layout-qr-size;
+}
+
+.error {
+  @include type($type-body);
+
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  align-items: center;
+  justify-content: center;
+  width: $layout-qr-size;
+  height: $layout-qr-size;
+  color: $color-text-med;
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+}
+
+.text {
+  @include type($type-body-compact);
+
+  margin: 0 0 $space-3;
+  color: $color-text-med;
+}
+
+.footer {
+  display: flex;
+  gap: $space-3;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: $space-3;
+  margin-top: $space-3;
+  border-top: 1px solid $color-line;
+}
+
+.footerText {
+  @include type($type-field-hint);
+
+  color: $color-text-low;
+}

@@ -1,0 +1,23 @@
+@use '@/styles/tokens' as *;
+
+.searchSheet {
+  padding-bottom: $space-6;
+}
+
+.strong {
+  font-weight: 600;
+  color: $color-text-high;
+}
+
+// The three points of capture 64, under the title (no description in this dialog).
+.blockList {
+  @include type($type-body);
+
+  padding-left: $space-5;
+  margin: $space-2 0 0;
+  color: $color-text-med;
+
+  li + li {
+    margin-top: $space-1;
+  }
+}

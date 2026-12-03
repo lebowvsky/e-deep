@@ -1,0 +1,44 @@
+@use '@/styles/tokens' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+}
+
+// connections.jsx · PageHeader — overline accent, display title (h1 on phones), subtitle 15
+// textMed at most 640 wide; 28 below.
+.header {
+  margin-bottom: $space-5;
+
+  @include from($bp-tablet) {
+    margin-bottom: $space-7;
+  }
+}
+
+// Phones: the top bar says where we are (connections.jsx · BuddiesMobile).
+.overline {
+  @include until($bp-tablet) {
+    display: none;
+  }
+}
+
+.title {
+  @include type($type-h-1);
+
+  margin: 0 0 $space-2;
+  color: $color-text-high;
+
+  @include from($bp-tablet) {
+    @include type($type-display);
+
+    margin-top: $space-2;
+  }
+}
+
+.subtitle {
+  @include type($type-body-lg);
+
+  max-width: $layout-content-max-width;
+  margin: 0;
+  color: $color-text-med;
+}

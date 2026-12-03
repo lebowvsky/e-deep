@@ -41,6 +41,11 @@ export interface DiveFormSources {
   regions: string[];
   /** Region of the site of the latest dive: what a new site most likely shares. */
   lastRegion: string | null;
+  /**
+   * Contacts linked to a connection (`GET /api/buddies`): badge « E-Deep » in the dive team, they
+   * receive a proposal of the dive. Empty while unknown.
+   */
+  linkedBuddyIds: readonly string[];
 }
 
 /** Number of « Fréquents » chips. */
@@ -48,11 +53,13 @@ export const FREQUENT_DIVERS = 4;
 
 /**
  * `log`: the dive log, latest first. `sites`: the user's sites as `buildSiteCatalogue` gives them
- * (`GET /api/sites` with their dives), most dived first.
+ * (`GET /api/sites` with their dives), most dived first. `linkedBuddyIds`: the contacts linked to
+ * a connection.
  */
 export function buildDiveFormSources(
   log: readonly LoggedDive[],
   sites: readonly SiteEntry[],
+  linkedBuddyIds: readonly string[] = [],
 ): DiveFormSources {
   let maxNumber = 0;
   let latest: LoggedDive | null = null;
@@ -79,6 +86,7 @@ export function buildDiveFormSources(
     maxNumber,
     regions: [...new Set(options.flatMap(({ place }) => (place === null ? [] : [place])))],
     lastRegion: latestSite?.region ?? null,
+    linkedBuddyIds,
   };
 }
 

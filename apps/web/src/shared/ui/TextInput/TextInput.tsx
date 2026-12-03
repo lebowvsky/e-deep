@@ -11,6 +11,8 @@ export interface TextInputProps extends Omit<ComponentProps<'input'>, 'size'> {
   unitLabel?: string;
   /** Leading decorative icon. */
   icon?: IconName;
+  /** Leading text in mono `textLow` (« @ » of a pseudo), decorative: say it in the label. */
+  prefix?: string;
   /** Extra content at the end of the box (e.g. the region of the chosen site). */
   end?: ReactNode;
   /** Typeface of the value: `mono` for numbers, dates and times. Default `sans`. */
@@ -29,6 +31,7 @@ export function TextInput({
   unit,
   unitLabel,
   icon,
+  prefix,
   end,
   font = 'sans',
   size = 'md',
@@ -51,6 +54,11 @@ export function TextInput({
       {...fieldBoxState(status, Boolean(isReadOnly || disabled))}
     >
       {icon && <Icon name={icon} size="md" className={styles.icon} />}
+      {prefix && (
+        <span className={styles.prefix} aria-hidden="true">
+          {prefix}
+        </span>
+      )}
       <input
         type={type}
         className={styles.input}

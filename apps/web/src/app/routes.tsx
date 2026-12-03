@@ -68,6 +68,16 @@ const lazySettings = async () => ({
 // No « + » over the account forms: nothing to log from there.
 const settingsHandle: AppRouteHandle = { hideFab: true };
 
+// Connections (D77): `/buddies` in the app frame; `/invite/:token` (D78) in a frame of its own, the
+// QR library (`lean-qr`) only in their chunks.
+const lazyBuddies = async () => ({ Component: (await import('./routes/BuddiesPage')).BuddiesPage });
+// No « + » on phones: its rows end with « … » buttons, which it would cover (capture 61).
+const buddiesHandle: AppRouteHandle = { hideFab: true };
+const lazyInviteLayout = async () => ({
+  Component: (await import('./layout/InviteLayout')).InviteLayout,
+});
+const lazyInvite = async () => ({ Component: (await import('./routes/InvitePage')).InvitePage });
+
 // Technical page: API health (outside the app frame).
 const lazyStatus = async () => ({ Component: (await import('./routes/StatusPage')).StatusPage });
 
@@ -165,7 +175,7 @@ export function createRoutes({ queryClient, authServices }: RouteDependencies): 
         { path: '/map', lazy: lazyMap, handle: mapHandle },
         { path: '/sites/:siteId', lazy: lazySiteDetail, handle: siteDetailHandle },
         placeholder('/stats', 'Statistiques'),
-        placeholder('/buddies', 'Binômes'),
+        { path: '/buddies', lazy: lazyBuddies, handle: buddiesHandle },
         placeholder('/search', 'Recherche'),
         placeholder('/notifications', 'Notifications'),
         { path: '/settings', lazy: lazySettings, handle: settingsHandle },
@@ -174,6 +184,14 @@ export function createRoutes({ queryClient, authServices }: RouteDependencies): 
           element: <PlaceholderPage title="Page introuvable" message="Cette page n’existe pas." />,
         },
       ],
+    },
+    {
+      // An invitation (QR scanned): a session and a complete profile, or `/login?next=/invite/…`.
+      loader: requireSession(session),
+      HydrateFallback: SessionPending,
+      errorElement: <RouteErrorPage />,
+      lazy: lazyInviteLayout,
+      children: [{ path: '/invite/:token', lazy: lazyInvite }],
     },
     { path: '/status', lazy: lazyStatus },
     ...devRoutes,

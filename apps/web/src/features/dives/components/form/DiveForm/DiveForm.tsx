@@ -338,6 +338,7 @@ export function DiveForm({
               self={self}
               divers={sources.divers}
               frequentDivers={sources.frequentDivers}
+              linkedBuddyIds={sources.linkedBuddyIds}
             />
             <EquipmentSection
               form={form}

@@ -98,6 +98,27 @@
   white-space: nowrap;
 }
 
+// connections.jsx · LinkContactPopover — « Suggéré », the neutral tag.
+.tag {
+  @include type($type-chip, $font: $font-mono);
+
+  flex-shrink: 0;
+  padding: $space-1 $space-2;
+  color: $color-text-med;
+  white-space: nowrap;
+  background: $color-chip-fill;
+  border-radius: $radius-pill;
+}
+
+// Listed for information, not choosable (a contact already linked to another connection).
+.disabled {
+  cursor: not-allowed;
+
+  .label {
+    color: $color-text-low;
+  }
+}
+
 // Creation option: accent label and plus, after a hairline when options precede it.
 .create {
   .label,

@@ -37,6 +37,8 @@ export interface PalanqueeSectionProps {
   divers: readonly DiveFormDiverOption[];
   /** « Fréquents » chips. */
   frequentDivers: readonly DiveFormDiverOption[];
+  /** Contacts linked to a connection: badge « E-Deep », they receive a proposal of the dive. */
+  linkedBuddyIds: readonly string[];
 }
 
 type NewMember = Omit<TeamMemberValue, 'key'>;
@@ -61,6 +63,8 @@ const isFullName = (name: string) => memberFromName(name).lastName !== '';
 
 const FULL_NAME_NEEDED = 'Indique le prénom et le nom pour ajouter un plongeur.';
 
+const PROPOSAL_HINT = 'Les plongeurs E-Deep connectés recevront une proposition de cette plongée.';
+
 function memberFromOption({ member }: DiveFormDiverOption): NewMember {
   return { id: member.id, firstName: member.firstName, lastName: member.lastName, level: NO_LEVEL };
 }
@@ -74,6 +78,7 @@ export const PalanqueeSection = memo(
     self,
     divers,
     frequentDivers,
+    linkedBuddyIds,
   }: PalanqueeSectionProps) {
     const [query, setQuery] = useState('');
     const frequentLabelId = useId();
@@ -89,6 +94,9 @@ export const PalanqueeSection = memo(
       diver,
     }));
     const frequent = frequentDivers.filter(({ member }) => !isInTeam(member.id));
+    const isLinked = (member: TeamMemberValue) =>
+      member.id !== null && linkedBuddyIds.includes(member.id);
+    const anyLinked = team.some(isLinked);
 
     const add = (member: NewMember) => {
       addMember(member);
@@ -126,6 +134,7 @@ export const PalanqueeSection = memo(
                   size="sm"
                 />
                 <span className={styles.name}>{name}</span>
+                {isLinked(member) && <Badge tone="accent">E-Deep</Badge>}
                 <Select
                   variant="outlined"
                   className={styles.level}
@@ -151,6 +160,12 @@ export const PalanqueeSection = memo(
             );
           })}
         </ul>
+        {anyLinked && (
+          <p className={styles.proposalHint}>
+            <Icon name="info" size="sm" className={styles.proposalIcon} />
+            {PROPOSAL_HINT}
+          </p>
+        )}
         <FormField {...binding} label="Ajouter un plongeur">
           <Combobox
             options={options}

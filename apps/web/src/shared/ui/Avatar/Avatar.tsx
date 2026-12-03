@@ -1,7 +1,7 @@
 import { cx } from '@/shared/lib/classNames';
 import styles from './Avatar.module.scss';
 
-export type AvatarSize = 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
+export type AvatarSize = 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl';
 /** color: data colour or user gradient · neutral: the user inside a dive team. */
 export type AvatarTone = 'color' | 'neutral';
 
@@ -12,7 +12,7 @@ export interface AvatarProps {
   src?: string | undefined;
   /** Background colour from the data (buddy accent). Default: the user gradient. */
   color?: string | undefined;
-  /** xxs 24px · xs 26px · sm 32px · md 36px (default) · lg 40px */
+  /** xxs 24px · xs 26px · sm 32px · md 36px (default) · lg 40px · xl 56px · xxl 72px */
   size?: AvatarSize;
   /** `neutral`: surface0 with a strong outline (the user in a dive team). Default `color`. */
   tone?: AvatarTone;

@@ -4,7 +4,7 @@
   position: relative;
 }
 
-// 40px framed icon button (sites.jsx · IconBtn); bare in the phone top bar.
+// 40px framed icon button (sites.jsx · IconBtn); bare in the phone top bar unless `framed`.
 .trigger {
   @include focus-ring;
   @include hit-area;
@@ -31,7 +31,18 @@
   }
 }
 
-// sites.jsx · menu — 230px, surface2, raised, 40px items.
+// A row of a list (connections.jsx · ConnectionRow): framed at every width.
+.framed {
+  background: $color-surface-2;
+  box-shadow: inset 0 0 0 1px $color-line-strong;
+
+  @include from($bp-tablet) {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px $color-line;
+  }
+}
+
+// sites.jsx · menu — 230px, surface2, raised, 40px items (44px on phones).
 .menu {
   position: absolute;
   top: calc(100% + #{$space-2});
@@ -54,8 +65,12 @@
   display: flex;
   gap: $space-3;
   align-items: center;
-  min-height: $layout-control-height;
+  min-height: $layout-hit-target;
   padding: $space-2 $space-3;
+
+  @include from($bp-tablet) {
+    min-height: $layout-control-height;
+  }
   font-weight: 400;
   color: $color-text-high;
   text-align: left;

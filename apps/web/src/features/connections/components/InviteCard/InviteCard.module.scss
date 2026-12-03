@@ -1,0 +1,144 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · InviteCard — phones: the content alone on the page; from the tablet a 420px
+// card, padding 32, lineStrong ring and raised shadow. Centred column.
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  text-align: center;
+
+  @include from($bp-tablet) {
+    width: $layout-invite-card-width;
+    padding: $space-7;
+    background: $color-surface-1;
+    border-radius: $radius-lg;
+    box-shadow:
+      inset 0 0 0 1px $color-line-strong,
+      $shadow-raised;
+  }
+}
+
+.loading {
+  gap: $space-4;
+}
+
+.avatarWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+// Success tick: 28px, success fill, cut out of the page (phones) or of the card.
+.success {
+  position: absolute;
+  right: calc(-1 * #{$space-1});
+  bottom: calc(-1 * #{$space-1});
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: $layout-invite-badge;
+  height: $layout-invite-badge;
+  color: $color-success-ink;
+  background: $color-success;
+  border-radius: $radius-pill;
+  box-shadow: $shadow-success-ring;
+
+  @include from($bp-tablet) {
+    box-shadow: $shadow-success-ring-card;
+  }
+}
+
+.noticeIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: $layout-invite-icon;
+  height: $layout-invite-icon;
+  color: $color-text-med;
+  background: $color-chip-fill;
+  border-radius: $radius-pill;
+  box-shadow: inset 0 0 0 1px $color-line-strong;
+}
+
+.overline {
+  margin-top: $space-5;
+}
+
+.title {
+  @include type($type-title);
+
+  margin: $space-5 0 $space-2;
+  color: $color-text-high;
+}
+
+// Under the overline: 8 above instead of 20.
+.question {
+  margin-top: $space-2;
+}
+
+.text {
+  @include type($type-body-lg-loose);
+
+  margin: 0;
+  color: $color-text-med;
+}
+
+.error {
+  @include type($type-body-compact);
+
+  margin: $space-4 0 0;
+  color: $color-danger;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+  width: 100%;
+  margin-top: $space-7;
+}
+
+.wide {
+  width: 100%;
+}
+
+.session {
+  @include type($type-field-hint);
+
+  margin: $space-4 0 0;
+  color: $color-text-low;
+}
+
+.sessionName {
+  color: $color-text-med;
+}
+
+.switch {
+  @include focus-ring;
+  @include hit-area;
+
+  padding: 0;
+  font: inherit;
+  color: $color-accent;
+  text-decoration: underline;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+.skeletonAvatar {
+  width: $layout-avatar-xxl;
+  height: $layout-avatar-xxl;
+  border-radius: $radius-pill;
+}
+
+.skeletonTitle {
+  width: 70%;
+  height: $layout-skel-title;
+}
+
+.skeletonLine {
+  width: 85%;
+  height: $layout-skel-text;
+}

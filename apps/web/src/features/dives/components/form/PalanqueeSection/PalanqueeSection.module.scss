@@ -64,6 +64,21 @@
   height: $layout-hit-target;
 }
 
+// Under the team, when a member is linked to a connection (no mockup: the field help style).
+.proposalHint {
+  @include type($type-field-hint);
+
+  display: flex;
+  gap: $space-2;
+  align-items: flex-start;
+  margin: 0;
+  color: $color-text-low;
+}
+
+.proposalIcon {
+  flex-shrink: 0;
+}
+
 .frequent {
   display: flex;
   flex-wrap: wrap;

@@ -76,6 +76,9 @@ export const color = {
 
   // Landing (welcome.jsx): bezel of the phone frame around the product preview
   deviceBezel: '#0A1424',
+
+  // Connections (connections.jsx): tick on the success badge of a confirmed invitation
+  successInk: '#062916',
 } as const;
 
 export const font = {
@@ -139,6 +142,10 @@ export const type = {
   featureTitle: { size: 17, lh: 22, w: 600, ls: 0 },
   bodyLgLoose: { size: 15, lh: 24, w: 400, ls: 0 }, // text of the steps
   stepIndex: { size: 13, lh: 18, w: 500, ls: 1 }, // mono — « 01 », « 02 », « 03 »
+  // Connections (connections.jsx)
+  name: { size: 15, lh: 20, w: 500, ls: 0 }, // diver name in a connection row
+  initialsLg: { size: 20, lh: 24, w: 600, ls: 0 }, // initials of a 56px avatar
+  initialsXl: { size: 26, lh: 30, w: 600, ls: 0 }, // initials of a 72px avatar
 } as const;
 
 // 4px scale
@@ -185,6 +192,9 @@ export const shadow = {
   popover: 'inset 0 0 0 1px rgba(154, 186, 224, 0.18), 0 12px 32px rgba(0, 0, 0, 0.5)',
   peak: '0 0 16px rgba(79, 214, 201, 0.3)',
   ringSurface2: '0 0 0 2px #1B3156', // overlapping avatars on a hovered row (surface2)
+  // Success badge of a confirmed invitation, cut out of the page (phones) or of the card
+  successRing: '0 0 0 3px #060C18',
+  successRingCard: '0 0 0 3px #122544',
   thumb: '0 0 0 4px rgba(79, 214, 201, 0.14)', // range slider handle
   sheet: 'inset 0 1px 0 rgba(154, 186, 224, 0.18), 0 -20px 50px rgba(0, 0, 0, 0.5)',
   // Landing preview frames (welcome.jsx · BrowserFrame, PhoneFrame)
@@ -204,6 +214,8 @@ export const gradient = {
     'radial-gradient(1100px 700px at 75% 5%, rgba(79, 214, 201, 0.07), transparent 60%), radial-gradient(900px 600px at 5% 20%, rgba(27, 49, 86, 0.45), transparent 60%)',
   publicMobile: 'radial-gradient(500px 420px at 85% 0%, rgba(79, 214, 201, 0.08), transparent 60%)',
   ctaPanel: 'radial-gradient(600px 300px at 90% 0%, rgba(79, 214, 201, 0.12), transparent 70%)',
+  // Invitation (connections.jsx · InviteDesktop): one glow above the card
+  invite: 'radial-gradient(900px 600px at 50% 0%, rgba(79, 214, 201, 0.07), transparent 60%)',
 } as const;
 
 export const motion = {
@@ -408,6 +420,19 @@ export const layout = {
   // Account (docs/plans/auth-screens.md · /settings, no mockup)
   settingsMaxWidth: 640, // reading width of the column of section cards
   settingsTermWidth: 140, // « Prénom et nom », « E-mail », « Niveau » beside their value
+  // Connections (connections.jsx · /buddies, /invite/:token)
+  avatarXl: 56, // the diver on the full-screen QR
+  avatarXxl: 72, // the inviting diver
+  buddiesAsideWidth: 380, // « Ajouter un binôme » column
+  contactZoneWidth: 300, // « Contact : … » / « Non associé » column of a connection row
+  qrSize: 196, // QR of the « Mon QR » card
+  qrSizeLg: 290, // full-screen QR (phones)
+  disclosureHeight: 52, // « Plongeurs bloqués »
+  inviteCardWidth: 420,
+  inviteIcon: 64, // broken link of an invalid invitation
+  inviteBadge: 28, // success tick on the avatar
+  linkDialogWidth: 480, // « Associer à un contact » from the tablet
+  fieldButtonHeight: 36, // « Rechercher », « Enregistrer » inside a 44px field
 } as const;
 
 // Icon sizes (px) — TS only: used as SVG width/height attributes.
