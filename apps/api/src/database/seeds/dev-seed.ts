@@ -96,6 +96,8 @@ class DevSeeder {
   private readonly ids = new SeedIds();
   private readonly diverIds = new Map<string, string>();
   private readonly levelIds = new Map<LevelCode, string>();
+  /** Events of the dives marked `proposed`: their proposals stay pending. */
+  private readonly proposedEventIds: string[] = [];
 
   /** @param passwordHash Argon2id hash of `SEED_PASSWORD`, already checked against the policy. */
   constructor(
@@ -144,10 +146,26 @@ class DevSeeder {
     for (const diver of SEED_DIVERS) {
       await this.seedLogbook(diver, report);
     }
+    await this.settleOlderProposals();
     await this.seedRelations();
     report.connections = await this.dataSource.manager.count(DiverConnection);
     report.blocks = await this.dataSource.manager.count(DiverBlock);
     return report;
+  }
+
+  /**
+   * Every past dive of the generated logs proposes itself to the linked contacts of its team (RG-51),
+   * as in the app: dozens of proposals nobody would have left waiting. Only those of the dives
+   * marked `proposed` stay pending, as in the mockups (two for Marine); the others are declined, as
+   * if answered long ago (never proposed again).
+   */
+  private async settleOlderProposals(): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE dive_shares
+          SET status = 'declined', responded_at = now()
+        WHERE status = 'pending' AND NOT (source_event_id = ANY($1::uuid[]))`,
+      [this.proposedEventIds],
+    );
   }
 
   /**
@@ -308,6 +326,9 @@ class DevSeeder {
         lastPulledAt,
       );
       report.dives += 1;
+      if (dive.proposed === true) {
+        this.proposedEventIds.push(eventId);
+      }
       if (dive.deleted === true) {
         await this.dives.deleteDive(diverId, eventId);
         report.deletedDives += 1;

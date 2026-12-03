@@ -220,6 +220,7 @@ function proposedDive(
       conditions: { entryType: 'BOAT', seaState: 'SLIGHT', weather: 'SUNNY', diveCenter },
       participation: {},
     },
+    proposed: true,
   };
 }
 
