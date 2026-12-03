@@ -139,6 +139,8 @@ const MATRIX: Readonly<Record<string, MatrixEntry>> = {
   },
   // The bell (D81).
   'GET /api/notifications/count': { kind: 'logbook', path: fixed('/api/notifications/count') },
+  // Contacts (D83).
+  'GET /api/buddies': { kind: 'logbook', path: fixed('/api/buddies') },
   'PUT /api/buddies/:id/link': {
     kind: 'logbook',
     path: ({ buddyB }) => `/api/buddies/${buddyB}/link`,
@@ -448,7 +450,7 @@ describe('authorization matrix (db)', () => {
       expect(hasErrorCode(response.body, 'identifier-conflict')).toBe(true);
     });
 
-    it.each(['/api/dives', '/api/sites', '/api/dashboard'])(
+    it.each(['/api/dives', '/api/sites', '/api/dashboard', '/api/buddies'])(
       'GET %s: nothing of B (ids, names, counts)',
       async (path) => {
         const response = await as(cookies.a).get(path).expect(200);
@@ -459,6 +461,25 @@ describe('authorization matrix (db)', () => {
         expect(response.text).not.toContain(B_BUDDY_LAST_NAME);
       },
     );
+
+    it('GET /api/buddies: A’s own contacts only (none), no-store; B sees its own', async () => {
+      const response = await as(cookies.a).get('/api/buddies').expect(200);
+      const own = await as(cookies.b).get('/api/buddies').expect(200);
+
+      expect(response.body).toStrictEqual({ buddies: [] });
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(own.body).toStrictEqual({
+        buddies: [
+          {
+            id: ids.buddyB,
+            firstName: 'Bob',
+            lastName: B_BUDDY_LAST_NAME,
+            linkedDiverId: null,
+            diveCount: 1,
+          },
+        ],
+      });
+    });
 
     it('GET /api/notifications/count: A’s own counters only, no-store', async () => {
       const response = await as(cookies.a).get('/api/notifications/count').expect(200);
@@ -486,7 +507,7 @@ describe('authorization matrix (db)', () => {
       await as(cookies.a).post(`/api/invites/${token}/accept`).expect(200);
 
       await as(cookies.a).get(`/api/dives/${ids.diveB}`).expect(404);
-      for (const path of ['/api/dives', '/api/sites', '/api/dashboard']) {
+      for (const path of ['/api/dives', '/api/sites', '/api/dashboard', '/api/buddies']) {
         const response = await as(cookies.a).get(path).expect(200);
         for (const marker of [ids.diveB, ids.siteB, ids.buddyB, B_SITE_NAME, B_BUDDY_LAST_NAME]) {
           expect(response.text).not.toContain(marker);

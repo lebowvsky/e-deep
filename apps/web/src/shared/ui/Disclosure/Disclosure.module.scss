@@ -1,0 +1,63 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · BlockedDisclosure — 52px, padding 0 20, radius lg, hairline ring.
+.root {
+  border-radius: $radius-lg;
+  box-shadow: inset 0 0 0 1px $color-line;
+}
+
+.button {
+  @include focus-ring;
+  @include type($type-body);
+
+  display: flex;
+  gap: $space-3;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: $layout-disclosure-height;
+  padding: 0 $space-5;
+  color: $color-text-med;
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: $radius-lg;
+
+  &:hover {
+    color: $color-text-high;
+  }
+}
+
+.summary {
+  display: inline-flex;
+  gap: $space-3;
+  align-items: center;
+}
+
+.count {
+  @include type($type-unit-sm, $font: $font-mono, $tabular: true);
+
+  color: $color-text-low;
+}
+
+.chevron {
+  flex-shrink: 0;
+  transition: transform $dur-base $ease-out;
+
+  .open & {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.panel {
+  padding: 0 $space-5 $space-3;
+
+  &[hidden] {
+    display: none;
+  }
+}

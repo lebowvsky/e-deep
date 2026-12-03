@@ -46,6 +46,7 @@
   --dl-color-map-overlay-strong: rgba(11, 26, 46, 0.9);
   --dl-color-warning-line: rgba(231, 178, 74, 0.35);
   --dl-color-device-bezel: #0A1424;
+  --dl-color-success-ink: #062916;
   --dl-font-sans: "Geist Variable", "Geist", -apple-system, system-ui, sans-serif;
   --dl-font-mono: "Geist Mono Variable", "Geist Mono", "JetBrains Mono", ui-monospace, monospace;
   --dl-space-0: 0;
@@ -83,6 +84,8 @@
   --dl-shadow-popover: inset 0 0 0 1px rgba(154, 186, 224, 0.18), 0 12px 32px rgba(0, 0, 0, 0.5);
   --dl-shadow-peak: 0 0 16px rgba(79, 214, 201, 0.3);
   --dl-shadow-ring-surface-2: 0 0 0 2px #1B3156;
+  --dl-shadow-success-ring: 0 0 0 3px #060C18;
+  --dl-shadow-success-ring-card: 0 0 0 3px #122544;
   --dl-shadow-thumb: 0 0 0 4px rgba(79, 214, 201, 0.14);
   --dl-shadow-sheet: inset 0 1px 0 rgba(154, 186, 224, 0.18), 0 -20px 50px rgba(0, 0, 0, 0.5);
   --dl-shadow-browser-frame: 0 40px 80px rgba(0, 0, 0, 0.55);
@@ -93,6 +96,7 @@
   --dl-gradient-public-desktop: radial-gradient(1100px 700px at 75% 5%, rgba(79, 214, 201, 0.07), transparent 60%), radial-gradient(900px 600px at 5% 20%, rgba(27, 49, 86, 0.45), transparent 60%);
   --dl-gradient-public-mobile: radial-gradient(500px 420px at 85% 0%, rgba(79, 214, 201, 0.08), transparent 60%);
   --dl-gradient-cta-panel: radial-gradient(600px 300px at 90% 0%, rgba(79, 214, 201, 0.12), transparent 70%);
+  --dl-gradient-invite: radial-gradient(900px 600px at 50% 0%, rgba(79, 214, 201, 0.07), transparent 60%);
   --dl-ease-out: cubic-bezier(.2, .7, .3, 1);
   --dl-ease-in: cubic-bezier(.5, 0, .75, 0);
   --dl-ease-std: cubic-bezier(.4, 0, .2, 1);
@@ -265,4 +269,16 @@
   --dl-layout-cta-height-xl: 52px;
   --dl-layout-settings-max-width: 640px;
   --dl-layout-settings-term-width: 140px;
+  --dl-layout-avatar-xl: 56px;
+  --dl-layout-avatar-xxl: 72px;
+  --dl-layout-buddies-aside-width: 380px;
+  --dl-layout-contact-zone-width: 300px;
+  --dl-layout-qr-size: 196px;
+  --dl-layout-qr-size-lg: 290px;
+  --dl-layout-disclosure-height: 52px;
+  --dl-layout-invite-card-width: 420px;
+  --dl-layout-invite-icon: 64px;
+  --dl-layout-invite-badge: 28px;
+  --dl-layout-link-dialog-width: 480px;
+  --dl-layout-field-button-height: 36px;
 }

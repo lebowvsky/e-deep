@@ -22,6 +22,8 @@ export type {
   BlockedDiver,
   BlockListResponse,
   BlockRequest,
+  BuddyListItem,
+  BuddyListResponse,
   BuddyLinkRequest,
   ConnectionRequest,
   ConnectionsResponse,

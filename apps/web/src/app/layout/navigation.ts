@@ -16,4 +16,10 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
   { to: '/stats', label: 'Statistiques', icon: 'stats' },
 ];
 
+/** « Binômes » group (connections.jsx · NAV_SOCIAL): no count yet, the bell comes at lot 4. */
+export const SOCIAL_NAV_ENTRIES: readonly NavEntry[] = [
+  { to: '/buddies', label: 'Binômes', icon: 'users' },
+  { to: '/notifications', label: 'Notifications', icon: 'bell' },
+];
+
 export const MAIN_NAV_LABEL = 'Navigation principale';

@@ -1,0 +1,25 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · QrCode — dark modules on textHigh, radius md; the quiet zone is in the view box.
+.qr {
+  display: block;
+  flex-shrink: 0;
+  background: $color-text-high;
+  border-radius: $radius-md;
+}
+
+.md {
+  width: $layout-qr-size;
+  height: $layout-qr-size;
+}
+
+.lg {
+  width: $layout-qr-size-lg;
+  height: $layout-qr-size-lg;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.modules {
+  fill: $color-abyss;
+}

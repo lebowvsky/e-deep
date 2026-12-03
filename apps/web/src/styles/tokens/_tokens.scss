@@ -46,6 +46,7 @@ $color-map-overlay: rgba(11, 26, 46, 0.85);
 $color-map-overlay-strong: rgba(11, 26, 46, 0.9);
 $color-warning-line: rgba(231, 178, 74, 0.35);
 $color-device-bezel: #0A1424;
+$color-success-ink: #062916;
 
 // Font
 $font-sans: "Geist Variable", "Geist", -apple-system, system-ui, sans-serif;
@@ -103,6 +104,9 @@ $type-section-title: (32px, 38px, 600, -0.6px);
 $type-feature-title: (17px, 22px, 600, 0);
 $type-body-lg-loose: (15px, 24px, 400, 0);
 $type-step-index: (13px, 18px, 500, 1px);
+$type-name: (15px, 20px, 500, 0);
+$type-initials-lg: (20px, 24px, 600, 0);
+$type-initials-xl: (26px, 30px, 600, 0);
 
 // Space (4px scale)
 $space-0: 0;
@@ -144,6 +148,8 @@ $shadow-marker: inset 0 0 0 1px rgba(79, 214, 201, 0.35), 0 4px 12px rgba(0, 0, 
 $shadow-popover: inset 0 0 0 1px rgba(154, 186, 224, 0.18), 0 12px 32px rgba(0, 0, 0, 0.5);
 $shadow-peak: 0 0 16px rgba(79, 214, 201, 0.3);
 $shadow-ring-surface-2: 0 0 0 2px #1B3156;
+$shadow-success-ring: 0 0 0 3px #060C18;
+$shadow-success-ring-card: 0 0 0 3px #122544;
 $shadow-thumb: 0 0 0 4px rgba(79, 214, 201, 0.14);
 $shadow-sheet: inset 0 1px 0 rgba(154, 186, 224, 0.18), 0 -20px 50px rgba(0, 0, 0, 0.5);
 $shadow-browser-frame: 0 40px 80px rgba(0, 0, 0, 0.55);
@@ -156,6 +162,7 @@ $gradient-map-empty: radial-gradient(900px 400px at 50% 60%, rgba(27, 49, 86, 0.
 $gradient-public-desktop: radial-gradient(1100px 700px at 75% 5%, rgba(79, 214, 201, 0.07), transparent 60%), radial-gradient(900px 600px at 5% 20%, rgba(27, 49, 86, 0.45), transparent 60%);
 $gradient-public-mobile: radial-gradient(500px 420px at 85% 0%, rgba(79, 214, 201, 0.08), transparent 60%);
 $gradient-cta-panel: radial-gradient(600px 300px at 90% 0%, rgba(79, 214, 201, 0.12), transparent 70%);
+$gradient-invite: radial-gradient(900px 600px at 50% 0%, rgba(79, 214, 201, 0.07), transparent 60%);
 
 // Motion
 $ease-out: cubic-bezier(.2, .7, .3, 1);
@@ -343,3 +350,15 @@ $layout-preview-phone-overlap-y: 40px;
 $layout-cta-height-xl: 52px;
 $layout-settings-max-width: 640px;
 $layout-settings-term-width: 140px;
+$layout-avatar-xl: 56px;
+$layout-avatar-xxl: 72px;
+$layout-buddies-aside-width: 380px;
+$layout-contact-zone-width: 300px;
+$layout-qr-size: 196px;
+$layout-qr-size-lg: 290px;
+$layout-disclosure-height: 52px;
+$layout-invite-card-width: 420px;
+$layout-invite-icon: 64px;
+$layout-invite-badge: 28px;
+$layout-link-dialog-width: 480px;
+$layout-field-button-height: 36px;

@@ -45,6 +45,11 @@ describe('safeNext', () => {
     expect(safeNext('/%2F%2Fevil.com')).toBe('/%2F%2Fevil.com');
   });
 
+  it('keeps an invitation, its token included (/invite/:token, D78)', () => {
+    const path = '/invite/Qm8rT2xV9kL4pZ7w-_Qm8rT2xV9kL4pZ7wQm8rT2xV9';
+    expect(safeNext(path)).toBe(path);
+  });
+
   it('keeps a page whose name only starts like a session page', () => {
     expect(safeNext('/logbook')).toBe('/logbook');
   });

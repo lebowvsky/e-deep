@@ -1,0 +1,81 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · LinkContactPopover — the field, the creation (accent, its own line), the note.
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+  padding-bottom: $space-6;
+}
+
+.create {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+}
+
+.createButton {
+  @include focus-ring;
+
+  display: flex;
+  gap: $space-3;
+  align-items: center;
+  min-height: $layout-option-height;
+  padding: $space-1 $space-3;
+  color: $color-accent;
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: $radius-md;
+
+  &:hover {
+    background: $color-chip-fill;
+  }
+
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: $opacity-busy;
+  }
+}
+
+.createText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.createLabel {
+  @include type($type-body-med);
+}
+
+.createHint {
+  @include type($type-field-hint);
+
+  color: $color-text-low;
+}
+
+.error {
+  @include type($type-body-compact);
+
+  margin: 0;
+  color: $color-danger;
+}
+
+.note {
+  @include type($type-field-hint);
+
+  margin: 0;
+  color: $color-text-low;
+}
+
+.status {
+  @include type($type-body-compact);
+
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+  align-items: flex-start;
+  margin: 0;
+  color: $color-text-med;
+}

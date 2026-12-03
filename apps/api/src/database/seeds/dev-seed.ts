@@ -31,7 +31,9 @@ import { loadCompromisedPasswords } from '../../modules/auth/password/compromise
 import { PasswordHasher } from '../../modules/auth/password/password-hasher';
 import { PasswordPolicy } from '../../modules/auth/password/password-policy';
 import { BuddiesService } from '../../modules/buddies/buddies.service';
+import { DiverBlock } from '../../modules/connections/diver-block.entity';
 import { DiverConnection } from '../../modules/connections/diver-connection.entity';
+import { HandlesService } from '../../modules/connections/handles.service';
 import { orderedPair } from '../../modules/connections/ordered-pair';
 import { CertificationLevel } from '../../modules/certification-levels/certification-level.entity';
 import { ConsentsService } from '../../modules/consents/consents.service';
@@ -42,7 +44,7 @@ import { NO_EVENT_CONDITIONS, NO_PARTICIPATION_DETAIL } from '../../modules/dive
 import { DivesService } from '../../modules/dives/dives.service';
 import { buildDataSourceOptions } from '../database.options';
 import { loadScriptEnvironment } from '../load-database-environment';
-import { SEED_DIVERS } from './dev-seed.data';
+import { SEED_BLOCKS, SEED_CONNECTIONS, SEED_DIVERS } from './dev-seed.data';
 import type { LevelCode, SeedDive, SeedDiver } from './dev-seed.types';
 import { SeedEnvironment } from './seed-environment';
 
@@ -64,6 +66,8 @@ interface SeedReport {
   buddies: number;
   dives: number;
   deletedDives: number;
+  connections: number;
+  blocks: number;
 }
 
 /**
@@ -88,6 +92,7 @@ class DevSeeder {
   private readonly buddies: BuddiesService;
   private readonly dives: DivesService;
   private readonly consents: ConsentsService;
+  private readonly handles: HandlesService;
   private readonly ids = new SeedIds();
   private readonly diverIds = new Map<string, string>();
   private readonly levelIds = new Map<LevelCode, string>();
@@ -102,6 +107,7 @@ class DevSeeder {
     this.sites = new DiveSitesService(dataSource, this.settings);
     this.buddies = new BuddiesService(dataSource, this.settings);
     this.dives = new DivesService(dataSource, this.settings);
+    this.handles = new HandlesService(dataSource);
   }
 
   async run(): Promise<SeedReport> {
@@ -112,6 +118,8 @@ class DevSeeder {
       buddies: 0,
       dives: 0,
       deletedDives: 0,
+      connections: 0,
+      blocks: 0,
     };
     await this.reset();
     await this.loadLevels();
@@ -128,12 +136,40 @@ class DevSeeder {
       report.divers += 1;
       await this.seedAccount(diver.email, created.id);
       report.accounts += 1;
+      if (diver.handle !== undefined) {
+        await this.handles.update(created.id, diver.handle);
+      }
     }
 
     for (const diver of SEED_DIVERS) {
       await this.seedLogbook(diver, report);
     }
+    await this.seedRelations();
+    report.connections = await this.dataSource.manager.count(DiverConnection);
+    report.blocks = await this.dataSource.manager.count(DiverBlock);
     return report;
+  }
+
+  /**
+   * The connections that no linked contact made (pending ones, or accepted without a link) and the
+   * blocks (D-47, D-50), as the connection routes would store them.
+   */
+  private async seedRelations(): Promise<void> {
+    for (const { requestedBy, other, status } of SEED_CONNECTIONS) {
+      const requestedById = this.required(this.diverIds, requestedBy);
+      await this.dataSource.manager.insert(DiverConnection, {
+        ...orderedPair(requestedById, this.required(this.diverIds, other)),
+        status,
+        requestedById,
+        acceptedAt: status === 'accepted' ? new Date() : null,
+      });
+    }
+    for (const { blocker, blocked } of SEED_BLOCKS) {
+      await this.dataSource.manager.insert(DiverBlock, {
+        blockerId: this.required(this.diverIds, blocker),
+        blockedId: this.required(this.diverIds, blocked),
+      });
+    }
   }
 
   /**
@@ -141,13 +177,14 @@ class DevSeeder {
    * staff accounts (`account:create-staff`, no diver) are kept, with their sessions and trail: a
    * re-seed never signs an operator out nor erases what they did.
    *
-   * The divers are deleted, not truncated: their accounts, sessions and trail follow by cascade
+   * The divers are deleted, not truncated: their accounts, sessions and trail, connections, blocks
+   * and invitation codes follow by cascade
    * (`TRUNCATE divers` would have to cascade to the whole `accounts` table). The events without an
    * account (unknown email, deleted account) only concern divers: cleared too.
    */
   private async reset(): Promise<void> {
     await this.dataSource.query(
-      'TRUNCATE consents, dive_observations, dive_buddies, dive_participations, dive_events, buddies, dive_sites',
+      'TRUNCATE consents, dive_shares, dive_observations, dive_buddies, dive_participations, dive_events, buddies, dive_sites',
     );
     await this.dataSource.query('DELETE FROM divers');
     await this.dataSource.query('DELETE FROM auth_events WHERE account_id IS NULL');
@@ -385,7 +422,8 @@ async function main(): Promise<void> {
     const report = await new DevSeeder(dataSource, passwordHash).run();
     logger.log(
       `Seeded ${String(report.divers)} divers (${String(report.accounts)} accounts), ${String(report.sites)} sites, ${String(report.buddies)} buddies, ` +
-        `${String(report.dives)} dives (${String(report.deletedDives)} deleted)`,
+        `${String(report.dives)} dives (${String(report.deletedDives)} deleted), ` +
+        `${String(report.connections)} connections, ${String(report.blocks)} blocks`,
     );
   } finally {
     await dataSource.destroy();

@@ -1,0 +1,62 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · QrFullscreenMobile — the whole screen, surface0: ✕ top right, the diver, the
+// QR 290 (28 above, 24 below), the instruction 15 textMed, the link at the bottom.
+.dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: $color-surface-0;
+}
+
+.top {
+  display: flex;
+  justify-content: flex-end;
+  padding: $space-3 $space-3 0;
+  color: $color-text-med;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: $space-2 $space-7 0;
+  text-align: center;
+}
+
+.name {
+  @include type($type-card-title);
+
+  margin: $space-3 0 $space-1;
+  color: $color-text-high;
+}
+
+.handle {
+  @include type($type-unit-sm, $font: $font-mono);
+
+  margin: 0;
+  color: $color-text-low;
+}
+
+.qr {
+  margin: $space-7 0 $space-6;
+}
+
+.text {
+  @include type($type-body-lg-loose);
+
+  max-width: $layout-empty-text-max;
+  margin: 0;
+  color: $color-text-med;
+}
+
+.link {
+  width: 100%;
+  max-width: $layout-empty-text-max;
+  padding: $space-4 $space-5 $space-7;
+  margin: 0 auto;
+}

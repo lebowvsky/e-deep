@@ -1,0 +1,63 @@
+@use '@/styles/tokens' as *;
+
+.root {
+  display: flex;
+  flex-direction: column;
+}
+
+.form {
+  display: contents;
+}
+
+// The card's title says it: the label is for screen readers.
+.srOnly {
+  @include visually-hidden;
+}
+
+// « Rechercher » inside the field (connections.jsx · SearchCard), 36px, flush with its right edge.
+.submit {
+  min-height: $layout-field-button-height;
+  margin-right: calc(-1 * #{$space-2});
+  padding: 0 $space-3;
+}
+
+// The result: surface0, hairline, radius md, padding 12, 14 above.
+.result {
+  display: flex;
+  gap: $space-3;
+  align-items: center;
+  padding: $space-3;
+  margin-top: $space-3;
+  background: $color-surface-0;
+  border-radius: $radius-md;
+  box-shadow: inset 0 0 0 1px $color-line;
+}
+
+.resultText {
+  flex: 1;
+  min-width: 0;
+}
+
+.resultName {
+  @include type($type-body-med);
+
+  margin: 0;
+  overflow: hidden;
+  color: $color-text-high;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resultHandle {
+  @include type($type-chip, $font: $font-mono);
+
+  margin: 0;
+  color: $color-text-low;
+}
+
+.message {
+  @include type($type-body-compact);
+
+  margin: $space-3 0 0;
+  color: $color-text-med;
+}

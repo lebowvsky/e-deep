@@ -186,6 +186,28 @@ export function formatMonthYear(yearMonth: string): string {
   return monthYear.format(calendarDay(`${yearMonth}-15`));
 }
 
+/** An instant, on the device's calendar: "2026-03-14T09:00:00.000Z" → "mars 2026" */
+export function formatInstantMonthYear(iso: string): string {
+  const date = new Date(iso);
+  return formatMonthYear(`${date.getFullYear()}-${twoDigitMonth(date)}`);
+}
+
+const twoDigitMonth = (date: Date) => String(date.getMonth() + 1).padStart(2, '0');
+
+/**
+ * Calendar days since an instant, on the device's calendar: "aujourd’hui" · "hier" ·
+ * "il y a 3 jours" (a request sent at 23:50 is « hier » at 00:10).
+ */
+export function formatDaysAgo(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  const then = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.max(0, Math.round((today - then) / 86_400_000));
+  if (days === 0) return 'aujourd’hui';
+  if (days === 1) return 'hier';
+  return `il y a ${formatDayCount(days)}`;
+}
+
 /** "avril 2026" → "Avril 2026" */
 export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);

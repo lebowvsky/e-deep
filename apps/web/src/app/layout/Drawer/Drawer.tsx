@@ -5,7 +5,7 @@ import { useFocusTrap } from '@/shared/hooks/useFocusTrap';
 import { IconButton } from '@/shared/ui/IconButton';
 import { Overline } from '@/shared/ui/Overline';
 import { Brand } from '@/shared/ui/Brand';
-import { MAIN_NAV_LABEL, NAV_ENTRIES } from '../navigation';
+import { MAIN_NAV_LABEL, NAV_ENTRIES, SOCIAL_NAV_ENTRIES } from '../navigation';
 import { NavItem } from '../NavItem';
 import { UserCard } from '../UserCard';
 import styles from './Drawer.module.scss';
@@ -61,6 +61,10 @@ export function Drawer({ id, open, onClose, user }: DrawerProps) {
         <Overline className={styles.heading}>Navigation</Overline>
         <nav className={styles.nav} aria-label={MAIN_NAV_LABEL}>
           {NAV_ENTRIES.map((entry) => (
+            <NavItem key={entry.to} entry={entry} size="lg" onNavigate={onClose} />
+          ))}
+          <Overline className={styles.groupHeading}>Binômes</Overline>
+          {SOCIAL_NAV_ENTRIES.map((entry) => (
             <NavItem key={entry.to} entry={entry} size="lg" onNavigate={onClose} />
           ))}
         </nav>

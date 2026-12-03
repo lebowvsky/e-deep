@@ -1,0 +1,1 @@
+export { BuddiesSkeleton } from './BuddiesSkeleton';

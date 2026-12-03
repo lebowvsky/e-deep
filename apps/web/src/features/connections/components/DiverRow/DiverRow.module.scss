@@ -1,0 +1,102 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · RequestRow / ConnectionRow — avatar 40, padding 12–14 0, hairline between rows.
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-3;
+  align-items: center;
+  padding: $space-3 0;
+
+  & + & {
+    border-top: 1px solid $color-line;
+  }
+
+  &:focus {
+    outline: none;
+  }
+
+  @include focus-ring;
+
+  &:focus-visible {
+    border-radius: $radius-md;
+  }
+}
+
+// A connection (grid, justified: its contact zone moves from under the name, on phones, to a
+// column of its own on desktop, which a flex row cannot do without duplicating it).
+.withContact {
+  display: grid;
+  grid-template-areas:
+    'avatar main menu'
+    '. contact menu';
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  row-gap: $space-2;
+  align-items: start;
+
+  @include from($bp-desktop) {
+    grid-template-areas: 'avatar main contact menu';
+    grid-template-columns: auto minmax(0, 1fr) $layout-contact-zone-width auto;
+    align-items: center;
+  }
+
+  .avatar {
+    grid-area: avatar;
+  }
+
+  .main {
+    grid-area: main;
+  }
+
+  .contact {
+    grid-area: contact;
+  }
+
+  .menu {
+    grid-area: menu;
+  }
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  @include type($type-name);
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+  align-items: center;
+  margin: 0;
+  color: $color-text-high;
+}
+
+.meta {
+  @include type($type-field-hint);
+
+  margin: 0;
+  color: $color-text-low;
+}
+
+.contact {
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  gap: $space-2;
+}
+
+// Phones: two full-width 44px buttons under the row (connections.jsx · ReceivedCard compact).
+.stack {
+  @include until($bp-tablet) {
+    flex-basis: 100%;
+
+    > * {
+      flex: 1;
+      min-height: $layout-hit-target;
+    }
+  }
+}

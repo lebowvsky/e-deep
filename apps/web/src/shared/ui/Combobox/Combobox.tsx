@@ -13,6 +13,10 @@ export interface ComboboxOption {
   description?: string | undefined;
   /** Mono detail on the right (« 12 plongées »). */
   meta?: string | undefined;
+  /** Neutral tag on the right (« Suggéré »). */
+  tag?: string | undefined;
+  /** Listed but not choosable (« Déjà associé à … » in `description`). */
+  disabled?: boolean | undefined;
 }
 
 export interface ComboboxCreate {
@@ -136,6 +140,7 @@ export function Combobox<T extends ComboboxOption>({
   };
 
   const choose = (item: Item<T>) => {
+    if (item.kind === 'option' && item.option.disabled) return;
     setOpen(false);
     if (item.kind === 'option') onSelect(item.option);
     else create?.onCreate(item.query);
@@ -227,7 +232,12 @@ export function Combobox<T extends ComboboxOption>({
                   id={optionId(index)}
                   role="option"
                   aria-selected={index === active}
-                  className={cx(styles.option, index === active && styles.active)}
+                  aria-disabled={option.disabled || undefined}
+                  className={cx(
+                    styles.option,
+                    index === active && styles.active,
+                    option.disabled && styles.disabled,
+                  )}
                   onClick={() => choose({ kind: 'option', option })}
                 >
                   {optionIcon && <Icon name={optionIcon} size="md" className={styles.optionIcon} />}
@@ -240,6 +250,7 @@ export function Combobox<T extends ComboboxOption>({
                     )}
                   </span>
                   {option.meta && <span className={styles.meta}>{option.meta}</span>}
+                  {option.tag && <span className={styles.tag}>{option.tag}</span>}
                 </div>
               ))}
             </div>

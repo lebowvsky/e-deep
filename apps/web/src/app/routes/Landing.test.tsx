@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP_NAME } from '@/shared/config/app';
 import { renderPublicRoute, stubDesktop } from '@/test/renderPublicRoute';
 
-const PRIVACY = 'Ton carnet et tes sites ne sont visibles que par toi.';
+const PRIVACY =
+  'Ton carnet reste privé. Tes binômes connectés ne reçoivent que la date, le site et les conditions des plongées partagées, jamais tes mesures.';
 
 const anchorsNav = () => screen.getByRole('navigation', { name: 'Sur cette page' });
 const featureTitles = () =>

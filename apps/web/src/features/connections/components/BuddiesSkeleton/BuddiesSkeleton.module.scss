@@ -1,0 +1,54 @@
+@use '@/styles/tokens' as *;
+
+.root {
+  @include from($bp-large) {
+    max-width: calc(100% - #{$layout-buddies-aside-width} - #{$space-6});
+  }
+}
+
+.card {
+  @include card;
+
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+  padding: $space-4;
+
+  @include from($bp-tablet) {
+    padding: $space-6;
+  }
+}
+
+.title {
+  width: $layout-col-team;
+  height: $layout-skel-title;
+}
+
+.row {
+  display: flex;
+  gap: $space-3;
+  align-items: center;
+}
+
+.avatar {
+  width: $layout-avatar-lg;
+  height: $layout-avatar-lg;
+  border-radius: $radius-pill;
+}
+
+.lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: $space-2;
+}
+
+.line {
+  width: 40%;
+  height: $layout-skel-text;
+}
+
+.lineShort {
+  width: 25%;
+  height: $layout-skel-text;
+}

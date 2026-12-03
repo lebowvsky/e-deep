@@ -1,0 +1,42 @@
+@use '@/styles/tokens' as *;
+
+// connections.jsx · InviteDesktop / InviteMobile — abyss, one glow above the card; header 18 20
+// (24 48 from the tablet); the card centred, 80 below it.
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background-color: $color-abyss;
+  background-image: $gradient-page-mobile;
+  background-repeat: no-repeat;
+
+  @include from($bp-tablet) {
+    background-image: $gradient-invite;
+  }
+}
+
+.header {
+  display: flex;
+  padding: $space-4 $space-5;
+
+  @include from($bp-tablet) {
+    padding: $space-6 $space-9;
+  }
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: $space-6 $space-5;
+
+  @include from($bp-tablet) {
+    justify-content: center;
+    padding: 0 $space-5 $space-11;
+  }
+
+  &:focus {
+    outline: none;
+  }
+}

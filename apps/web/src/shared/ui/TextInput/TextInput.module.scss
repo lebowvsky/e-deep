@@ -42,6 +42,15 @@
   color: $color-text-low;
 }
 
+// connections.jsx · TextField prefix — « @ » in mono 14 textLow, 6px before the value.
+.prefix {
+  @include type($type-body, $font: $font-mono);
+
+  flex-shrink: 0;
+  margin-right: calc(#{$layout-field-gap} - #{$layout-input-gap});
+  color: $color-text-low;
+}
+
 .unit {
   @include type($type-unit-sm, $font: $font-mono);
 
