@@ -81,6 +81,8 @@ export interface SeedDive {
   readonly detail?: SeedDiveDetail;
   /** Deleted afterwards, to leave a tombstone. */
   readonly deleted?: boolean;
+  /** One of the proposals of the mockups: it stays pending (the others are settled). */
+  readonly proposed?: boolean;
 }
 
 /** Pseudo of a diver (D-48) and whether the search finds it. */

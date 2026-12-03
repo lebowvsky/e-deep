@@ -3,9 +3,8 @@ import { useCallback, useMemo } from 'react';
 import { diveLogQueryOptions } from '@/shared/diveLog/diveLogApi';
 import { useApiClient } from '@/shared/hooks/useApiClient';
 import type { SiteEntry } from '@/shared/model/site';
-import { sitesKeys } from '../api/queryKeys';
 import { buildSiteCatalogue } from '../lib/siteCatalogue';
-import { useSitesRepository } from '../repository/useSitesRepository';
+import { useSiteList } from './useSiteList';
 
 export type SitesState =
   | { status: 'loading' }
@@ -24,13 +23,8 @@ export interface UseSitesOptions {
  */
 export function useSites({ enabled = true }: UseSitesOptions = {}): SitesState {
   const client = useApiClient();
-  const repository = useSitesRepository();
   const log = useQuery({ ...diveLogQueryOptions(client), enabled });
-  const sites = useQuery({
-    queryKey: sitesKeys.list(),
-    queryFn: ({ signal }) => repository.list({ signal }),
-    enabled,
-  });
+  const sites = useSiteList({ enabled });
   const queries = [log, sites];
 
   const entries = useMemo(

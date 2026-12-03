@@ -19,18 +19,19 @@
 > `AddStaffTotp`) et rend `divers.last_name` et `divers.certification_level_id` facultatifs
 > (`AllowIncompleteDiverProfile`).
 > **Évolution du 2026-12-01** (mode évolution, D-46 à D-53) : connexions entre plongeurs et
-> propositions de plongée (`docs/plans/buddy-connections.md`, D76 à D80 d'`ARCHITECTURE.md`).
+> propositions de plongée (`docs/plans/buddy-connections.md`, D76 à D84 d'`ARCHITECTURE.md`).
 > Elle ajoute `divers.handle` et `divers.discoverable`, les tables `diver_invite_codes`,
 > `diver_connections`, `diver_blocks` (migration `AddDiverConnections`) et `dive_shares`
 > (`AddDiveShares`), toutes **non synchronisées** ; RG-44 à RG-55, RG-06 et RG-10 amendées. Statut :
-> `AddDiverConnections` en production (lot 1, 2026-12-01), `AddDiveShares` écrite au lot 2.
+> `AddDiverConnections` (PR #46) et `AddDiveShares` (PR #47) en production.
 > Décisions, hypothèses (`H-xx`) et questions ouvertes : voir `decisions.md`.
 
 Périmètre : ce que les écrans et le code montrent aujourd'hui (dashboard + contrat
 `DashboardPayload`), plus le découpage événement / participation (D-08) et le référentiel de
 niveaux (D-09) décidés pour ne pas avoir à migrer IndexedDB plus tard. Les écrans « Mes plongées »,
-« Nouvelle plongée », « Carte », « Statistiques », « Binômes » sont des placeholders : leurs besoins
-seront à rejouer contre ce schéma quand ils seront maquettés.
+« Nouvelle plongée », « Carte », « Statistiques » sont des placeholders : leurs besoins seront à
+rejouer contre ce schéma quand ils seront maquettés. « Binômes » (`/buddies`) est livré (lot 3 des
+connexions).
 
 Vocabulaire : une **plongée**, côté front et API, est un agrégat = **événement** (`dive_events` :
 site, date, heure locale) + **ma participation** (`dive_participations` : mes mesures, mon niveau,

@@ -70,6 +70,13 @@
 
   margin: $space-5 0 $space-2;
   color: $color-text-high;
+
+  // Focused from code (the outcome of the confirmation): no ring for a mouse click.
+  &:focus {
+    outline: none;
+  }
+
+  @include focus-ring;
 }
 
 // Under the overline: 8 above instead of 20.

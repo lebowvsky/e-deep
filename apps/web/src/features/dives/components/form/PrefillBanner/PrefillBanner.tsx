@@ -1,3 +1,4 @@
+import { useId, type Ref } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { Icon } from '@/shared/ui/Icon';
 import styles from './PrefillBanner.module.scss';
@@ -15,20 +16,41 @@ export type PrefillBannerProps =
       siteName: string;
       onAction: () => void;
     }
-  /** A dive proposed by a connection (not in the mockups: the look of the duplicate banner). */
-  | { variant: 'share'; senderName: string };
+  /**
+   * A dive proposed by a connection (not in the mockups: the look of the duplicate banner). A
+   * region named by its text, focusable from code: the form opens on it.
+   */
+  | {
+      variant: 'share';
+      senderName: string;
+      /** « Saisir mes mesures »: to the first measure. */
+      onAction: () => void;
+    };
+
+/** The share banner's element (the form focuses it); the other variants ignore it. */
+type PrefillBannerRef = { ref?: Ref<HTMLElement> };
 
 /** What the form takes from another dive (dive-form.jsx · bandeau préremplissage). */
-export function PrefillBanner(props: PrefillBannerProps) {
+export function PrefillBanner({ ref, ...props }: PrefillBannerProps & PrefillBannerRef) {
+  const textId = useId();
   switch (props.variant) {
     case 'share':
       return (
-        <div className={styles.banner} data-variant={props.variant}>
+        <section
+          ref={ref}
+          className={styles.banner}
+          data-variant={props.variant}
+          aria-labelledby={textId}
+          tabIndex={-1}
+        >
           <Icon name="users" size="md" className={styles.icon} />
-          <p className={styles.text}>
+          <p id={textId} className={styles.text}>
             Proposée par {props.senderName}. Vérifie la date et le site, puis saisis tes mesures.
           </p>
-        </div>
+          <button type="button" className={styles.textButton} onClick={props.onAction}>
+            Saisir mes mesures
+          </button>
+        </section>
       );
     case 'suggestion':
       return (

@@ -9,6 +9,13 @@
   padding: $space-3 $space-4;
   border-radius: $radius-md;
 
+  // The proposal's banner is focused from code when the form opens: no ring for that.
+  &:focus {
+    outline: none;
+  }
+
+  @include focus-ring;
+
   // A duplicate (and a proposal, not mocked up): accent tint, as in the capture.
   &[data-variant='duplicate'],
   &[data-variant='share'] {

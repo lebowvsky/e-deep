@@ -13,8 +13,11 @@
   }
 }
 
-// One column up to 1280px, in the order of the phone mockup; from 1280px the two columns of
-// BuddiesDesktop: `minmax(0, 1fr) 380px`, gap 24 (grid, justified: a fixed side column).
+// One column up to 1280px, in the order of the phone mockup, which is the order of the DOM; from
+// 1280px the two columns of BuddiesDesktop: `minmax(0, 1fr) 380px`, gap 24 (grid, justified: a
+// fixed side column). « Plongeurs bloqués » comes last in the DOM, as on phones: on desktop it
+// goes under the main column (row 2), and the side column spans both rows; the second row takes
+// what the side column adds, so that the blocked list stays right under the main one.
 .grid {
   display: flex;
   flex-direction: column;
@@ -26,13 +29,14 @@
 
   @include from($bp-large) {
     display: grid;
+    grid-template-rows: auto 1fr;
     grid-template-columns: minmax(0, 1fr) $layout-buddies-aside-width;
-    gap: $space-6;
+    gap: $space-4 $space-6;
     align-items: start;
   }
 }
 
-// Below 1280px the cards of both columns are laid out (and ordered) by `.grid` itself.
+// Below 1280px the cards of both columns are laid out by `.grid` itself.
 .column {
   display: contents;
 
@@ -43,41 +47,33 @@
   }
 }
 
-.received {
-  order: 1;
+.main {
+  @include from($bp-large) {
+    grid-row: 1;
+    grid-column: 1;
+  }
 }
 
-.connections {
-  order: 2;
+.aside {
+  @include from($bp-large) {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
 }
 
-.sent {
-  order: 3;
+.blocked {
+  @include from($bp-large) {
+    grid-row: 2;
+    grid-column: 1;
+  }
 }
 
 .addTitle {
-  order: 4;
   margin: $space-3 0 0;
 
   @include from($bp-large) {
     margin: 0;
   }
-}
-
-.qr {
-  order: 5;
-}
-
-.search {
-  order: 6;
-}
-
-.handle {
-  order: 7;
-}
-
-.blocked {
-  order: 8;
 }
 
 // A list hidden at 0 leaves no gap behind it.

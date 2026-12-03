@@ -39,12 +39,14 @@ function ResultAction({ result, sending, onSend }: ResultActionProps) {
           Envoyer une demande
         </Button>
       );
+    // aria-disabled, not disabled: « Envoyer une demande » becomes « Demande envoyée » under the
+    // focus, which a disabled button would drop.
     case 'sent':
-      return <Button disabled>Demande envoyée</Button>;
+      return <Button aria-disabled>Demande envoyée</Button>;
     case 'received':
-      return <Button disabled>Demande reçue</Button>;
+      return <Button aria-disabled>Demande reçue</Button>;
     case 'accepted':
-      return <Button disabled>Déjà connectés</Button>;
+      return <Button aria-disabled>Déjà connectés</Button>;
   }
 }
 

@@ -1,3 +1,4 @@
+import { cx } from '@/shared/lib/classNames';
 import { useCurrentDiver } from '@/shared/session/hooks/useCurrentDiver';
 import { Button } from '@/shared/ui/Button';
 import { Overline } from '@/shared/ui/Overline';
@@ -46,7 +47,7 @@ export function BuddiesReady({ data }: BuddiesReadyProps) {
         </Button>
       </div>
       <div className={styles.grid}>
-        <div className={styles.column}>
+        <div className={cx(styles.column, styles.main)}>
           <div className={styles.received}>
             <ReceivedRequests
               requests={connections.received}
@@ -55,16 +56,14 @@ export function BuddiesReady({ data }: BuddiesReadyProps) {
               onRefuse={actions.refuse}
             />
           </div>
-          <div className={styles.connections}>
-            <ConnectionList
-              connections={connections.accepted}
-              buddies={buddies}
-              onLink={(connection) => open({ kind: 'link', connection })}
-              onUnlink={actions.unlink}
-              onRemove={(connection) => open({ kind: 'remove', connection })}
-              onBlock={(connection) => open({ kind: 'block', connection })}
-            />
-          </div>
+          <ConnectionList
+            connections={connections.accepted}
+            buddies={buddies}
+            onLink={(connection) => open({ kind: 'link', connection })}
+            onUnlink={actions.unlink}
+            onRemove={(connection) => open({ kind: 'remove', connection })}
+            onBlock={(connection) => open({ kind: 'block', connection })}
+          />
           <div className={styles.sent}>
             <SentRequests
               requests={connections.sent}
@@ -72,11 +71,8 @@ export function BuddiesReady({ data }: BuddiesReadyProps) {
               onCancel={actions.cancel}
             />
           </div>
-          <div className={styles.blocked}>
-            <BlockedList blocked={blocked} busyId={busy.blocked} onUnblock={actions.unblock} />
-          </div>
         </div>
-        <div className={styles.column}>
+        <div className={cx(styles.column, styles.aside)}>
           <Overline as="h2" className={styles.addTitle}>
             Ajouter un binôme
           </Overline>
@@ -96,8 +92,11 @@ export function BuddiesReady({ data }: BuddiesReadyProps) {
             // Saved from another tab or device: the field starts again from the stored pseudo.
             key={profile.handle ?? ''}
             profile={profile}
-            className={styles.handle}
           />
+        </div>
+        {/* Last in the DOM as on screen below 1280px; under the main column from 1280px. */}
+        <div className={styles.blocked}>
+          <BlockedList blocked={blocked} busyId={busy.blocked} onUnblock={actions.unblock} />
         </div>
       </div>
       <BuddiesDialogs data={data} actions={actions} me={me} />
