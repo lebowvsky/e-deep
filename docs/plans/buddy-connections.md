@@ -439,6 +439,14 @@ proposition.
   `fromShareId` envoyé ; brouillon séparé par proposition.
 - Détail : « Proposée par Prénom Nom » quand `sharedBy` est renseigné.
 
+**Réalisé** (D84) : `GET /api/shares` enrichi (site, conditions, palanquée filtrée) pour une boîte en
+un seul appel ; règle unique `findMatchingSite` (« Nouveau site pour toi » et pré-remplissage) ; cloche =
+somme de D81 sur la barre mobile, l'en-tête du dashboard et la sidebar, fin du `dot` codé en dur ;
+bandeau des demandes lu dans le même compteur ; mode `share` du formulaire (`fromShareId`, `site.details`,
+`linkedDiverId`, brouillon séparé, `409 share-unavailable` sans perte de saisie) ; « Proposée par » sur le
+détail ; seed : deux propositions pour Marine (Revellata, site connu ; Grand Congloué, nouveau site).
+Écarts : pas de point « non lu » (aucun état lu), surtitre = somme, avatar 40 px au lieu de 44.
+
 ### Lot 5 : documentation
 
 `ARCHITECTURE.md` : statut des décisions D76 à D80 (« livrée »), §1, §2 (modules), §4 et §12
