@@ -167,6 +167,36 @@ describe('/buddies', () => {
     expect(await screen.findByText('Contact associé')).toBeTruthy();
   });
 
+  it('keeps the focus on the request once sent', async () => {
+    const get = getOf({
+      'divers/search?handle=julien_k': () =>
+        Promise.resolve({
+          results: [
+            {
+              diver: { id: 'd-jk', firstName: 'Julien', lastName: 'Kervella', avatarUrl: null },
+              connection: 'none',
+            },
+          ],
+        }),
+    });
+    const post = vi.fn().mockResolvedValue(MOCK_CONNECTIONS.sent[0]);
+    renderBuddies({ get, post });
+    const search = await screen.findByRole('region', { name: 'Ajouter par pseudo' });
+
+    await userEvent.type(
+      within(search).getByRole('textbox', { name: 'Pseudo à rechercher' }),
+      'julien_k{Enter}',
+    );
+    await userEvent.click(
+      await within(search).findByRole('button', { name: 'Envoyer une demande' }),
+    );
+
+    const sent = await within(search).findByRole('button', { name: 'Demande envoyée' });
+    expect(sent.getAttribute('aria-disabled')).toBe('true');
+    expect(sent.hasAttribute('disabled')).toBe(false);
+    expect(document.activeElement).toBe(sent);
+  });
+
   it('searches an exact pseudo: refused format, neutral « none », limit of pending requests', async () => {
     const get = getOf({
       'divers/search?handle=nobody': () => Promise.resolve({ results: [] }),
