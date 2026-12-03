@@ -613,7 +613,7 @@ describe('DiveFormPage — a proposed dive (?share=)', () => {
       screen.getAllByRole('button', { name: 'Enregistrer la plongée' })[0] ?? document.body,
     );
 
-  it('opens on the event of the proposal, the measures empty and focused', async () => {
+  it('opens on the event of the proposal, its banner focused, the measures empty', async () => {
     const { client } = shareApi();
     renderAt('/dives/new?share=sh-1', {}, client);
 
@@ -628,10 +628,17 @@ describe('DiveFormPage — a proposed dive (?share=)', () => {
     expect(field(/^Profondeur max/).value).toBe('');
     expect(siteField().value).toBe('Grand Congloué');
     expect(field('Structure').value).toBe('Calvi Plongée');
-    expect(document.activeElement).toBe(field(/^Profondeur max/));
+    expect(document.activeElement).toBe(
+      screen.getByRole('region', {
+        name: 'Proposée par Lucas Bernard. Vérifie la date et le site, puis saisis tes mesures.',
+      }),
+    );
     for (const cancel of screen.getAllByRole('link', { name: 'Annuler' })) {
       expect(cancel.getAttribute('href')).toBe('/notifications');
     }
+
+    await userEvent.click(screen.getByRole('button', { name: 'Saisir mes mesures' }));
+    expect(document.activeElement).toBe(field(/^Profondeur max/));
   });
 
   it('sends the proposal, the new site with its place and the members linked to their diver', async () => {

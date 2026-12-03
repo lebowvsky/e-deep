@@ -141,6 +141,7 @@ export function DiveForm({
     isSavedSite: (id) => savedSiteIds.has(id),
   });
   const formRef = useRef<HTMLFormElement>(null);
+  const shareBannerRef = useRef<HTMLElement>(null);
   const titleId = useId();
   const [isPrefillDismissed, setPrefillDismissed] = useState(false);
   // The accordion changes the DOM (header button, hidden fields), not only the layout: SCSS alone
@@ -151,12 +152,13 @@ export function DiveForm({
   const { eventId } = form.ids;
   const leave = useLeaveConfirmation(form.isDirty && submitStatus.status !== 'saved');
   const { blocker } = leave;
-  const opensOnMeasures = prefill.kind === 'share';
+  const isShare = prefill.kind === 'share';
 
-  // A proposed dive has its event already: the diver starts with their own depth.
+  // A proposed dive opens on its banner (who proposed it, what to check), read first, without
+  // opening the keyboard of a phone; « Saisir mes mesures » goes on to the depth.
   useEffect(() => {
-    if (opensOnMeasures) document.getElementById(fieldId('maxDepthM'))?.focus();
-  }, [opensOnMeasures]);
+    if (isShare) shareBannerRef.current?.focus();
+  }, [isShare]);
 
   // The focused field may hold text not taken yet (a species typed without Entrée): leaving it
   // takes it, as a click on « Enregistrer » does, before the submit reads the values.
@@ -326,7 +328,12 @@ export function DiveForm({
               </p>
             )}
             {prefill.kind === 'share' && !form.isShareUnavailable && (
-              <PrefillBanner variant="share" senderName={prefill.senderName} />
+              <PrefillBanner
+                ref={shareBannerRef}
+                variant="share"
+                senderName={prefill.senderName}
+                onAction={() => revealFields(['maxDepthM'])}
+              />
             )}
             {(prefill.kind === 'suggestion' || prefill.kind === 'duplicate') &&
               !isPrefillDismissed && (
