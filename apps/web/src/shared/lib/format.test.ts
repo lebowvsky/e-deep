@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   calendarDaysSince,
+  formatDaysAgo,
+  formatInstantMonthYear,
   formatCharacterCount,
   formatCountdown,
   formatRetryDelay,
@@ -170,5 +172,26 @@ describe('formatCountdown', () => {
 describe('formatLongDate', () => {
   it('writes the day, the month in full and the year', () => {
     expect(formatLongDate('2026-11-20T12:00:00.000Z')).toBe('20 novembre 2026');
+  });
+});
+
+describe('formatDaysAgo', () => {
+  // Local times: the days are those of the device's calendar.
+  const now = new Date(2026, 11, 3, 0, 10);
+
+  it('says today, yesterday, then a count of days', () => {
+    expect(formatDaysAgo(new Date(2026, 11, 3, 0, 1).toISOString(), now)).toBe('aujourd’hui');
+    expect(formatDaysAgo(new Date(2026, 11, 2, 23, 50).toISOString(), now)).toBe('hier');
+    expect(formatDaysAgo(new Date(2026, 11, 1, 9, 0).toISOString(), now)).toBe('il y a 2 jours');
+  });
+
+  it('never says a date in the future is to come', () => {
+    expect(formatDaysAgo(new Date(2026, 11, 4).toISOString(), now)).toBe('aujourd’hui');
+  });
+});
+
+describe('formatInstantMonthYear', () => {
+  it('gives the month of the instant on the device', () => {
+    expect(formatInstantMonthYear(new Date(2026, 2, 14, 10).toISOString())).toBe('mars 2026');
   });
 });

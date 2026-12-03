@@ -578,3 +578,32 @@ describe('DiveForm — shared event', () => {
     expect(screen.queryByText(LOCKED_EVENT_HINT)).toBeNull();
   });
 });
+
+describe('DiveForm — members linked to a connection', () => {
+  const PROPOSAL = 'Les plongeurs E-Deep connectés recevront une proposition de cette plongée.';
+  const team = [
+    { key: 'k1', id: 'b-lb', firstName: 'Lucas', lastName: 'Bernard', level: '' },
+    { key: 'k2', id: 'b-tn', firstName: 'Thao', lastName: 'Nguyen', level: '' },
+  ];
+
+  it('marks a linked member « E-Deep » and says a proposal will be sent', () => {
+    renderNew({
+      initialValues: validValues({ team }),
+      sources: { ...formSourcesOf(mockDives), linkedBuddyIds: ['b-lb'] },
+    });
+
+    const members = screen.getByRole('list', { name: 'Membres de la palanquée' });
+    const lucas = within(members).getByText('Lucas Bernard').closest('li');
+    const thao = within(members).getByText('Thao Nguyen').closest('li');
+    expect(lucas && within(lucas).queryByText('E-Deep')).toBeTruthy();
+    expect(thao && within(thao).queryByText('E-Deep')).toBeNull();
+    expect(screen.getByText(PROPOSAL)).toBeTruthy();
+  });
+
+  it('says nothing while no member is linked', () => {
+    renderNew({ initialValues: validValues({ team }) });
+
+    expect(screen.queryByText('E-Deep')).toBeNull();
+    expect(screen.queryByText(PROPOSAL)).toBeNull();
+  });
+});
