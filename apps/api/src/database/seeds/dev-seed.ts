@@ -155,16 +155,17 @@ class DevSeeder {
 
   /**
    * Every past dive of the generated logs proposes itself to the linked contacts of its team (RG-51),
-   * as in the app: dozens of proposals nobody would have left waiting. Only those of the dives
-   * marked `proposed` stay pending, as in the mockups (two for Marine); the others are declined, as
+   * as in the app: dozens of proposals nobody would have left waiting. Only Marine's proposals of
+   * the dives marked `proposed` stay pending, as in the mockups (two); the others are declined, as
    * if answered long ago (never proposed again).
    */
   private async settleOlderProposals(): Promise<void> {
     await this.dataSource.query(
       `UPDATE dive_shares
           SET status = 'declined', responded_at = now()
-        WHERE status = 'pending' AND NOT (source_event_id = ANY($1::uuid[]))`,
-      [this.proposedEventIds],
+        WHERE status = 'pending'
+          AND NOT (source_event_id = ANY($1::uuid[]) AND recipient_id = $2)`,
+      [this.proposedEventIds, this.required(this.diverIds, 'marine')],
     );
   }
 
