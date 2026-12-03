@@ -15,14 +15,28 @@ export interface ShareSender {
   avatarUrl: string | null;
 }
 
-/** A pending proposal of the inbox. */
+/** A pending proposal of the inbox (D80, enriched by D84: one call feeds every card). */
 export interface ShareSummary {
   id: string;
   sender: ShareSender;
   /** Instant of the immersion, ISO 8601 (UTC). */
   startedAt: string;
   utcOffsetMinutes: number;
+  /** Kept for the clients of D80; same as `site.name`. */
   siteName: string;
+  /** The sender's site, enough to say whether the recipient already has it (D84). */
+  site: {
+    name: string;
+    locality: string | null;
+    region: string | null;
+    latitude: number | null;
+    longitude: number | null;
+  };
+  entryType: EntryType | null;
+  seaState: SeaState | null;
+  diveCenter: string | null;
+  /** The filtered dive team of RG-52, the sender first (same rule as `GET /api/shares/:id`). */
+  team: ShareTeamMember[];
   /** When the proposal was made, ISO 8601 (UTC). */
   createdAt: string;
 }
