@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { useNotificationsCount } from '@/shared/notifications/hooks/useNotificationsCount';
-import { useSites } from '@/shared/sites/hooks/useSites';
+import { useSiteList } from '@/shared/sites/hooks/useSiteList';
 import type { NotificationsData, NotificationsPageState } from '../types';
 import { useShares } from './useShares';
 
@@ -24,7 +24,7 @@ const loadForcedState = import.meta.env.DEV
 /**
  * `/notifications`: the proposals (the page waits for them), the bell's count (the banner of the
  * connection requests and the sum of the overline) and the diver's sites (« Nouveau site pour
- * toi »), which do not hold the page.
+ * toi »: their names and positions only, without the dive log), which do not hold the page.
  *
  * Development only: `?state=loading|empty|ready` forces a mocked page, without calling the API.
  */
@@ -34,7 +34,7 @@ export function useNotificationsPage(): NotificationsPageState {
   const live = forced === null;
   const shares = useShares({ enabled: live });
   const count = useNotificationsCount();
-  const sites = useSites({ enabled: live });
+  const sites = useSiteList({ enabled: live });
   const { data: forcedData } = useQuery({
     queryKey: ['dev', 'notifications-state', forced],
     queryFn: () =>
@@ -54,7 +54,7 @@ export function useNotificationsPage(): NotificationsPageState {
       connectionRequests: count?.connectionRequests ?? 0,
       // The cards listed plus the requests: the overline never disagrees with the list below it.
       pendingTotal: shares.data.shares.length + (count?.connectionRequests ?? 0),
-      sites: sites.status === 'ready' ? sites.entries.map(({ site }) => site) : null,
+      sites: sites.data ?? null,
     };
   }
   // A retry keeps the error flag until it settles: show the loading state meanwhile.

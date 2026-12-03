@@ -28,7 +28,6 @@ function renderNotifications(
     gets.push(path);
     if (path === 'shares') return shares().then((body) => answerWith(body, guard));
     if (path === 'notifications/count') return answerWith(counted, guard);
-    if (path === 'dives') return answerWith({ dives: [] }, guard);
     return Promise.reject(new Error(`Unexpected GET ${path}`));
   };
   render(
@@ -51,7 +50,7 @@ const card = (name: RegExp) => screen.getByRole('article', { name });
 
 describe('/notifications', () => {
   it('lists the proposals, the banner of the requests, and the sum in the overline', async () => {
-    renderNotifications();
+    const { gets } = renderNotifications();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Notifications' })).toBeTruthy();
     expect(await screen.findByText('Notifications · 3 en attente')).toBeTruthy();
@@ -77,6 +76,8 @@ describe('/notifications', () => {
     // My sites are read: only the unknown one is tagged.
     expect(await within(elise).findByText('Nouveau site pour toi')).toBeTruthy();
     expect(within(lucas).queryByText('Nouveau site pour toi')).toBeNull();
+    // The tag reads the sites alone, not the dive log.
+    expect(gets).not.toContain('dives');
   });
 
   it('says « t’attendent » for several requests, and hides the banner at 0', async () => {
