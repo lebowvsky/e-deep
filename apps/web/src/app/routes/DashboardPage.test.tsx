@@ -2,12 +2,12 @@ import { render, screen } from '@testing-library/react';
 import { RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { dashboardResponse } from '@/features/dashboard/api/dashboardResponse.fixture';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
 import type { MapViewProps } from '@/shared/ui/MapView';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { createTestAppRouter } from '@/test/appRouter';
 import { TestProviders } from '@/test/TestProviders';
-import { answerWith, fakeApiClient } from '@/test/fakeApiClient';
+import { answerWith, createFakeApiClient } from '@e-deep/client/testing';
 
 // No WebGL in jsdom: the map is a labelled picture.
 vi.mock('@/shared/ui/MapView', () => ({
@@ -25,7 +25,7 @@ function renderAt(path: string, get: ApiClient['get'] = vi.fn()) {
       : get(route, guard, options);
   return render(
     <TestProviders
-      client={fakeApiClient({ get: routed })}
+      client={createFakeApiClient({ get: routed })}
       queryClient={queryClient}
       authClient={authClient}
     >

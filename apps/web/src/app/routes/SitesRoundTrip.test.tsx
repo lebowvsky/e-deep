@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDiveApi, type FakeDiveApi } from '@/features/dives/mocks/fakeDiveApi';
-import { isRecord } from '@/shared/lib/guards';
+import { isRecord } from '@e-deep/client/guards';
 import { createHttpSitesRepository } from '@/shared/sites/api/httpSitesRepository';
 import { isSiteListResponse } from '@/shared/sites/api/siteContract';
 import { mockSites } from '@/shared/sites/mocks/sites';

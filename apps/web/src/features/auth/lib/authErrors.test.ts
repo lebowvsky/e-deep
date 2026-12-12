@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '@/shared/lib/apiClient';
+import { ApiError } from '@e-deep/client/http';
 import { AuthError, type AuthFailure } from '@/shared/session/authClient';
 import { bannerMessage, serverFieldError, toSubmitFailure } from './authErrors';
 

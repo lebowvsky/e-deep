@@ -1,0 +1,31 @@
+{
+  "name": "@e-deep/client",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runtime code shared by the fronts (web, admin, mobile): HTTP transport, response guards. TS sources, no build, no React, no DOM (D47, D48).",
+  "type": "module",
+  "exports": {
+    "./http": {
+      "types": "./src/http/index.ts",
+      "default": "./src/http/index.ts"
+    },
+    "./guards": {
+      "types": "./src/guards/index.ts",
+      "default": "./src/guards/index.ts"
+    },
+    "./testing": {
+      "types": "./src/testing/index.ts",
+      "default": "./src/testing/index.ts"
+    }
+  },
+  "sideEffects": false,
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@e-deep/tsconfig": "workspace:*",
+    "vitest": "^5.1.0"
+  }
+}

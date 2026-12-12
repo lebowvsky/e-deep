@@ -1,4 +1,4 @@
-import { ApiError } from '@/shared/lib/apiClient';
+import { ApiError } from '@e-deep/client/http';
 
 export type LoginFailure =
   /** Wrong e-mail, password or code, or not a staff account: one answer for all (no enumeration). */

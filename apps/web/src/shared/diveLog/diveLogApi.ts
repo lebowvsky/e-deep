@@ -2,7 +2,7 @@
 // cache entry.
 import { queryOptions } from '@tanstack/react-query';
 import type { DiveBuddyRef, DiveLogResponse, DiveSiteRef, DiveSummary } from '@e-deep/shared';
-import type { ApiClient, RequestOptions } from '@/shared/lib/apiClient';
+import type { ApiClient, RequestOptions } from '@e-deep/client/http';
 import {
   isArrayOf,
   isDateString,
@@ -12,7 +12,7 @@ import {
   isOneOf,
   isRecord,
   isString,
-} from '@/shared/lib/guards';
+} from '@e-deep/client/guards';
 import { ENTRY_TYPES } from '@/shared/model/entryType';
 import { GAS_MIXES } from '@/shared/model/gasMix';
 

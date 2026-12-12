@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, createApiClient } from '@/shared/lib/apiClient';
+import { ApiError } from '@e-deep/client/http';
+import { createBrowserApiClient } from '@/shared/lib/browserApiClient';
 import { AuthError, isAuthFailure } from '../authClient';
 import { ME_FIXTURE } from '../mocks/me';
 import { createHttpAuthClient } from './httpAuthClient';
 
-const authClient = createHttpAuthClient(createApiClient({ baseUrl: 'http://app.test/api' }));
+const authClient = createHttpAuthClient(createBrowserApiClient({ baseUrl: 'http://app.test/api' }));
 
 function stubFetch(response: () => Response) {
   const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(response()));
@@ -26,7 +27,7 @@ describe('httpAuthClient — calls', () => {
     const fetchMock = stubFetch(() => Response.json(ME_FIXTURE));
 
     await expect(authClient.me()).resolves.toEqual(ME_FIXTURE);
-    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://app.test/api/me'));
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual('http://app.test/api/me');
     expect(fetchMock.mock.calls[0]?.[1]?.credentials).toBe('same-origin');
   });
 
@@ -58,7 +59,7 @@ describe('httpAuthClient — calls', () => {
     const fetchMock = stubFetch(() => Response.json(ME_FIXTURE));
 
     await expect(call()).resolves.toEqual(ME_FIXTURE);
-    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL(`http://app.test/api/${path}`));
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual(`http://app.test/api/${path}`);
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('POST');
   });
 
@@ -66,14 +67,14 @@ describe('httpAuthClient — calls', () => {
     const fetchMock = stubFetch(() => new Response(null, { status: 204 }));
 
     await expect(authClient.logout()).resolves.toBeUndefined();
-    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://app.test/api/auth/logout'));
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual('http://app.test/api/auth/logout');
   });
 
   it.each([true, false])('reads whether the sign-up is open (%s)', async (open) => {
     const fetchMock = stubFetch(() => Response.json({ open }));
 
     await expect(authClient.registrationStatus()).resolves.toEqual({ open });
-    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://app.test/api/auth/registration'));
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual('http://app.test/api/auth/registration');
   });
 
   it('refuses a sign-up status of the wrong shape', async () => {
@@ -87,9 +88,7 @@ describe('httpAuthClient — calls', () => {
     const fetchMock = stubFetch(() => Response.json(levels));
 
     await expect(authClient.certificationLevels()).resolves.toEqual(levels);
-    expect(fetchMock.mock.calls[0]?.[0]).toEqual(
-      new URL('http://app.test/api/certification-levels'),
-    );
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual('http://app.test/api/certification-levels');
   });
 
   it('refuses a level list of the wrong shape', async () => {
@@ -120,7 +119,7 @@ describe('httpAuthClient — calls', () => {
     const fetchMock = stubFetch(() => new Response(null, { status: 204 }));
 
     await expect(call()).resolves.toBeUndefined();
-    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL(`http://app.test/api/${path}`));
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual(`http://app.test/api/${path}`);
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe(method);
     expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(
       body === undefined ? undefined : JSON.stringify(body),

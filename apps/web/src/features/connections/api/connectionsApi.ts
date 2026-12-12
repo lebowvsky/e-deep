@@ -18,7 +18,7 @@ import type {
   InvitePreview,
   LinkedContactRequest,
 } from '@e-deep/shared';
-import type { ApiClient, RequestOptions } from '@/shared/lib/apiClient';
+import type { ApiClient, RequestOptions } from '@e-deep/client/http';
 import {
   isArrayOf,
   isBoolean,
@@ -27,7 +27,7 @@ import {
   isOneOf,
   isRecord,
   isString,
-} from '@/shared/lib/guards';
+} from '@e-deep/client/guards';
 
 // ── Guards ─────────────────────────────────────────────────────────────────────────────────────
 

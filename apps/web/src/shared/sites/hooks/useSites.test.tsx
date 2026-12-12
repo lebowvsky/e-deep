@@ -5,9 +5,9 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { DASHBOARD_QUERY_KEY } from '@/shared/dashboard/dashboardApi';
 import { DIVE_LOG_QUERY_KEY } from '@/shared/diveLog/diveLogApi';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { ApiClientContext } from '@/shared/lib/apiClientContext';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 import { TestProviders } from '@/test/TestProviders';
 import { sitesKeys } from '../api/queryKeys';
 import { createMemorySitesRepository } from '../mocks/memorySitesRepository';
@@ -46,7 +46,7 @@ const answer = (path: string) =>
 function wrapper(get: ApiClient['get'], sitesRepository: SitesRepository) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
-      <TestProviders client={fakeApiClient({ get })} sitesRepository={sitesRepository}>
+      <TestProviders client={createFakeApiClient({ get })} sitesRepository={sitesRepository}>
         {children}
       </TestProviders>
     );
@@ -126,7 +126,7 @@ describe('useSiteCommands', () => {
     const repository = createMemorySitesRepository({ sites: SITES, log: { dives: LOG.dives } });
     const { result } = renderHook(() => useSiteCommands(), {
       wrapper: ({ children }: { children: ReactNode }) => (
-        <ApiClientContext value={fakeApiClient({})}>
+        <ApiClientContext value={createFakeApiClient({})}>
           <SitesRepositoryContext value={repository}>
             <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
           </SitesRepositoryContext>

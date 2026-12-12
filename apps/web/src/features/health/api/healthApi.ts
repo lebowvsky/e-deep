@@ -1,6 +1,6 @@
 import type { DependencyStatus, HealthResponse, HealthStatus } from '@e-deep/shared';
-import type { ApiClient, RequestOptions } from '@/shared/lib/apiClient';
-import { isOneOf, isRecord } from '@/shared/lib/guards';
+import type { ApiClient, RequestOptions } from '@e-deep/client/http';
+import { isOneOf, isRecord } from '@e-deep/client/guards';
 
 const HEALTH_STATUSES = ['ok', 'degraded'] as const satisfies readonly HealthStatus[];
 const DEPENDENCY_STATUSES = ['up', 'down'] as const satisfies readonly DependencyStatus[];

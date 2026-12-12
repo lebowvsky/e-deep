@@ -6,7 +6,7 @@ import { createFakeAuthClient } from '@/shared/session/mocks/fakeAuthClient';
 import { ME_FIXTURE, NEW_ACCOUNT_FIXTURE } from '@/shared/session/mocks/me';
 import { PUBLIC_SESSION_PROBE_TIMEOUT_MS } from '@/shared/session/lib/redirectIfAuthenticated';
 import { createTestAppRouter } from '@/test/appRouter';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 import { TestProviders } from '@/test/TestProviders';
 import { renderPublicRoute, type RenderPublicRouteOptions } from '@/test/renderPublicRoute';
 
@@ -134,7 +134,7 @@ describe('/logout visited', () => {
     const { router, queryClient, authServices } = createTestAppRouter('/logout', { authClient });
     render(
       <TestProviders
-        client={fakeApiClient({})}
+        client={createFakeApiClient({})}
         queryClient={queryClient}
         authServices={authServices}
       >

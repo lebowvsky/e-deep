@@ -1,6 +1,6 @@
 import type { BuddyListItem, ConnectionView } from '@e-deep/shared';
 import { useId, useState } from 'react';
-import { isApiHttpError } from '@/shared/lib/apiClient';
+import { isApiHttpError } from '@e-deep/client/http';
 import { matchesText, foldText } from '@/shared/lib/textMatch';
 import { Combobox } from '@/shared/ui/Combobox';
 import { FormField } from '@/shared/ui/FormField';

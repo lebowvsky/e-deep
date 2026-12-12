@@ -23,6 +23,20 @@ describe('parseApiBaseUrl', () => {
     },
   );
 
+  it.each([
+    [' https://api.example.test/api ', 'https://api.example.test/api'],
+    ['HTTPS://API.example.test/api', 'https://api.example.test/api'],
+  ])('normalizes the absolute URL %j', (value, expected) => {
+    expect(parseApiBaseUrl(value, origin)).toBe(expected);
+  });
+
+  it.each(['/api?x=1', '/api#top', 'https://api.example.test/api?x=1', 'https://h.test/api#top'])(
+    'refuses %j, whose query or fragment the client would put before the path',
+    (value) => {
+      expect(() => parseApiBaseUrl(value, origin)).toThrow(/query string or a fragment/);
+    },
+  );
+
   it.each(['', undefined])('defaults a missing value (%j) to /api on the front origin', (value) => {
     expect(parseApiBaseUrl(value, origin)).toBe(`${origin}/api`);
   });

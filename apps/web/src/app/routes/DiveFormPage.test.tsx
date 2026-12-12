@@ -11,11 +11,11 @@ import { mockDiveLogResponse } from '@/features/dives/mocks/diveLogResponse';
 import { createFakeDiveApi, type FakeDiveApiRequest } from '@/features/dives/mocks/fakeDiveApi';
 import { storageKeyOf } from '@/features/dives/form/draftStore';
 import { ME_FIXTURE } from '@/shared/session/mocks/me';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
-import { isRecord } from '@/shared/lib/guards';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
+import { isRecord } from '@e-deep/client/guards';
 import { createHttpSitesRepository } from '@/shared/sites/api/httpSitesRepository';
 import { ToastProvider } from '@/shared/ui/Toast';
-import { answerWith, fakeApiClient } from '@/test/fakeApiClient';
+import { answerWith, createFakeApiClient } from '@e-deep/client/testing';
 import { TestProviders } from '@/test/TestProviders';
 import { DiveFormPage, type DiveFormPageProps } from './DiveFormPage';
 
@@ -436,7 +436,7 @@ describe('DiveFormPage — edit', () => {
       },
     );
     render(
-      <TestProviders client={fakeApiClient({ get })}>
+      <TestProviders client={createFakeApiClient({ get })}>
         <RouterProvider router={router} />
       </TestProviders>,
     );

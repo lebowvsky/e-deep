@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { createApiClient, type ApiClient } from '@/shared/lib/apiClient';
+import type { ApiClient } from '@e-deep/client/http';
+import { createBrowserApiClient } from '@/shared/lib/browserApiClient';
 import { ApiClientContext } from '@/shared/lib/apiClientContext';
 import { adminMe, createFakeApiClient, httpError, networkError } from '@/test/fakeApiClient';
 import { createRoutes } from '../routes';
@@ -9,7 +10,7 @@ import { createRoutes } from '../routes';
 function renderAt(path: string, apiClient: ApiClient) {
   const router = createMemoryRouter(createRoutes({ apiClient }), { initialEntries: [path] });
   // The pages' own client (the health card): never reached by these tests.
-  const pageClient = createApiClient({ baseUrl: 'http://api.test/api' });
+  const pageClient = createBrowserApiClient({ baseUrl: 'http://api.test/api' });
   render(
     <ApiClientContext value={pageClient}>
       <RouterProvider router={router} />

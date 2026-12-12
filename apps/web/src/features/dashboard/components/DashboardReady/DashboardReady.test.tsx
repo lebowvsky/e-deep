@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { formatUtcOffset } from '@/shared/lib/format';
-import type { ApiClient } from '@/shared/lib/apiClient';
+import type { ApiClient } from '@e-deep/client/http';
 import type { MapViewProps } from '@/shared/ui/MapView';
-import { answerWith, fakeApiClient } from '@/test/fakeApiClient';
+import { answerWith, createFakeApiClient } from '@e-deep/client/testing';
 import { TestProviders } from '@/test/TestProviders';
 import { mockPayload } from '../../mocks/dashboard';
 import type { DashboardPayload } from '../../types';
@@ -44,7 +44,7 @@ const get: ApiClient['get'] = (_path, guard) =>
 
 function renderReady(data: DashboardPayload = mockPayload) {
   return render(
-    <TestProviders client={fakeApiClient({ get })}>
+    <TestProviders client={createFakeApiClient({ get })}>
       <MemoryRouter>
         <DashboardReady data={data} now={NOW} />
       </MemoryRouter>

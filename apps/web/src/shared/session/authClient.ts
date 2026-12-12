@@ -13,7 +13,7 @@ import type {
   RegisterRequest,
   RegistrationStatusResponse,
 } from '@e-deep/shared';
-import type { ApiFieldErrorCodes, RequestOptions } from '@/shared/lib/apiClient';
+import type { ApiFieldErrorCodes, RequestOptions } from '@e-deep/client/http';
 
 export interface AuthClient {
   /** `GET /api/me`. Rejects with `AuthError('unauthenticated')` without a session. */

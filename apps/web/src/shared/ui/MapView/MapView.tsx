@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom';
 import { layout, space } from '@/design/tokens';
 import { cx } from '@/shared/lib/classNames';
 import { prefersReducedMotion } from '@/shared/lib/focus';
-import { isNumber, isRecord } from '@/shared/lib/guards';
+import { isNumber, isRecord } from '@e-deep/client/guards';
 import type { GeoPoint } from '@/shared/model/geo';
 import { cameraFor, type MapViewport } from './camera';
 import { BASEMAP_STYLES, tintStyle, type MapBasemap } from './mapStyle';

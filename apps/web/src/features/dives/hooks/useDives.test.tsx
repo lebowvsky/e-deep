@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { ApiClientContext } from '@/shared/lib/apiClientContext';
 import { createQueryClient } from '@/shared/lib/queryClient';
 import { TestProviders } from '@/test/TestProviders';
@@ -12,14 +12,14 @@ import { DEFAULT_QUERY } from '../lib/query';
 import { mockDiveLogResponse, mockOwner } from '../mocks/diveLogResponse';
 import type { DivesQuery, DivesState } from '../types';
 import { useDives } from './useDives';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 
 const now = new Date(2026, 3, 10);
 
 const at = (path: string, get: ApiClient['get']) =>
   function Wrapper({ children }: { children: ReactNode }) {
     return (
-      <TestProviders client={fakeApiClient({ get })}>
+      <TestProviders client={createFakeApiClient({ get })}>
         <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
       </TestProviders>
     );
@@ -176,7 +176,7 @@ describe('useDives with the app query client', () => {
     const queryClient: QueryClient = createQueryClient();
     function Wrapper({ children }: { children: ReactNode }) {
       return (
-        <ApiClientContext value={fakeApiClient({ get })}>
+        <ApiClientContext value={createFakeApiClient({ get })}>
           <QueryClientProvider client={queryClient}>
             <MemoryRouter initialEntries={['/dives']}>{children}</MemoryRouter>
           </QueryClientProvider>

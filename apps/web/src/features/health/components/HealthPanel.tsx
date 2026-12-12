@@ -1,6 +1,6 @@
 import { Suspense, useId, useState } from 'react';
 import { useApiClient } from '@/shared/hooks/useApiClient';
-import { ApiError } from '@/shared/lib/apiClient';
+import { ApiError } from '@e-deep/client/http';
 import { createPromiseCache } from '@/shared/lib/promiseCache';
 import { Button } from '@/shared/ui/Button';
 import { ErrorBoundary, type ErrorFallbackProps } from '@/shared/ui/ErrorBoundary';

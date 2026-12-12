@@ -6,11 +6,11 @@ import { DEFAULT_QUERY } from '@/features/dives/lib/query';
 import { selectDives } from '@/features/dives/lib/selectDives';
 import { mockDiveLogResponse } from '@/features/dives/mocks/diveLogResponse';
 import { mockDives } from '@/features/dives/mocks/dives';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { TestProviders } from '@/test/TestProviders';
 import { DivesPage } from './DivesPage';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 
 function Location() {
   const { search } = useLocation();
@@ -22,7 +22,7 @@ function renderAt(
   get: ApiClient['get'] = vi.fn().mockResolvedValue(mockDiveLogResponse),
 ) {
   return render(
-    <TestProviders client={fakeApiClient({ get })}>
+    <TestProviders client={createFakeApiClient({ get })}>
       <ToastProvider>
         <MemoryRouter initialEntries={[path]}>
           <Routes>

@@ -1,8 +1,8 @@
 import type { DiveWriteResponse } from '@e-deep/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
+import { createFakeApiClient } from '@e-deep/client/testing';
 import { toSaveDiveInput } from '../form/convert';
 import { editTarget } from '../form/prefill';
 import { filledDive, validValues } from '../mocks/diveFormFixture';
@@ -52,7 +52,10 @@ const edited = () => {
 function setup(methods: Partial<ApiClient>) {
   const queryClient = new QueryClient();
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-  const saveDive = createHttpDiveRepository({ apiClient: fakeApiClient(methods), queryClient });
+  const saveDive = createHttpDiveRepository({
+    apiClient: createFakeApiClient(methods),
+    queryClient,
+  });
   return { saveDive, invalidate };
 }
 

@@ -2,7 +2,7 @@
 // repository in memory (`@/shared/sites/mocks/memorySitesRepository`) in the tests. The rules of
 // the writes (names, merge, deletion) are the API's; the commands (`siteCommands.ts`) prepare
 // them.
-import type { RequestOptions } from '@/shared/lib/apiClient';
+import type { RequestOptions } from '@e-deep/client/http';
 import type { Site, SiteDraft, SiteOrigin } from '@/shared/model/site';
 
 /** A site to create: its id is drawn by the client (D22), its origin is fixed for good. */

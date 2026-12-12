@@ -3,8 +3,8 @@
 // invitation) and the dive form (badge « E-Deep » of the dive team).
 import type { BuddyListItem, BuddyListResponse } from '@e-deep/shared';
 import { queryOptions } from '@tanstack/react-query';
-import type { ApiClient, RequestOptions } from '@/shared/lib/apiClient';
-import { isArrayOf, isNullable, isNumber, isRecord, isString } from '@/shared/lib/guards';
+import type { ApiClient, RequestOptions } from '@e-deep/client/http';
+import { isArrayOf, isNullable, isNumber, isRecord, isString } from '@e-deep/client/guards';
 
 export function isBuddyListItem(value: unknown): value is BuddyListItem {
   return (

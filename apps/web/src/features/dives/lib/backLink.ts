@@ -2,7 +2,7 @@
 //
 // The list puts its query string in the router `state` of each detail link; the detail page reads
 // it back. A direct access (bookmark, shared link) has no state: back goes to `/dives`.
-import { isRecord, isString } from '@/shared/lib/guards';
+import { isRecord, isString } from '@e-deep/client/guards';
 
 export const DIVE_LOG_PATH = '/dives';
 

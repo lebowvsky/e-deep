@@ -6,9 +6,9 @@ import { ToastProvider } from '@/shared/ui/Toast';
 import { createTestAppRouter } from '@/test/appRouter';
 import { TestProviders } from '@/test/TestProviders';
 import type { NotificationCountResponse } from '@e-deep/shared';
-import type { ApiClient } from '@/shared/lib/apiClient';
+import type { ApiClient } from '@e-deep/client/http';
 import { NOTIFICATIONS_COUNT_QUERY_KEY } from '@/shared/notifications/queryKeys';
-import { answerWith, fakeApiClient } from '@/test/fakeApiClient';
+import { answerWith, createFakeApiClient } from '@e-deep/client/testing';
 
 function renderAt(path: string) {
   const { router, queryClient, authClient } = createTestAppRouter(path);
@@ -16,7 +16,7 @@ function renderAt(path: string) {
   const get = vi.fn(() => new Promise<never>(() => undefined));
   render(
     <TestProviders
-      client={fakeApiClient({ get })}
+      client={createFakeApiClient({ get })}
       queryClient={queryClient}
       authClient={authClient}
     >
@@ -178,7 +178,7 @@ function renderWithCount(path: string, count: NotificationCountResponse) {
       : new Promise<never>(() => undefined);
   render(
     <TestProviders
-      client={fakeApiClient({ get })}
+      client={createFakeApiClient({ get })}
       queryClient={queryClient}
       authClient={authClient}
     >

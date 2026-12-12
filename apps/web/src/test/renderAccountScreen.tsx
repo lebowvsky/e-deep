@@ -7,7 +7,7 @@ import { createFakeAuthClient } from '@/shared/session/mocks/fakeAuthClient';
 import { ME_FIXTURE } from '@/shared/session/mocks/me';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { testAuthServices } from './appRouter';
-import { fakeApiClient } from './fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 import { LandingProbe } from './LandingProbe';
 import { createTestQueryClient } from './queryClient';
 import { TestProviders } from './TestProviders';
@@ -50,7 +50,7 @@ export function renderAccountScreen(
   const authServices = testAuthServices(authClient);
   render(
     <TestProviders
-      client={fakeApiClient({})}
+      client={createFakeApiClient({})}
       queryClient={queryClient}
       me={session}
       authServices={authServices}

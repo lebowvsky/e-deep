@@ -1,4 +1,4 @@
-import { ApiError } from '@/shared/lib/apiClient';
+import { ApiError } from '@e-deep/client/http';
 import type { SessionErrorKind } from '@/shared/lib/queryClient';
 import { isAuthFailure } from '../authClient';
 

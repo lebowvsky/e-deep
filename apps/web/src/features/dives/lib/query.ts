@@ -1,5 +1,5 @@
 // DivesQuery ⇄ URL search params. Defaults are left out of the URL; invalid values are ignored.
-import { isOneOf } from '@/shared/lib/guards';
+import { isOneOf } from '@e-deep/client/guards';
 import {
   DEPTH_SCALE_MAX,
   DIVES_SORTS,

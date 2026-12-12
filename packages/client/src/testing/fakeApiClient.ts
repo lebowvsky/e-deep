@@ -1,4 +1,4 @@
-import type { ApiClient, TypeGuard } from '@/shared/lib/apiClient';
+import type { ApiClient, TypeGuard } from '../http/apiClient';
 
 /** `body` as the client would give it: checked by `guard`, rejected when it does not match. */
 export function answerWith<T>(body: unknown, guard: TypeGuard<T>): Promise<T> {
@@ -11,7 +11,7 @@ export function answerWith<T>(body: unknown, guard: TypeGuard<T>): Promise<T> {
  * A fake API client for the tests: the methods given, the others rejecting (a test that only
  * reads never writes by accident).
  */
-export function fakeApiClient(methods: Partial<ApiClient>): ApiClient {
+export function createFakeApiClient(methods: Partial<ApiClient> = {}): ApiClient {
   const unexpected = (method: string) => (path: string) =>
     Promise.reject(new Error(`Unexpected ${method} ${path}`));
   return {

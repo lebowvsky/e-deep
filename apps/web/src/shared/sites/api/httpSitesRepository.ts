@@ -5,7 +5,7 @@
 // is drawn anew for every creation (`useSiteCommands`), so a conflict cannot be an earlier attempt
 // of this one; it rejects like any other failure.
 import type { SiteCreateRequest, SiteMergeRequest } from '@e-deep/shared';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
 import type { SitesRepository } from '../repository/sitesRepository';
 import { isSiteListResponse, isSiteResponse, toSite, toSiteWriteRequest } from './siteContract';
 

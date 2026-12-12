@@ -1,5 +1,5 @@
 import { MutationCache, QueryCache, QueryClient, type QueryKey } from '@tanstack/react-query';
-import { ApiError } from './apiClient';
+import { ApiError } from '@e-deep/client/http';
 
 /** One retry at most: the API client already waits up to its own timeout on each attempt. */
 const MAX_RETRIES = 1;

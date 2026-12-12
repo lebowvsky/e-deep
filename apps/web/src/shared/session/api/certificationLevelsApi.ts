@@ -2,7 +2,7 @@
 // boundary. Reference data, the same for every diver: cached for the session.
 import type { CertificationLevelListResponse, CertificationLevelOption } from '@e-deep/shared';
 import { queryOptions } from '@tanstack/react-query';
-import { isArrayOf, isRecord, isString } from '@/shared/lib/guards';
+import { isArrayOf, isRecord, isString } from '@e-deep/client/guards';
 import type { AuthClient } from '../authClient';
 
 function isLevelOption(value: unknown): value is CertificationLevelOption {

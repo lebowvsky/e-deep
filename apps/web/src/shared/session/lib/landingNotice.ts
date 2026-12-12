@@ -1,4 +1,4 @@
-import { isRecord } from '@/shared/lib/guards';
+import { isRecord } from '@e-deep/client/guards';
 
 /** What the landing page says on arrival after the session ended on purpose. */
 export type LandingNotice = 'account-deleted';

@@ -1,6 +1,6 @@
 import { Navigate, useLocation, useNavigate, useRouteError } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { isApiHttpError } from '@/shared/lib/apiClient';
+import { isApiHttpError } from '@e-deep/client/http';
 import { FORBIDDEN_PATH, loginPath } from '../access-control/safeNext';
 
 /**

@@ -5,7 +5,7 @@ import { sessionKeys } from '@/shared/session/api/meApi';
 import type { AuthClient } from '@/shared/session/authClient';
 import { createAuthBroadcast } from '@/shared/session/lib/authBroadcast';
 import { createFakeAuthClient } from '@/shared/session/mocks/fakeAuthClient';
-import { fakeApiClient } from './fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 import { EmailHolder, type EmailProps } from './EmailHolder';
 import { createTestQueryClient } from './queryClient';
 import { TestProviders } from './TestProviders';
@@ -50,7 +50,7 @@ export function renderAuthForm(
   );
   render(
     <TestProviders
-      client={fakeApiClient({})}
+      client={createFakeApiClient({})}
       queryClient={queryClient}
       me={null}
       authServices={{

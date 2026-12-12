@@ -4,12 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { MOCK_SHARES } from '@/features/shares/mocks/shares';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { createMemorySitesRepository } from '@/shared/sites/mocks/memorySitesRepository';
 import { MOCK_SITES } from '@/shared/sites/mocks/sites';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { createTestAppRouter } from '@/test/appRouter';
-import { answerWith, fakeApiClient } from '@/test/fakeApiClient';
+import { answerWith, createFakeApiClient } from '@e-deep/client/testing';
 import { TestProviders } from '@/test/TestProviders';
 
 interface Served {
@@ -32,7 +32,7 @@ function renderNotifications(
   };
   render(
     <TestProviders
-      client={fakeApiClient({ get, ...methods })}
+      client={createFakeApiClient({ get, ...methods })}
       // The Revellata is one of mine; the Grand Congloué is not.
       sitesRepository={createMemorySitesRepository({ sites: [MOCK_SITES.revellata] })}
       queryClient={queryClient}

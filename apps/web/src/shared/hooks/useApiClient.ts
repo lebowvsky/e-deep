@@ -1,5 +1,5 @@
 import { use } from 'react';
-import type { ApiClient } from '@/shared/lib/apiClient';
+import type { ApiClient } from '@e-deep/client/http';
 import { ApiClientContext } from '@/shared/lib/apiClientContext';
 
 export function useApiClient(): ApiClient {

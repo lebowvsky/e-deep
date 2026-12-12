@@ -17,7 +17,7 @@ import {
   isPositionPair,
   isRecord,
   isString,
-} from '@/shared/lib/guards';
+} from '@e-deep/client/guards';
 import { SITE_TYPES } from '@/shared/model/site';
 import {
   CURRENT_STRENGTHS,

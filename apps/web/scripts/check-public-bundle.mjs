@@ -13,7 +13,10 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
 
-/** Source modules (of `src/`) the public pages may load. Anything else of `src/` fails. */
+/**
+ * Source modules (of `src/` and of the workspace packages) the public pages may load. Anything
+ * else of `src/` or `packages/` fails.
+ */
 const PUBLIC_MODULES = [
   /^src\/main\.tsx$/,
   /^src\/app\/(App|appSession|logoutRoute|providers|router|routes|services|sessionNavigation)\.tsx?$/,
@@ -36,20 +39,35 @@ const PUBLIC_MODULES = [
   /^src\/shared\/session\/(api|lib|hooks)\//,
   /^src\/shared\/session\/(authClient|authServices)\.ts$/,
   /^src\/shared\/hooks\/useMediaQuery\.ts$/,
-  /^src\/shared\/lib\/(apiBaseUrl|apiClient|apiClientContext|classNames|env|format|guards|queryClient)\.ts$/,
+  /^src\/shared\/lib\/(apiBaseUrl|apiClientContext|browserApiClient|classNames|env|format|queryClient)\.ts$/,
   /^src\/shared\/ui\/(Brand|Button|Card|Checkbox|FormField|Icon|IconButton|Overline|ResponsiveText|TextInput|Toast)\//,
+  // The HTTP transport and response guards of the workspace package (D47).
+  /^packages\/client\/src\/(http|guards)\//,
 ];
 
 /** Dependencies the public pages must not load either. */
 const FORBIDDEN_PACKAGES = [/node_modules\/.*maplibre-gl\//];
 
 /** Dev-only modules (`?state=` forcing, fixtures): never in a production build. */
-const DEV_ONLY = [/\/mocks\//, /\/devState\.ts$/, /\/fakeAuthClient\.ts$/, /\/lazyAuthClient\.ts$/];
+const DEV_ONLY = [
+  /\/mocks\//,
+  // The fakes of the client package, for the tests only.
+  // Unanchored: also caught if the package were ever resolved through `node_modules/@e-deep/client`.
+  /\/client\/src\/testing\//,
+  /\/devState\.ts$/,
+  /\/fakeAuthClient\.ts$/,
+  /\/lazyAuthClient\.ts$/,
+];
 
 const STATIC_IMPORT = /(?:^|[;\n}])\s*import\s*(?:[^'"]*?from\s*)?["']\.\/([^"']+\.js)["']/g;
 
-/** `…/apps/web/src/app/App.tsx` → `src/app/App.tsx`; packages keep their `node_modules/` path. */
-const shortPath = (source) => source.replace(/^.*?(src\/|node_modules\/)/, '$1');
+/**
+ * `…/apps/web/src/app/App.tsx` → `src/app/App.tsx`; a workspace package keeps its folder
+ * (`…/packages/client/src/http/apiClient.ts` → `packages/client/src/http/apiClient.ts`), so that it
+ * is never taken for the web's own `src/`; dependencies keep their `node_modules/` path.
+ */
+const shortPath = (source) =>
+  source.replace(/^.*?(packages\/[^/]+\/src\/|src\/|node_modules\/)/, '$1');
 
 const outDir = mkdtempSync(join(tmpdir(), 'e-deep-public-bundle-'));
 try {
@@ -75,7 +93,8 @@ try {
     gzipBytes += gzipSync(readFileSync(join(outDir, chunk))).length;
     for (const source of sourcesOf(chunk)) {
       const isAppModule =
-        source.startsWith('src/') && !PUBLIC_MODULES.some((pattern) => pattern.test(source));
+        (source.startsWith('src/') || source.startsWith('packages/')) &&
+        !PUBLIC_MODULES.some((pattern) => pattern.test(source));
       const isForbiddenPackage = FORBIDDEN_PACKAGES.some((pattern) => pattern.test(source));
       if (isAppModule || isForbiddenPackage) violations.push(`public ${chunk}: ${source}`);
     }

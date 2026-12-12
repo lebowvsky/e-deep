@@ -1,6 +1,7 @@
 import type { AdminMeResponse, StaffRole } from '@e-deep/shared';
+import { ApiError, type ApiClient, type TypeGuard } from '@e-deep/client/http';
+import { createFakeApiClient as createStrictFakeApiClient } from '@e-deep/client/testing';
 import { vi } from 'vitest';
-import { ApiError, type ApiClient, type TypeGuard } from '@/shared/lib/apiClient';
 
 /**
  * An `ApiClient` over mocks: each test says what the calls resolve or reject with. Answers still
@@ -17,11 +18,12 @@ export function createFakeApiClient() {
     return data;
   }
 
-  const apiClient: ApiClient = {
+  // The admin only reads and posts: any other method rejects (`@e-deep/client/testing`).
+  const apiClient: ApiClient = createStrictFakeApiClient({
     get: (path, guard) => checked(get(path), guard),
     post: (path, body, guard) => checked(post(path, body), guard),
     postNoContent: (path, body) => postNoContent(path, body),
-  };
+  });
   return { apiClient, get, post, postNoContent };
 }
 

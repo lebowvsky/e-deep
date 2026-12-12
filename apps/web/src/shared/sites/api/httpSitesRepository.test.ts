@@ -1,6 +1,7 @@
 import type { SiteResponse } from '@e-deep/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, createApiClient } from '@/shared/lib/apiClient';
+import { ApiError } from '@e-deep/client/http';
+import { createBrowserApiClient } from '@/shared/lib/browserApiClient';
 import type { SiteDraft } from '@/shared/model/site';
 import { createHttpSitesRepository } from './httpSitesRepository';
 import { isSiteResponse, splitPlaceLabel, toSite } from './siteContract';
@@ -53,7 +54,9 @@ function stubFetch(...responses: Response[]) {
 const error = (status: number, code: string) =>
   Response.json({ statusCode: status, code }, { status });
 
-const repository = createHttpSitesRepository(createApiClient({ baseUrl: 'http://api.test/api' }));
+const repository = createHttpSitesRepository(
+  createBrowserApiClient({ baseUrl: 'http://api.test/api' }),
+);
 
 describe('createHttpSitesRepository — reads', () => {
   it('lists the sites, with the label of their place and what they store (D-32)', async () => {

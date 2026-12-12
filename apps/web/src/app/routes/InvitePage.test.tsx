@@ -9,10 +9,10 @@ import {
   MOCK_CONNECTIONS,
   MOCK_INVITE_URL,
 } from '@/features/connections/mocks/connections';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { createTestAppRouter } from '@/test/appRouter';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 import { TestProviders } from '@/test/TestProviders';
 
 type Answers = Record<string, () => Promise<unknown>>;
@@ -52,7 +52,7 @@ const preview =
 describe('/invite/:token', () => {
   it('asks to confirm the connection, with the session in the footer', async () => {
     const get = getOf({ 'invites/tok': preview('none') });
-    renderInvite(fakeApiClient({ get }));
+    renderInvite(createFakeApiClient({ get }));
 
     expect(
       await screen.findByRole('heading', { name: 'Te connecter avec Lucas Bernard ?' }),
@@ -68,7 +68,7 @@ describe('/invite/:token', () => {
     const get = getOf({
       'invites/tok': () => Promise.reject(new ApiError('http', '404', { status: 404 })),
     });
-    renderInvite(fakeApiClient({ get }));
+    renderInvite(createFakeApiClient({ get }));
 
     expect(
       await screen.findByRole('heading', { name: 'Ce lien d’invitation n’est pas valide' }),
@@ -83,7 +83,7 @@ describe('/invite/:token', () => {
           new ApiError('http', '429', { status: 429, code: 'too-many-attempts', retryAfterS: 60 }),
         ),
     });
-    renderInvite(fakeApiClient({ get }));
+    renderInvite(createFakeApiClient({ get }));
 
     expect(await screen.findByRole('heading', { name: 'Trop de tentatives' })).toBeTruthy();
     expect(screen.getByText('Réessaie dans quelques minutes.')).toBeTruthy();
@@ -94,7 +94,7 @@ describe('/invite/:token', () => {
       .fn<() => Promise<unknown>>()
       .mockRejectedValueOnce(new ApiError('network', 'down'))
       .mockImplementation(preview('none'));
-    renderInvite(fakeApiClient({ get: getOf({ 'invites/tok': answer }) }));
+    renderInvite(createFakeApiClient({ get: getOf({ 'invites/tok': answer }) }));
 
     await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }));
 
@@ -105,7 +105,7 @@ describe('/invite/:token', () => {
 
   it('says since when two divers are already connected', async () => {
     const get = getOf({ 'invites/tok': preview('accepted') });
-    renderInvite(fakeApiClient({ get }));
+    renderInvite(createFakeApiClient({ get }));
 
     expect(await screen.findByRole('heading', { name: 'Vous êtes déjà connectés' })).toBeTruthy();
     expect(
@@ -138,7 +138,7 @@ describe('/invite/:token', () => {
       lastName: 'Bernard',
       linkedDiverId: LUCAS.id,
     });
-    const { router, queryClient } = renderInvite(fakeApiClient({ get, post, put }));
+    const { router, queryClient } = renderInvite(createFakeApiClient({ get, post, put }));
 
     await userEvent.click(await screen.findByRole('button', { name: 'Confirmer la connexion' }));
 
@@ -175,7 +175,7 @@ describe('/invite/:token', () => {
   ])('focuses and announces a failed confirmation (%s)', async (error, outcome) => {
     const get = getOf({ 'invites/tok': preview('none') });
     const post = vi.fn().mockRejectedValue(error);
-    renderInvite(fakeApiClient({ get, post }));
+    renderInvite(createFakeApiClient({ get, post }));
 
     await userEvent.click(await screen.findByRole('button', { name: 'Confirmer la connexion' }));
 
@@ -200,7 +200,7 @@ describe('/invite/:token', () => {
         lastName: 'Marchand',
         linkedDiverId: ELISE.id,
       });
-    renderInvite(fakeApiClient({ get, post }));
+    renderInvite(createFakeApiClient({ get, post }));
 
     await userEvent.click(await screen.findByRole('button', { name: 'Confirmer la connexion' }));
     await userEvent.click(
@@ -216,7 +216,7 @@ describe('/invite/:token', () => {
 
   it('signs out to sign in with another account, the invitation as next', async () => {
     const get = getOf({ 'invites/tok': preview('none') });
-    const { router } = renderInvite(fakeApiClient({ get }));
+    const { router } = renderInvite(createFakeApiClient({ get }));
 
     await userEvent.click(await screen.findByRole('button', { name: 'Changer de compte' }));
 
@@ -230,7 +230,7 @@ describe('/invite/:token', () => {
     const { router, queryClient } = createTestAppRouter('/invite/tok', { authClient });
     render(
       <TestProviders
-        client={fakeApiClient({})}
+        client={createFakeApiClient({})}
         me={null}
         queryClient={queryClient}
         authClient={authClient}

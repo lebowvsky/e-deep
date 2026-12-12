@@ -9,7 +9,7 @@ import type {
   DiveSummary,
 } from '@e-deep/shared';
 import { isBuddyRef, isDiveSummary } from '@/shared/diveLog/diveLogApi';
-import { ApiError, type ApiClient, type RequestOptions } from '@/shared/lib/apiClient';
+import { ApiError, type ApiClient, type RequestOptions } from '@e-deep/client/http';
 import { formatInitials, placeLabel } from '@/shared/lib/format';
 import {
   isArrayOf,
@@ -21,7 +21,7 @@ import {
   isPositionPair,
   isRecord,
   isString,
-} from '@/shared/lib/guards';
+} from '@e-deep/client/guards';
 import type { DiveMember } from '@/shared/model/dive';
 import { toGeoPoint } from '@/shared/model/geo';
 import { avatarColorOf } from '@/shared/lib/avatarColor';

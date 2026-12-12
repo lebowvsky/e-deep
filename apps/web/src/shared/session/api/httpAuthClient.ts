@@ -8,7 +8,7 @@ import type {
   OnboardingRequest,
   RegisterRequest,
 } from '@e-deep/shared';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { AuthError, type AuthClient, type AuthFailure } from '../authClient';
 import { isCertificationLevelListResponse } from './certificationLevelsApi';
 import { isMeResponse } from './meApi';

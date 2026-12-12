@@ -1,4 +1,5 @@
-import { isArrayOf, isRecord, isString } from './guards';
+import { isArrayOf, isRecord, isString } from '../guards/guards';
+import { runtimeTimers, type AbortControllerLike, type AbortSignalLike } from './platform';
 
 /** Runtime check that turns an unknown response body into a typed value. */
 export type TypeGuard<T> = (value: unknown) => value is T;
@@ -52,9 +53,17 @@ export function isApiHttpError(error: unknown, status: number, code?: string): e
   );
 }
 
+/** What a `401` / `403` tells about the session: signed out, or a role that is not enough. */
+export type SessionEvent = 'unauthenticated' | 'forbidden';
+
 export interface RequestOptions {
-  /** Lets the caller cancel the request (e.g. on unmount). */
-  signal?: AbortSignal;
+  /** Lets the caller cancel the request (e.g. on unmount, or a navigation interrupted). */
+  signal?: AbortSignalLike | undefined;
+}
+
+export interface DeleteOptions extends RequestOptions {
+  /** A JSON body, for the rare deletions that need one (the password of `DELETE /api/me`). */
+  body?: unknown;
 }
 
 export interface ApiClient {
@@ -71,20 +80,62 @@ export interface ApiClient {
   delete(path: string, options?: DeleteOptions): Promise<void>;
 }
 
-export interface DeleteOptions extends RequestOptions {
-  /** A JSON body, for the rare deletions that need one (the password of `DELETE /api/me`). */
-  body?: unknown;
+/**
+ * How the client proves the session (D48): the cookie of the front's own origin (web, admin, D34),
+ * or an opaque token in `Authorization` with no cookie at all (mobile, D51).
+ */
+export type ApiAuth = { kind: 'same-origin-cookie' } | { kind: 'bearer'; token: string };
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+/** The `init` the client gives `fetch`: a subset of the browser's `RequestInit`. */
+export interface FetchInit<Signal extends AbortSignalLike> {
+  method: HttpMethod;
+  headers: Record<string, string>;
+  body?: string;
+  credentials: 'same-origin' | 'omit';
+  signal: Signal;
 }
 
-export interface ApiClientConfig {
+/** The members of a `fetch` response the client reads. */
+export interface FetchResponse {
+  readonly ok: boolean;
+  readonly status: number;
+  readonly headers: { get(name: string): string | null };
+  json(): Promise<unknown>;
+}
+
+/** The runtime's `fetch`, as the client calls it. */
+export type FetchLike<Signal extends AbortSignalLike> = (
+  url: string,
+  init: FetchInit<Signal>,
+) => Promise<FetchResponse>;
+
+export interface ApiClientConfig<Signal extends AbortSignalLike> {
+  /** Absolute http(s) URL of the API (`https://edeep-diving.com/api`). */
   baseUrl: string;
+  auth: ApiAuth;
+  /**
+   * The runtime's `fetch`, injected (D48). Wrap it in an arrow (`(url, init) => fetch(url, init)`):
+   * a browser refuses a `fetch` called as a method of another object.
+   */
+  fetch: FetchLike<Signal>;
+  /** A new `AbortController` of the runtime, whose signal its `fetch` accepts. */
+  createAbortController: () => AbortControllerLike<Signal>;
   /** Maximum duration of a request before it fails with a `timeout` error. */
   timeoutMs?: number;
+  /**
+   * Called on any `401` / `403`, before the call rejects. The call is never retried. Left out by
+   * the clients that handle these statuses themselves (session loaders, login forms, the web's
+   * query cache).
+   */
+  onSessionError?: (event: SessionEvent) => void;
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
-type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+/** An absolute http(s) URL, without query nor fragment: the only base the client accepts. */
+const BASE_URL = /^https?:\/\/[^/?#\s]+(?:\/[^?#\s]*)?$/i;
 
 /** What an error body may tell (D-26); anything else in it is ignored. */
 interface ApiErrorBody {
@@ -135,66 +186,116 @@ export function parseRetryAfter(
   return Math.min(seconds, MAX_RETRY_AFTER_S);
 }
 
-function retryAfterOf(response: Response): { retryAfterS?: number } {
+function retryAfterOf(response: FetchResponse): { retryAfterS?: number } {
   const retryAfterS = parseRetryAfter(response.headers.get('Retry-After'));
   return retryAfterS === undefined ? {} : { retryAfterS };
 }
 
 /** The JSON body of a failed response, `undefined` when there is none or it is not JSON. */
-async function errorBodyOf(response: Response): Promise<unknown> {
+async function errorBodyOf(response: FetchResponse): Promise<unknown> {
   try {
-    return (await response.json()) as unknown;
+    return await response.json();
   } catch {
     // An error page of a proxy, an empty body: the status alone describes the failure.
     return undefined;
   }
 }
 
+const SESSION_EVENTS: Partial<Record<number, SessionEvent>> = {
+  401: 'unauthenticated',
+  403: 'forbidden',
+};
+
+/** A `.` or `..` segment, plain or percent-encoded: `fetch` resolves it, out of the API path. */
+const DOT_SEGMENT = /^(?:\.|%2e){1,2}$/i;
+
 /**
- * Minimal JSON client over native `fetch`: timeout, HTTP errors (with the code and field errors
- * of their body) and body validation at the boundary.
+ * Refuses a path with a dot segment: `dives/${encodeURIComponent('..')}/x` would reach `/api/x`,
+ * since `fetch` normalizes `..` (and `\`, a separator for http URLs). A programming error, not an
+ * API failure: the path is never repeated, it may carry an identifier.
  */
-export function createApiClient({
+function assertNoDotSegment(path: string): void {
+  const pathname = path.split(/[?#]/, 1)[0] ?? '';
+  if (pathname.split(/[/\\]/).some((segment) => DOT_SEGMENT.test(segment))) {
+    throw new Error('An API path must not contain a "." or ".." segment.');
+  }
+}
+
+/** The request path without its query string: what an error message may name. */
+const pathnameOf = (path: string): string => `/${path.split(/[?#]/, 1)[0] ?? ''}`;
+
+/**
+ * Minimal JSON client over an injected `fetch`: timeout, the session (cookie or Bearer), HTTP
+ * errors (with the code, field errors and `Retry-After` of their response) and body validation
+ * at the boundary.
+ *
+ * @throws Error when `baseUrl` is not an absolute http(s) URL.
+ */
+export function createApiClient<Signal extends AbortSignalLike>({
   baseUrl,
+  auth,
+  fetch,
+  createAbortController,
   timeoutMs = DEFAULT_TIMEOUT_MS,
-}: ApiClientConfig): ApiClient {
-  // A trailing slash makes `new URL('health', base)` append instead of replacing the last segment.
+  onSessionError,
+}: ApiClientConfig<Signal>): ApiClient {
+  if (!BASE_URL.test(baseUrl)) {
+    // The value is never repeated: it comes from the configuration.
+    throw new Error('The API base URL must be an absolute http(s) URL.');
+  }
+  // A path is appended to the base, never resolved against it, and has no dot segment
+  // (`assertNoDotSegment`): no path can leave the API.
   const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+  const authHeaders: Record<string, string> =
+    auth.kind === 'bearer' ? { Authorization: `Bearer ${auth.token}` } : {};
+  // The cookie of the front's origin (D33, D34), or none at all next to a Bearer (D52).
+  const credentials = auth.kind === 'bearer' ? 'omit' : 'same-origin';
+
+  function initOf(method: HttpMethod, body: unknown, signal: Signal): FetchInit<Signal> {
+    const headers = { Accept: 'application/json', ...authHeaders };
+    return body === undefined
+      ? { method, headers, credentials, signal }
+      : {
+          method,
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          credentials,
+          signal,
+        };
+  }
 
   /**
    * Sends the request and settles the failures (timeout, network, HTTP status); `read` turns the
    * successful response into the result, before the timer stops.
    */
   async function send<T>(
-    method: Method,
+    method: HttpMethod,
     path: string,
-    read: (response: Response, url: URL) => Promise<T>,
+    read: (response: FetchResponse, path: string) => Promise<T>,
     { body, signal: callerSignal }: RequestOptions & { body?: unknown } = {},
   ): Promise<T> {
-    const url = new URL(path.replace(/^\/+/, ''), base);
-    // A timer of the page rather than `AbortSignal.timeout`: cleared once the request settles.
-    const timeout = new AbortController();
-    const timer = setTimeout(() => timeout.abort(), timeoutMs);
-    const timeoutSignal = timeout.signal;
-    const signal = callerSignal ? AbortSignal.any([callerSignal, timeoutSignal]) : timeoutSignal;
-    try {
-      // The session cookie (D33) goes with every call: the API is on the front's origin (D34).
-      const init: RequestInit =
-        body === undefined
-          ? { method, headers: { Accept: 'application/json' }, credentials: 'same-origin', signal }
-          : {
-              method,
-              headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-              body: JSON.stringify(body),
-              credentials: 'same-origin',
-              signal,
-            };
+    const relativePath = path.replace(/^\/+/, '');
+    assertNoDotSegment(relativePath);
+    const timers = runtimeTimers();
+    // One controller aborts the request, for the timeout as for the caller: `AbortSignal.any` is
+    // not available everywhere (Hermes).
+    const controller = createAbortController();
+    let timedOut = false;
+    const timer = timers.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+    // The caller's reason goes with the abort, as `AbortSignal.any` would carry it.
+    const abortForCaller = () => controller.abort(callerSignal?.reason);
+    if (callerSignal?.aborted) abortForCaller();
+    else callerSignal?.addEventListener('abort', abortForCaller);
 
-      let response: Response;
+    try {
+      let response: FetchResponse;
       try {
-        response = await fetch(url, init);
+        response = await fetch(`${base}${relativePath}`, initOf(method, body, controller.signal));
       } catch (error) {
-        if (timeoutSignal.aborted) {
+        if (timedOut) {
           throw new ApiError('timeout', `The API did not answer within ${timeoutMs} ms.`, {
             cause: error,
           });
@@ -207,23 +308,27 @@ export function createApiClient({
       }
 
       if (!response.ok) {
-        throw new ApiError('http', `The API answered with HTTP ${response.status}.`, {
+        const error = new ApiError('http', `The API answered with HTTP ${response.status}.`, {
           status: response.status,
           ...readErrorBody(await errorBodyOf(response)),
           ...retryAfterOf(response),
         });
+        const sessionEvent = SESSION_EVENTS[response.status];
+        if (sessionEvent !== undefined) onSessionError?.(sessionEvent);
+        throw error;
       }
 
-      return await read(response, url);
+      return await read(response, relativePath);
     } finally {
-      clearTimeout(timer);
+      timers.clearTimeout(timer);
+      callerSignal?.removeEventListener('abort', abortForCaller);
     }
   }
 
   /** The JSON body of a successful response, checked by `guard`. */
   const readBody =
     <T>(guard: TypeGuard<T>) =>
-    async (response: Response, url: URL): Promise<T> => {
+    async (response: FetchResponse, path: string): Promise<T> => {
       let data: unknown;
       try {
         data = await response.json();
@@ -234,7 +339,10 @@ export function createApiClient({
       }
 
       if (!guard(data)) {
-        throw new ApiError('invalid-response', `Unexpected response shape for ${url.pathname}.`);
+        throw new ApiError(
+          'invalid-response',
+          `Unexpected response shape for ${pathnameOf(path)}.`,
+        );
       }
       return data;
     };
