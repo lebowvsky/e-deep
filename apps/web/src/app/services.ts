@@ -2,7 +2,7 @@
 // tests build their own (`@/test/TestProviders`, `createRoutes`) and never import this module.
 import { createBrowserRouter } from 'react-router';
 import { appConfig as productConfig } from '@/shared/config/app';
-import { createApiClient } from '@/shared/lib/apiClient';
+import { createBrowserApiClient } from '@/shared/lib/browserApiClient';
 import { env } from '@/shared/lib/env';
 import { createHttpAuthClient } from '@/shared/session/api/httpAuthClient';
 import { createAuthBroadcast } from '@/shared/session/lib/authBroadcast';
@@ -11,7 +11,7 @@ import { devAuthOptions } from './devState';
 import { lazyAuthClient } from './lazyAuthClient';
 import { createRoutes } from './routes';
 
-export const apiClient = createApiClient({ baseUrl: env.apiBaseUrl });
+export const apiClient = createBrowserApiClient({ baseUrl: env.apiBaseUrl });
 
 /**
  * Development only: a page opened with `?state=…` (comparison with the mockups, screenshots) gets

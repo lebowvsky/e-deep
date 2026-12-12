@@ -5,12 +5,12 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { BUDDIES_QUERY_KEY } from '@/shared/buddies/api/buddiesApi';
 import { DIVE_LOG_QUERY_KEY } from '@/shared/diveLog/diveLogApi';
-import type { ApiClient } from '@/shared/lib/apiClient';
+import type { ApiClient } from '@e-deep/client/http';
 import { ApiClientContext } from '@/shared/lib/apiClientContext';
 import { NOTIFICATIONS_COUNT_QUERY_KEY } from '@/shared/notifications/queryKeys';
 import { sessionKeys } from '@/shared/session/api/meApi';
 import { ME_FIXTURE } from '@/shared/session/mocks/me';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 import { createTestQueryClient } from '@/test/queryClient';
 import { connectionsKeys } from '../api/queryKeys';
 import { MOCK_BLOCKED, MOCK_BUDDIES, MOCK_CONNECTIONS } from '../mocks/connections';
@@ -47,7 +47,7 @@ const noContent = () => Promise.resolve();
 describe('useConnectionActions', () => {
   it('refreshes the lists and the bell after a request accepted', async () => {
     const post = vi.fn().mockResolvedValue(MOCK_CONNECTIONS.received[0]);
-    const { wrapper, isStale } = setup(fakeApiClient({ post }));
+    const { wrapper, isStale } = setup(createFakeApiClient({ post }));
     const { result } = renderHook(() => useAcceptRequest(), { wrapper });
 
     await act(() => result.current.mutateAsync('d-rp'));
@@ -60,7 +60,7 @@ describe('useConnectionActions', () => {
 
   it('drops the diver at once after a removal, then refreshes the lists and the contacts', async () => {
     const remove = vi.fn(noContent);
-    const { queryClient, wrapper, isStale } = setup(fakeApiClient({ delete: remove }));
+    const { queryClient, wrapper, isStale } = setup(createFakeApiClient({ delete: remove }));
     const { result } = renderHook(() => useRemoveConnection(), { wrapper });
 
     await act(() => result.current.mutateAsync('d-lb'));
@@ -81,7 +81,7 @@ describe('useConnectionActions', () => {
 
   it('refreshes the blocks too after a block', async () => {
     const postNoContent = vi.fn(noContent);
-    const { wrapper, isStale } = setup(fakeApiClient({ postNoContent }));
+    const { wrapper, isStale } = setup(createFakeApiClient({ postNoContent }));
     const { result } = renderHook(() => useBlockDiver(), { wrapper });
 
     await act(() => result.current.mutateAsync('d-em'));
@@ -94,7 +94,7 @@ describe('useConnectionActions', () => {
 
   it('refreshes the contacts and the dive log after a link, not the bell', async () => {
     const put = vi.fn().mockResolvedValue(CONTACT);
-    const { wrapper, isStale } = setup(fakeApiClient({ put }));
+    const { wrapper, isStale } = setup(createFakeApiClient({ put }));
     const { result } = renderHook(() => useLinkContact(), { wrapper });
 
     await act(() => result.current.mutateAsync({ buddyId: 'b-em', diverId: 'd-em' }));
@@ -112,7 +112,7 @@ describe('useConnectionActions', () => {
 
   it('unlinks the previous contact before linking another one (one contact per connection)', async () => {
     const put = vi.fn().mockResolvedValue(CONTACT);
-    const { wrapper } = setup(fakeApiClient({ put }));
+    const { wrapper } = setup(createFakeApiClient({ put }));
     const { result } = renderHook(() => useLinkContact(), { wrapper });
 
     await act(() =>
@@ -131,7 +131,7 @@ describe('useConnectionActions', () => {
       .mockResolvedValueOnce({ ...CONTACT, linkedDiverId: null })
       .mockRejectedValueOnce(new Error('refused'))
       .mockResolvedValueOnce(CONTACT);
-    const { wrapper } = setup(fakeApiClient({ put }));
+    const { wrapper } = setup(createFakeApiClient({ put }));
     const { result } = renderHook(() => useLinkContact(), { wrapper });
 
     await expect(
@@ -144,7 +144,7 @@ describe('useConnectionActions', () => {
 
   it('writes the stored pseudo into /me', async () => {
     const put = vi.fn().mockResolvedValue({ handle: 'marine_rsu', discoverable: true });
-    const { queryClient, wrapper } = setup(fakeApiClient({ put }));
+    const { queryClient, wrapper } = setup(createFakeApiClient({ put }));
     const { result } = renderHook(() => useSaveHandle(), { wrapper });
 
     await act(() => result.current.mutateAsync({ handle: 'marine_rsu', discoverable: true }));

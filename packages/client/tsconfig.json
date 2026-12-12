@@ -1,0 +1,12 @@
+{
+  "extends": "@e-deep/tsconfig/base.json",
+  "compilerOptions": {
+    // No DOM, no Node types (D48): a dependency on a browser or Node global cannot compile.
+    "lib": ["ES2023"],
+    "types": [],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "noEmit": true
+  },
+  "include": ["src"]
+}

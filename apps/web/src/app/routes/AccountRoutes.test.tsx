@@ -4,14 +4,14 @@ import userEvent from '@testing-library/user-event';
 import type { DataRouter } from 'react-router';
 import { RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { sessionKeys } from '@/shared/session/api/meApi';
 import { createAuthBroadcast } from '@/shared/session/lib/authBroadcast';
 import { createFakeAuthClient, FAKE_CREDENTIALS } from '@/shared/session/mocks/fakeAuthClient';
 import { ME_FIXTURE } from '@/shared/session/mocks/me';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { createTestAppRouter } from '@/test/appRouter';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 import { linkedBroadcastPorts } from '@/test/linkedBroadcastPorts';
 import { TestProviders } from '@/test/TestProviders';
 import { createAppSession } from '../appSession';
@@ -61,7 +61,7 @@ function renderApp(path: string, authClient: FakeAuthClient, get = carnetApi(aut
   holder.router = router;
   render(
     <TestProviders
-      client={fakeApiClient({ get })}
+      client={createFakeApiClient({ get })}
       queryClient={app.queryClient}
       authServices={app.authServices}
       me={null}

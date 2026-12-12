@@ -1,6 +1,6 @@
 import type { AdminLoginRequest, AdminMeResponse } from '@e-deep/shared';
-import type { ApiClient, RequestOptions } from '@/shared/lib/apiClient';
-import { isOneOf, isRecord } from '@/shared/lib/guards';
+import type { ApiClient, RequestOptions } from '@e-deep/client/http';
+import { isOneOf, isRecord } from '@e-deep/client/guards';
 import { STAFF_ROLES } from '@/shared/lib/staffRoles';
 
 export function isAdminMeResponse(value: unknown): value is AdminMeResponse {

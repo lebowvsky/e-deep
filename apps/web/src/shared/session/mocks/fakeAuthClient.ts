@@ -3,7 +3,7 @@
 // landing spec: valid credentials, an account that already exists, too many attempts; and those of
 // the account screens (docs/plans/auth-screens.md): a wrong current password, a deleted account.
 import type { CertificationLevelOption, MeResponse } from '@e-deep/shared';
-import { ApiError } from '@/shared/lib/apiClient';
+import { ApiError } from '@e-deep/client/http';
 import { AuthError, type AuthClient, type AuthFailure } from '../authClient';
 import { ME_FIXTURE } from './me';
 

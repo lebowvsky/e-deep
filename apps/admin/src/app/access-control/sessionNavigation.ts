@@ -1,5 +1,5 @@
 import type { DataRouter } from 'react-router';
-import type { SessionEvent } from '@/shared/lib/apiClient';
+import type { SessionEvent } from '@e-deep/client/http';
 import { FORBIDDEN_PATH, LOGIN_PATH, loginPath } from './safeNext';
 
 type SessionRouter = Pick<DataRouter, 'state' | 'navigate'>;

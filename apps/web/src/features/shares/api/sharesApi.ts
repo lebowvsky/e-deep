@@ -7,7 +7,7 @@ import type {
   ShareSummary,
   ShareTeamMember,
 } from '@e-deep/shared';
-import type { ApiClient, RequestOptions } from '@/shared/lib/apiClient';
+import type { ApiClient, RequestOptions } from '@e-deep/client/http';
 import {
   isArrayOf,
   isDateString,
@@ -17,7 +17,7 @@ import {
   isPositionPair,
   isRecord,
   isString,
-} from '@/shared/lib/guards';
+} from '@e-deep/client/guards';
 import { CURRENT_STRENGTHS, SEA_STATES, TIMES_OF_DAY, WEATHERS } from '@/shared/model/conditions';
 import { ENTRY_TYPES } from '@/shared/model/entryType';
 import { SITE_TYPES } from '@/shared/model/site';

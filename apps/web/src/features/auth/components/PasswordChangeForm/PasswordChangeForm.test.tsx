@@ -1,7 +1,7 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/shared/lib/apiClient';
+import { ApiError } from '@e-deep/client/http';
 import { AuthError } from '@/shared/session/authClient';
 import { createFakeAuthClient, FAKE_CREDENTIALS } from '@/shared/session/mocks/fakeAuthClient';
 import { renderAccountScreen } from '@/test/renderAccountScreen';

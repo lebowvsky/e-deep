@@ -8,7 +8,7 @@ import type {
   OnboardingStatus,
 } from '@e-deep/shared';
 import { queryOptions } from '@tanstack/react-query';
-import { isNullable, isOneOf, isRecord, isString } from '@/shared/lib/guards';
+import { isNullable, isOneOf, isRecord, isString } from '@e-deep/client/guards';
 import { SELF_HANDLED_SESSION_META } from '@/shared/lib/queryClient';
 import type { AuthClient } from '../authClient';
 import type { CurrentDiver } from '../types';

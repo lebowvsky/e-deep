@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, createApiClient } from '@/shared/lib/apiClient';
+import { ApiError } from '@e-deep/client/http';
+import { createBrowserApiClient } from '@/shared/lib/browserApiClient';
 import { handleErrorOf } from '../lib/handle';
 import { isNotFound, isThrottled, isTooManyPending } from '../lib/messages';
 import { ELISE, LUCAS, MOCK_CONNECTIONS } from '../mocks/connections';
@@ -24,7 +25,7 @@ function stubFetch(implementation: typeof fetch) {
   return fetchMock;
 }
 
-const client = createApiClient({ baseUrl: 'http://api.test/api' });
+const client = createBrowserApiClient({ baseUrl: 'http://api.test/api' });
 
 /** The URL of the `index`-th call. */
 function urlOf(fetchMock: ReturnType<typeof stubFetch>, index: number): string {
@@ -72,7 +73,7 @@ describe('requests', () => {
     const fetchMock = stubFetch(() => json(MOCK_CONNECTIONS, 200));
 
     await expect(fetchConnections(client)).resolves.toEqual(MOCK_CONNECTIONS);
-    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://api.test/api/connections'));
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual('http://api.test/api/connections');
   });
 
   it('encodes the token of an invitation and of its confirmation', async () => {

@@ -3,8 +3,8 @@
 // fake of the dive endpoints joins the sites it keeps here).
 // Tests only: never imported by the application code.
 import type { SiteCreateRequest, SiteResponse, SiteWriteRequest } from '@e-deep/shared';
-import { ApiError } from '@/shared/lib/apiClient';
-import { isRecord, isString } from '@/shared/lib/guards';
+import { ApiError } from '@e-deep/client/http';
+import { isRecord, isString } from '@e-deep/client/guards';
 import type { Site } from '@/shared/model/site';
 import { completeSiteRecord, toSiteRecord } from './siteRecords';
 

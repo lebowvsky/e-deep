@@ -1,7 +1,7 @@
 import type { MeResponse } from '@e-deep/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '@/shared/lib/apiClient';
+import { ApiError } from '@e-deep/client/http';
 import { sessionKeys } from '../api/meApi';
 import type { AuthClient } from '../authClient';
 import { createFakeAuthClient } from '../mocks/fakeAuthClient';

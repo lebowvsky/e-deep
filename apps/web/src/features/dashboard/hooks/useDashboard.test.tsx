@@ -3,16 +3,16 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { ApiClientContext } from '@/shared/lib/apiClientContext';
 import { createQueryClient } from '@/shared/lib/queryClient';
 import { TestProviders } from '@/test/TestProviders';
 import { dashboardResponse } from '../api/dashboardResponse.fixture';
 import { useDashboard } from './useDashboard';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 
 function fakeClient(get: ApiClient['get']): ApiClient {
-  return fakeApiClient({ get });
+  return createFakeApiClient({ get });
 }
 
 const at = (path: string, client: ApiClient) =>

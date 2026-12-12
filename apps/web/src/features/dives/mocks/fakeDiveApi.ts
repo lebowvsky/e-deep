@@ -11,8 +11,8 @@ import type {
   DiveWriteResponse,
   SiteResponse,
 } from '@e-deep/shared';
-import { ApiError, type ApiClient, type TypeGuard } from '@/shared/lib/apiClient';
-import { isRecord } from '@/shared/lib/guards';
+import { ApiError, type ApiClient, type TypeGuard } from '@e-deep/client/http';
+import { isRecord } from '@e-deep/client/guards';
 import type { Site } from '@/shared/model/site';
 import { createFakeSitesApi } from '@/shared/sites/mocks/fakeSitesApi';
 import { toDiveSiteRef } from '@/shared/sites/mocks/siteRecords';

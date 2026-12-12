@@ -3,8 +3,8 @@
 // logbook numbers are the API's (D26), never computed here.
 import type { DiveWriteRequest, DiveWriteResponse } from '@e-deep/shared';
 import type { QueryClient } from '@tanstack/react-query';
-import { ApiError, isApiHttpError, type ApiClient } from '@/shared/lib/apiClient';
-import { isDateString, isNumber, isRecord, isString } from '@/shared/lib/guards';
+import { ApiError, isApiHttpError, type ApiClient } from '@e-deep/client/http';
+import { isDateString, isNumber, isRecord, isString } from '@e-deep/client/guards';
 import {
   DOMAIN_CODE_ERRORS,
   toDiveFormFieldErrors,

@@ -1,6 +1,6 @@
 // Texts of the connections (design/pages/binomes-notifications.md), neutral in gender, and the
 // reading of the API's errors.
-import { isApiHttpError } from '@/shared/lib/apiClient';
+import { isApiHttpError } from '@e-deep/client/http';
 
 export const TOO_MANY_ATTEMPTS = 'Trop de tentatives. Réessaie dans quelques minutes.';
 export const NO_RESULT = 'Aucun plongeur trouvable avec ce pseudo.';

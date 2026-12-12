@@ -2,7 +2,7 @@
 // the logbook of a closed session. Same origin only (`BroadcastChannel`); a browser without it
 // simply gets no cross-tab signal: the next API call of the other tab answers 401 anyway.
 import type { QueryClient } from '@tanstack/react-query';
-import { isRecord } from '@/shared/lib/guards';
+import { isRecord } from '@e-deep/client/guards';
 
 const CHANNEL_NAME = 'e-deep:auth';
 const LOGOUT = 'logout';

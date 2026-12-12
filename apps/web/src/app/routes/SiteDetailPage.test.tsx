@@ -8,7 +8,7 @@ import { MOCK_SITES } from '@/shared/sites/mocks/sites';
 import { createMemorySitesRepository } from '@/shared/sites/mocks/memorySitesRepository';
 import type { MapViewProps } from '@/shared/ui/MapView';
 import { ToastProvider } from '@/shared/ui/Toast';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 import { TestProviders } from '@/test/TestProviders';
 import { SiteDetailPage } from './SiteDetailPage';
 
@@ -71,7 +71,7 @@ function renderAt(path: string) {
     { initialEntries: [path] },
   );
   render(
-    <TestProviders client={fakeApiClient({ get })} sitesRepository={repository}>
+    <TestProviders client={createFakeApiClient({ get })} sitesRepository={repository}>
       <ToastProvider>
         <RouterProvider router={router} />
       </ToastProvider>

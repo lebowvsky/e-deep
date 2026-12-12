@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '@/shared/lib/apiClient';
+import { ApiError } from '@e-deep/client/http';
 import { isValidHandle, normalizeHandle } from './handle';
 import { searchOutcomeOf } from './search';
 import { JULIEN } from '../mocks/connections';

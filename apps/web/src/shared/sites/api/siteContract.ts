@@ -12,7 +12,7 @@ import {
   isPositionPair,
   isRecord,
   isString,
-} from '@/shared/lib/guards';
+} from '@e-deep/client/guards';
 import { toGeoPoint } from '@/shared/model/geo';
 import {
   SITE_ORIGINS,

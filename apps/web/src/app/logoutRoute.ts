@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { redirect } from 'react-router';
-import { ApiError } from '@/shared/lib/apiClient';
-import { isRecord } from '@/shared/lib/guards';
+import { ApiError } from '@e-deep/client/http';
+import { isRecord } from '@e-deep/client/guards';
 import type { AuthServices } from '@/shared/session/authServices';
 import { endSession } from '@/shared/session/lib/endSession';
 

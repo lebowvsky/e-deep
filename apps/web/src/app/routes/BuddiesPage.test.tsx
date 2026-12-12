@@ -9,11 +9,11 @@ import {
   MOCK_CONNECTIONS,
   MOCK_INVITE_URL,
 } from '@/features/connections/mocks/connections';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { ME_FIXTURE } from '@/shared/session/mocks/me';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { createTestAppRouter } from '@/test/appRouter';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 import { TestProviders } from '@/test/TestProviders';
 
 type Answers = Record<string, () => Promise<unknown>>;
@@ -42,7 +42,7 @@ function renderBuddies(methods: Partial<ApiClient> = {}, me: MeResponse = ME_WIT
   queryClient.setQueryData(['session', 'me'], me);
   render(
     <TestProviders
-      client={fakeApiClient({ get: getOf(), ...methods })}
+      client={createFakeApiClient({ get: getOf(), ...methods })}
       me={me}
       queryClient={queryClient}
       authClient={authClient}

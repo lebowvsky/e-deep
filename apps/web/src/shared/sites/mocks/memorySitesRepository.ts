@@ -2,7 +2,7 @@
 // unknown site, merge into itself, merge with the dives moved, deletion refused while a dive uses
 // the site. Tests only: never imported by the application code.
 import type { DiveSummary, SiteResponse } from '@e-deep/shared';
-import { ApiError } from '@/shared/lib/apiClient';
+import { ApiError } from '@e-deep/client/http';
 import type { Site } from '@/shared/model/site';
 import { toSite, toSiteWriteRequest } from '../api/siteContract';
 import type { SitesRepository } from '../repository/sitesRepository';

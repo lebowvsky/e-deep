@@ -3,7 +3,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { appConfig, type AppConfig } from '@/shared/config/app';
 import { AppConfigContext } from '@/shared/config/appConfigContext';
-import type { ApiClient } from '@/shared/lib/apiClient';
+import type { ApiClient } from '@e-deep/client/http';
 import { ApiClientContext } from '@/shared/lib/apiClientContext';
 import { sessionKeys } from '@/shared/session/api/meApi';
 import type { AuthClient } from '@/shared/session/authClient';

@@ -7,7 +7,7 @@ import type { AuthClient } from '@/shared/session/authClient';
 import { createFakeAuthClient } from '@/shared/session/mocks/fakeAuthClient';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { createTestAppRouter } from './appRouter';
-import { fakeApiClient } from './fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 import { TestProviders } from './TestProviders';
 
 export interface RenderPublicRouteOptions {
@@ -37,7 +37,7 @@ export function renderPublicRoute(
   const { router, queryClient, authServices } = createTestAppRouter(path, { authClient });
   render(
     <TestProviders
-      client={fakeApiClient({ get: vi.fn(() => new Promise<never>(() => undefined)) })}
+      client={createFakeApiClient({ get: vi.fn(() => new Promise<never>(() => undefined)) })}
       queryClient={queryClient}
       authServices={authServices}
       config={config}

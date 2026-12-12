@@ -1,8 +1,8 @@
 import type { StaffRole } from '@e-deep/shared';
 import { matchRoutes, redirect, type LoaderFunctionArgs, type RouteObject } from 'react-router';
 import { fetchAdminMe } from '@/features/auth/api/adminAuthApi';
-import { isApiHttpError, type ApiClient } from '@/shared/lib/apiClient';
-import { isOneOf, isRecord } from '@/shared/lib/guards';
+import { isApiHttpError, type ApiClient } from '@e-deep/client/http';
+import { isOneOf, isRecord } from '@e-deep/client/guards';
 import { STAFF_ROLES } from '@/shared/lib/staffRoles';
 import { canAccess } from './canAccess';
 import { FORBIDDEN_PATH, loginPath, pathOf, safeNext } from './safeNext';

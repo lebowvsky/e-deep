@@ -1,5 +1,5 @@
 import { useLocation } from 'react-router';
-import { isRecord } from '@/shared/lib/guards';
+import { isRecord } from '@e-deep/client/guards';
 
 /** The landing page of the account screens' tests: its title, and the notice of its route state. */
 export function LandingProbe() {

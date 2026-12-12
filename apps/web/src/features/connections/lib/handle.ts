@@ -1,4 +1,4 @@
-import { isApiHttpError } from '@/shared/lib/apiClient';
+import { isApiHttpError } from '@e-deep/client/http';
 
 /** 3 to 30 characters `[a-z0-9_]`, once trimmed and lowercased (the API's rule). */
 const HANDLE_PATTERN = /^[a-z0-9_]{3,30}$/;

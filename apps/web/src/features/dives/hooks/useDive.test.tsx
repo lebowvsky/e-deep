@@ -3,12 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  ApiError,
-  type ApiClient,
-  type RequestOptions,
-  type TypeGuard,
-} from '@/shared/lib/apiClient';
+import { ApiError, type ApiClient, type RequestOptions, type TypeGuard } from '@e-deep/client/http';
 import { ApiClientContext } from '@/shared/lib/apiClientContext';
 import { createQueryClient } from '@/shared/lib/queryClient';
 import { TestProviders } from '@/test/TestProviders';
@@ -16,7 +11,7 @@ import { mockDiveDetail } from '../mocks/diveDetailResponse';
 import { mockDiveLogResponse, mockOwner } from '../mocks/diveLogResponse';
 import type { DiveDetailState } from '../types';
 import { useDive } from './useDive';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 
 const DIVE_ID = 'd100';
 const LOG_PATH = 'dives';
@@ -69,7 +64,7 @@ function deferred(): { outcome: Outcome; release: (body: unknown) => void } {
 const render = (get: ApiClient['get'], path = `/dives/${DIVE_ID}`) =>
   renderHook(() => useDive(DIVE_ID, mockOwner), {
     wrapper: ({ children }: { children: ReactNode }) => (
-      <TestProviders client={fakeApiClient({ get })}>
+      <TestProviders client={createFakeApiClient({ get })}>
         <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
       </TestProviders>
     ),
@@ -180,7 +175,7 @@ describe('useDive', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { result } = renderHook(() => useDive(DIVE_ID, mockOwner), {
       wrapper: ({ children }: { children: ReactNode }) => (
-        <ApiClientContext value={fakeApiClient({ get })}>
+        <ApiClientContext value={createFakeApiClient({ get })}>
           <QueryClientProvider client={queryClient}>
             <MemoryRouter initialEntries={[`/dives/${DIVE_ID}`]}>{children}</MemoryRouter>
           </QueryClientProvider>
@@ -202,7 +197,7 @@ describe('useDive', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { result } = renderHook(() => useDive(DIVE_ID, mockOwner), {
       wrapper: ({ children }: { children: ReactNode }) => (
-        <ApiClientContext value={fakeApiClient({ get })}>
+        <ApiClientContext value={createFakeApiClient({ get })}>
           <QueryClientProvider client={queryClient}>
             <MemoryRouter initialEntries={[`/dives/${DIVE_ID}`]}>{children}</MemoryRouter>
           </QueryClientProvider>
@@ -251,7 +246,7 @@ describe('useDive with the app retry policy', () => {
     const queryClient = createQueryClient();
     return renderHook(() => useDive(DIVE_ID, mockOwner), {
       wrapper: ({ children }: { children: ReactNode }) => (
-        <ApiClientContext value={fakeApiClient({ get })}>
+        <ApiClientContext value={createFakeApiClient({ get })}>
           <QueryClientProvider client={queryClient}>
             <MemoryRouter initialEntries={[`/dives/${DIVE_ID}`]}>{children}</MemoryRouter>
           </QueryClientProvider>

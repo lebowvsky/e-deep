@@ -1,7 +1,7 @@
 import type { HealthResponse } from '@e-deep/shared';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { createApiClient } from '@/shared/lib/apiClient';
+import { createBrowserApiClient } from '@/shared/lib/browserApiClient';
 import { ApiClientContext } from '@/shared/lib/apiClientContext';
 import { HealthCard } from './HealthCard';
 
@@ -29,7 +29,7 @@ async function actAsync(update: () => void) {
 }
 
 async function renderCard() {
-  const client = createApiClient({ baseUrl: 'http://api.test/api' });
+  const client = createBrowserApiClient({ baseUrl: 'http://api.test/api' });
   await actAsync(() => {
     render(
       <ApiClientContext value={client}>
@@ -62,7 +62,7 @@ describe('HealthCard', () => {
 
     expect(getRowValue('API')).toBe('Operational');
     expect(getRowValue('Database')).toBe('Up');
-    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://api.test/api/health'));
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://api.test/api/health');
   });
 
   it('shows a degraded API with the database down, after a refresh', async () => {

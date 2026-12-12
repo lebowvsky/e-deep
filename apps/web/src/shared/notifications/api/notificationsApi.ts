@@ -1,8 +1,8 @@
 // `GET /api/notifications/count` (D81): what the bell counts, in one call.
 import type { NotificationCountResponse } from '@e-deep/shared';
 import { queryOptions } from '@tanstack/react-query';
-import type { ApiClient, RequestOptions } from '@/shared/lib/apiClient';
-import { isNumber, isRecord } from '@/shared/lib/guards';
+import type { ApiClient, RequestOptions } from '@e-deep/client/http';
+import { isNumber, isRecord } from '@e-deep/client/guards';
 import { NOTIFICATIONS_COUNT_QUERY_KEY } from '../queryKeys';
 
 const isCount = (value: unknown): value is number =>

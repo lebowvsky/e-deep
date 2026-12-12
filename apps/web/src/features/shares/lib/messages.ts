@@ -1,6 +1,6 @@
 // Texts of the proposals (design/pages/binomes-notifications.md · /notifications), neutral in
 // gender, and the reading of the API's errors.
-import { isApiHttpError } from '@/shared/lib/apiClient';
+import { isApiHttpError } from '@e-deep/client/http';
 
 export const LOAD_FAILED = 'Tes notifications n’ont pas pu être chargées.';
 export const ACTION_FAILED = 'L’action n’a pas abouti. Réessaie.';

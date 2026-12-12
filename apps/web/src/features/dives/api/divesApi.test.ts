@@ -2,7 +2,8 @@ import type { DiveDetail, DiveSummary } from '@e-deep/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { avatarPalette } from '@/design/tokens';
 import { fetchDiveLog, isDiveLogResponse, isDiveSummary } from '@/shared/diveLog/diveLogApi';
-import { ApiError, createApiClient } from '@/shared/lib/apiClient';
+import { ApiError } from '@e-deep/client/http';
+import { createBrowserApiClient } from '@/shared/lib/browserApiClient';
 import { avatarColorOf } from '@/shared/lib/avatarColor';
 import { MOCKUP_DETAIL_FIELDS } from '../mocks/diveDetailResponse';
 import { mockDiveLogResponse, mockOwner } from '../mocks/diveLogResponse';
@@ -15,7 +16,7 @@ import {
   toLoggedDive,
   toSelfMember,
 } from './divesApi';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 
 function summary(overrides: Partial<DiveSummary> = {}): DiveSummary {
   return {
@@ -303,7 +304,7 @@ function fetchCall(fetchMock: ReturnType<typeof stubFetch>, index = 0) {
   return { url: call[0], init: call[1] };
 }
 
-const client = createApiClient({ baseUrl: 'http://api.test/api' });
+const client = createBrowserApiClient({ baseUrl: 'http://api.test/api' });
 
 describe('fetchDiveLog', () => {
   it('gets /dives and returns the validated body', async () => {
@@ -311,26 +312,36 @@ describe('fetchDiveLog', () => {
 
     await expect(fetchDiveLog(client)).resolves.toStrictEqual(mockDiveLogResponse);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchCall(fetchMock).url).toStrictEqual(new URL('http://api.test/api/dives'));
+    expect(fetchCall(fetchMock).url).toStrictEqual('http://api.test/api/dives');
   });
 
   it('passes the path, the guard and the caller signal to the client', async () => {
     const get = vi.fn().mockResolvedValue({ dives: [] });
     const controller = new AbortController();
 
-    await fetchDiveLog(fakeApiClient({ get }), { signal: controller.signal });
+    await fetchDiveLog(createFakeApiClient({ get }), { signal: controller.signal });
     expect(get).toHaveBeenCalledWith('dives', isDiveLogResponse, { signal: controller.signal });
   });
 
   it('lets the caller cancel the request through its signal', async () => {
-    const fetchMock = stubFetch(() => Promise.resolve(Response.json({ dives: [] })));
+    // Never answers: only the caller's abort settles the request.
+    const fetchMock = stubFetch(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        }),
+    );
     const controller = new AbortController();
 
-    await fetchDiveLog(client, { signal: controller.signal });
+    const settled = fetchDiveLog(client, { signal: controller.signal }).catch((e: unknown) => e);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const signal = fetchCall(fetchMock).init?.signal;
     expect(signal?.aborted).toBe(false);
     controller.abort();
     expect(signal?.aborted).toBe(true);
+    await expect(settled).resolves.toMatchObject({ name: 'AbortError' });
   });
 
   it('rejects with an invalid-response ApiError when the body breaks the contract', async () => {
@@ -361,7 +372,7 @@ describe('fetchDiveLog', () => {
           );
         }),
     );
-    const impatient = createApiClient({ baseUrl: 'http://api.test/api', timeoutMs: 5 });
+    const impatient = createBrowserApiClient({ baseUrl: 'http://api.test/api', timeoutMs: 5 });
 
     const error: unknown = await fetchDiveLog(impatient).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
@@ -374,23 +385,21 @@ describe('fetchDive', () => {
     const fetchMock = stubFetch(() => Promise.resolve(Response.json(detail())));
 
     await expect(fetchDive(client, 'd1')).resolves.toStrictEqual(detail());
-    expect(fetchCall(fetchMock).url).toStrictEqual(new URL('http://api.test/api/dives/d1'));
+    expect(fetchCall(fetchMock).url).toStrictEqual('http://api.test/api/dives/d1');
   });
 
   it('encodes the id so that it stays one path segment', async () => {
     const fetchMock = stubFetch(() => Promise.resolve(Response.json(detail())));
 
     await fetchDive(client, '../admin?x=1');
-    expect(fetchCall(fetchMock).url).toStrictEqual(
-      new URL('http://api.test/api/dives/..%2Fadmin%3Fx%3D1'),
-    );
+    expect(fetchCall(fetchMock).url).toStrictEqual('http://api.test/api/dives/..%2Fadmin%3Fx%3D1');
   });
 
   it('passes the caller signal to the client', async () => {
     const get = vi.fn().mockResolvedValue(detail());
     const controller = new AbortController();
 
-    await fetchDive(fakeApiClient({ get }), 'd1', { signal: controller.signal });
+    await fetchDive(createFakeApiClient({ get }), 'd1', { signal: controller.signal });
     expect(get).toHaveBeenCalledWith('dives/d1', isDiveDetail, { signal: controller.signal });
   });
 

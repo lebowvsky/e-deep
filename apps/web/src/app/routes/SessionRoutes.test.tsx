@@ -9,7 +9,7 @@ import { validValues } from '@/features/dives/mocks/diveFormFixture';
 import { createFakeDiveApi } from '@/features/dives/mocks/fakeDiveApi';
 import { mockDiveLogResponse } from '@/features/dives/mocks/diveLogResponse';
 import { DIVE_LOG_QUERY_KEY } from '@/shared/diveLog/diveLogApi';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { sessionKeys } from '@/shared/session/api/meApi';
 import type { AuthClient } from '@/shared/session/authClient';
 import { createAuthBroadcast } from '@/shared/session/lib/authBroadcast';
@@ -19,7 +19,7 @@ import { ME_FIXTURE } from '@/shared/session/mocks/me';
 import { createHttpSitesRepository } from '@/shared/sites/api/httpSitesRepository';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { createTestAppRouter } from '@/test/appRouter';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 import { linkedBroadcastPorts } from '@/test/linkedBroadcastPorts';
 import { TestProviders } from '@/test/TestProviders';
 import { createAppSession } from '../appSession';
@@ -65,7 +65,7 @@ function renderApp(
   holder.router = router;
   render(
     <TestProviders
-      client={client ?? fakeApiClient({ get })}
+      client={client ?? createFakeApiClient({ get })}
       {...(client ? { sitesRepository: createHttpSitesRepository(client) } : {})}
       queryClient={queryClient}
       authServices={app.authServices}

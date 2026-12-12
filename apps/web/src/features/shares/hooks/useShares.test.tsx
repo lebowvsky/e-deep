@@ -2,9 +2,9 @@ import { focusManager } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ApiClient } from '@/shared/lib/apiClient';
+import type { ApiClient } from '@e-deep/client/http';
 import { createQueryClient } from '@/shared/lib/queryClient';
-import { fakeApiClient } from '@/test/fakeApiClient';
+import { createFakeApiClient } from '@e-deep/client/testing';
 import { TestProviders } from '@/test/TestProviders';
 import { useShares } from './useShares';
 
@@ -13,7 +13,7 @@ function wrapper(get: ApiClient['get']) {
   const queryClient = createQueryClient();
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
-      <TestProviders client={fakeApiClient({ get })} queryClient={queryClient}>
+      <TestProviders client={createFakeApiClient({ get })} queryClient={queryClient}>
         {children}
       </TestProviders>
     );

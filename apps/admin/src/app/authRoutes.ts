@@ -2,8 +2,8 @@ import type { AdminLoginRequest } from '@e-deep/shared';
 import { redirect, type ActionFunctionArgs } from 'react-router';
 import { logIn, logOut } from '@/features/auth/api/adminAuthApi';
 import { toLoginFailure, type LoginFailure } from '@/features/auth/lib/loginFailure';
-import { ApiError, type ApiClient } from '@/shared/lib/apiClient';
-import { isRecord } from '@/shared/lib/guards';
+import { ApiError, type ApiClient } from '@e-deep/client/http';
+import { isRecord } from '@e-deep/client/guards';
 import { LOGIN_PATH, safeNext } from './access-control/safeNext';
 
 export interface AuthRouteDependencies {

@@ -149,4 +149,98 @@ export default defineConfig([
       ],
     },
   },
+
+  // packages/client (D47, D48): runtime code shared by web, admin and mobile, so neither React nor a
+  // browser global. The tsconfig has no DOM: these rules also catch globals typed elsewhere
+  // (`fetch`, `crypto`), which are injected instead. Placed after the Tailwind block, whose
+  // `no-restricted-imports` it repeats (the last matching block wins).
+  {
+    files: ['packages/client/**/*.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...[
+          'window',
+          'document',
+          'navigator',
+          'location',
+          'localStorage',
+          'sessionStorage',
+          'fetch',
+          'crypto',
+          'BroadcastChannel',
+          'requestAnimationFrame',
+        ].map((name) => ({
+          name,
+          message: `@e-deep/client runs in browsers and React Native: inject what it needs instead of ${name}.`,
+        })),
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                'react',
+                'react-*',
+                'react/*',
+                'react-dom/*',
+                'react-native',
+                'react-native/*',
+              ],
+              message: '@e-deep/client holds no React code: hooks and components stay in each app.',
+            },
+            {
+              group: ['@tanstack/*', 'react-router', 'react-router/*'],
+              message:
+                '@e-deep/client depends on no front library: their wiring stays in each app.',
+            },
+            {
+              group: ['tailwindcss', 'tailwindcss/*', '@tailwindcss/*'],
+              message: 'Tailwind is only allowed in apps/admin.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'MetaProperty[meta.name="import"]',
+          message:
+            '@e-deep/client reads no bundler variable (`import.meta`): take it as a parameter.',
+        },
+      ],
+    },
+  },
+
+  // The API never imports the front packages (D47): their code targets browsers and React Native.
+  // Repeats the global rule on @e-deep/shared, since the last matching block wins.
+  {
+    files: ['apps/api/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@e-deep/shared',
+              message: '@e-deep/shared is types-only: use `import type`.',
+              allowTypeImports: true,
+            },
+          ],
+          patterns: [
+            {
+              group: [
+                '@e-deep/client',
+                '@e-deep/client/*',
+                '@e-deep/design-tokens',
+                '@e-deep/design-tokens/*',
+              ],
+              message: 'The API does not import the front packages (D47).',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);

@@ -3,7 +3,7 @@ import { sessionKeys } from '@/shared/session/api/meApi';
 import { AuthError } from '@/shared/session/authClient';
 import { sessionEventOf } from '@/shared/session/lib/sessionErrors';
 import { ME_FIXTURE } from '@/shared/session/mocks/me';
-import { ApiError } from './apiClient';
+import { ApiError } from '@e-deep/client/http';
 import { createQueryClient, shouldRetry } from './queryClient';
 
 const network = new ApiError('network', 'The API is unreachable.');
