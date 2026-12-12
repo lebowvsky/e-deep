@@ -1,13 +1,15 @@
 # Plan : app mobile, des fondations à la publication sur les stores
 
-Statut : **proposé le 2026-12-12, non validé.** Ce plan reprend le plan fondations
+Statut : **validé le 2026-12-12, non commencé.** Feuille de route et phases validées ; décisions
+validées : **D89 et D90**. D85 à D88 et D-54 restent **proposées** (à trancher avant la phase qui
+les applique : F3 pour D85 et D-54, phase D pour D86, M0 pour D87 et D88). Ce plan reprend le plan fondations
 (`docs/plans/mobile-foundations.md`, validé le 2026-11-27, non commencé) et le prolonge jusqu'aux
 stores. Il est subordonné à `CLAUDE.md`, puis à `ARCHITECTURE.md`, puis au plan fondations : un
 conflit se signale, il ne se tranche pas en silence (§8). Les décisions D46 à D60 et D-39 à D-45
 sont acquises et ne sont pas rediscutées ici. Les décisions nouvelles portent les numéros **D85 et
-suivants** (et **D-54 et suivants** pour le modèle de données, voir §8.1). Elles restent
-**proposées** tant que le porteur ne les a pas validées, et rien n'entre au §10 d'`ARCHITECTURE.md`
-avant.
+suivants** (et **D-54 et suivants** pour le modèle de données, voir §8.1). Une décision
+reste **proposée** tant que le porteur ne l'a pas validée ; une décision validée entre au §10
+d'`ARCHITECTURE.md` avec la phase qui l'applique.
 
 > **Plugin** : `frontend-toolkit` 0.8.0. L'agent `frontend-toolkit:react-native-developer` prend
 > tout ce qui touche `apps/mobile`. **Skills** transverses : `writing-clean-code` et
@@ -105,14 +107,14 @@ exports nommés (§4).
 | 9   | Logique de données dans l'app (services, outbox)           | Protocole de sync pur dans `packages/client/src/sync`, testé en Vitest (D60)                     | L'app ne fait que l'adaptateur `LocalStore` et l'orchestration                             |
 | 10  | Ne dit rien de `apps/web` ni `apps/admin`                  | Le mobile ne les modifie pas                                                                     | Interdiction explicite ; un besoin côté web passe par `react-developer`, dans une autre PR |
 
-## 1. Résumé et décisions proposées
+## 1. Résumé et décisions
 
 Treize phases, des fondations aux stores. Les quatre lots du plan fondations deviennent les phases
 **F1 à F4** (référencées, pas recopiées). L'app avance en **M0 à M8**. Une phase **D** produit les
 maquettes natives en parallèle des fondations. Le lot 0 de l'app (M0) démarre après F1 et F2, **en
 parallèle de F3**, parce qu'il n'a besoin que du client HTTP, des tokens et du login Bearer.
 
-### 1.1 Décisions d'architecture (proposées, à reporter au §10 après validation)
+### 1.1 Décisions d'architecture (à reporter au §10 avec la phase qui les applique)
 
 | #   | Décision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Raison                                                                                                                                                                                                                                           |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -120,8 +122,8 @@ parallèle de F3**, parce qu'il n'a besoin que du client HTTP, des tokens et du 
 | D86 | **Proposée.** **Maquettes natives dans `apps/mobile/design/`**, même forme que le web : `README.md` (spec, mapping maquette → composants), `pages/*.md` (spec par écran), `screenshots/*.png` (iPhone 6,1" et Android 412 dp), `mockups/` (code exporté par Claude Design, **lecture seule**, jamais importé). Ordre de priorité en cas de conflit : `README.md` § écarts > captures > code. Un skill projet `implement-native-screen` (§9) en tire les écrans.                                                                       | Le web a montré que le handoff dans le dépôt, avec une spec qui prime, évite les allers-retours ; l'agent RN refuse de deviner un visuel. Les maquettes web 375 px ne valent pas spec native (onglets, en-têtes, sheets, gestes).                |
 | D87 | **Proposée.** **Build et distribution.** Dev builds locaux (`npx expo run:ios`, `npx expo run:android`) ; builds de release locaux (`eas build --local`) ; soumission par EAS Submit, lancée par le porteur. Bêta : **TestFlight** (testeurs internes puis externes) et **test interne Google Play**, puis test fermé. Publication publique seulement quand l'inscription ouvre (D39). Version marketing `x.y.z` dans `app.config.ts`, numéro de build incrémenté par EAS (`autoIncrement`, source distante). Pas d'EAS Update (D56). | Une personne seule, sans Mac en CI : les builds natifs restent sur le poste. TestFlight et le test interne ne demandent pas d'ouvrir l'inscription. Un numéro de build géré par EAS évite les collisions de soumission.                          |
 | D88 | **Proposée.** **Configuration de l'app.** `EXPO_PUBLIC_API_BASE_URL` par profil (`development` : API du poste sur le réseau local, en http ; `preview` et `production` : `https://edeep-diving.com/api`, domaine web seul). Le trafic en clair n'est autorisé que dans le profil `development` (exception ATS et `usesCleartextTraffic` posées par `app.config.ts` selon le profil). Aucun secret dans `EXPO_PUBLIC_*` ni dans le bundle.                                                                                             | Le Bearer ne doit jamais circuler en clair hors du poste de dev ; le domaine admin retire `Authorization` (§11).                                                                                                                                 |
-| D89 | **Proposée.** **Formulaire de plongée pur dans `@e-deep/client/dive-form`** : `form/{model,validation,convert,derived,prefill,sources,timeLink,diveFormReducer}` et `fieldErrorMapping` quittent `apps/web/src/features/dives/` pour le paquet, sans réécriture (règle du lot 1). `useDiveForm`, `draftStore` et `draftPurge` restent dans le web. Nouveau sous-chemin, qui complète D47.                                                                                                                                             | Le lot 1c ne déplace que les contrats, `selectDives`, les sites et le format. Sans ce déplacement, M2 réécrirait les règles de validation et de conversion du formulaire : deux sources pour la même règle métier.                               |
-| D90 | **Proposée.** **Ordre et documentation progressive.** M0 démarre après F1 et F2, en parallèle de F3. Les décisions qui encadrent le code de l'app (D56, D57, D58, D60) entrent au §10, `CLAUDE.md` et §5 **avec M0**, avant la première ligne de `apps/mobile` ; le reste de D46 à D60 et D-39 à D-45 suit F4 comme prévu. Amende le calendrier documentaire du plan fondations (§9).                                                                                                                                                 | `ARCHITECTURE.md` est la source de vérité : une app en `StyleSheet` mergée avant l'exception D58 violerait §5 pendant tout F3. Paralléliser M0 et F3 gagne le temps des dev builds et de SQLCipher, qui ne dépendent pas de la sync.             |
+| D89 | **Validée (2026-12-12).** **Formulaire de plongée pur dans `@e-deep/client/dive-form`** : `form/{model,validation,convert,derived,prefill,sources,timeLink,diveFormReducer}` et `fieldErrorMapping` quittent `apps/web/src/features/dives/` pour le paquet, sans réécriture (règle du lot 1). `useDiveForm`, `draftStore` et `draftPurge` restent dans le web. Nouveau sous-chemin, qui complète D47.                                                                                                                                 | Le lot 1c ne déplace que les contrats, `selectDives`, les sites et le format. Sans ce déplacement, M2 réécrirait les règles de validation et de conversion du formulaire : deux sources pour la même règle métier.                               |
+| D90 | **Validée (2026-12-12).** **Ordre et documentation progressive.** M0 démarre après F1 et F2, en parallèle de F3. Les décisions qui encadrent le code de l'app (D56, D57, D58, D60) entrent au §10, `CLAUDE.md` et §5 **avec M0**, avant la première ligne de `apps/mobile` ; le reste de D46 à D60 et D-39 à D-45 suit F4 comme prévu. Amende le calendrier documentaire du plan fondations (§9).                                                                                                                                     | `ARCHITECTURE.md` est la source de vérité : une app en `StyleSheet` mergée avant l'exception D58 violerait §5 pendant tout F3. Paralléliser M0 et F3 gagne le temps des dev builds et de SQLCipher, qui ne dépendent pas de la sync.             |
 
 ### 1.2 Décisions du modèle de données (proposées, à reporter dans `docs/data-model/decisions.md`)
 
@@ -197,7 +199,7 @@ Règles communes à toutes les phases :
   `developing-typescript` et `writing-clean-code` pour le code des paquets (pur TS, **hors du
   périmètre de `frontend-toolkit`** : ni React ni React Native). Skills : `developing-typescript`,
   `writing-clean-code`, `developing-react`.
-- **Ajout à ce plan** : si D89 est validée, un lot **1f** déplace les modules purs du formulaire de
+- **Ajout à ce plan** (D89, validée) : un lot **1f** déplace les modules purs du formulaire de
   plongée dans `@e-deep/client/dive-form` (même règle : on déplace sans réécrire). Il peut aussi
   attendre le début de M2.
 - **Critères et tests** : ceux du lot 1 ; en plus, pour 1f, tests du formulaire déplacés et verts
@@ -611,7 +613,7 @@ enregistrement, contournement de l'`OriginGuard`, rejeu, tailles) et, pour l'app
 
 - **Constat** : le plan fondations reporte D46 à D60 au §10 au lot 4, après la sync ; l'app en
   `StyleSheet` arrive avant (D90).
-- **Recommandation** : D56, D57, D58 et D60 avec M0 (D90) ; le reste avec F4.
+- **Tranché le 2026-12-12** (D90 validée) : D56, D57, D58 et D60 avec M0 ; le reste avec F4.
 
 ### 8.7 Connexions, propositions et provenance sur le mobile
 
@@ -716,8 +718,8 @@ Et les sources du plan fondations §8.4 (stores, CARTO, Hermes, pnpm, SecureStor
 ## 12. Mises à jour documentaires
 
 - **Avec ce plan** : `ARCHITECTURE.md` §11, point « App mobile », pointe vers ce plan. Rien au §10.
-- **Après validation** : D85 à D90 et D-54 passent de « proposée » à « validée » dans ce plan ;
-  elles entrent au §10 et dans `docs/data-model/decisions.md` avec la phase qui les applique.
+- **Validation du 2026-12-12** : D89 et D90 validées ; D85 à D88 et D-54 passent de « proposée »
+  à « validée » dans ce plan à mesure que le porteur les tranche. Les décisions validées entrent au §10 et dans `docs/data-model/decisions.md` avec la phase qui les applique.
 - **M0** : `apps/mobile/CLAUDE.md` (créé) ; `CLAUDE.md` (commandes mobiles, exception
   `StyleSheet`) ; `ARCHITECTURE.md` §1 à §3, §5, §10 (D56, D57, D58, D60, D88, D90).
 - **F4** : le reste de D46 à D60 et D-39 à D-45 (plan fondations §3, lot 4).
