@@ -1193,7 +1193,10 @@ Issus du cadrage de l'app mobile (2026-11-27) :
   planifiée ; cadrage Expo, SQLCipher et périmètre V1). Ses décisions (D46 à D60, D-39 à D-45) seront
   reportées au §10 et dans `docs/data-model/decisions.md` au dernier lot. Il amende D13, D22, D25,
   D33, D34, D37, D42 et §6 ; il relève que les conditions CARTO (clé obligatoire, cache de 30 jours
-  au plus) concernent déjà le web.
+  au plus) concernent déjà le web. Feuille de route complète, des fondations aux stores (phases F1
+  à F4, D, M0 à M8, outillage Claude Code, points à trancher) : `docs/plans/mobile-app.md`, validé
+  le 2026-12-12, non commencé ; D89 et D90 validées (reportées au §10 avec F1 et M0), D85 à D88 et
+  D-54 encore proposées.
 
 Issus de la mise en ligne (2026-11-28) :
 
