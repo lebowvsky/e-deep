@@ -44,17 +44,18 @@ describe('toDiveWrite', () => {
 
     const write = toDiveWrite(source, IDENTITY);
 
+    // Last write wins online (D-25): the request's millisecond base is not carried.
     expect(write.event).toEqual({
       ...source.event,
       startedAt: new Date('2026-04-09T08:05:00.000Z'),
-      baseUpdatedAt: new Date('2026-07-16T07:30:00.123Z'),
-      deletedAt: null,
+      baseUpdatedAt: null,
+      deleted: false,
     });
     expect(write.participation).toEqual({
       ...source.participation,
       ...IDENTITY,
-      baseUpdatedAt: new Date('2026-07-16T07:30:00.123Z'),
-      deletedAt: null,
+      baseUpdatedAt: null,
+      deleted: false,
     });
     expect(write.buddyIds).toEqual([BUDDY_B, BUDDY_A]);
     expect(write.observations).toEqual([

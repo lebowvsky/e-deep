@@ -1,5 +1,6 @@
 import type { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import type { PullPage, SyncCursor } from '../sync/sync.types';
+import { syncInstantSql } from './sync-instant-sql';
 
 export const DEFAULT_PULL_LIMIT = 500;
 export const MAX_PULL_LIMIT = 1_000;
@@ -22,10 +23,7 @@ export async function pullPage<T extends ObjectLiteral & { id: string }>(
   const pageSize = Math.min(Math.max(Math.trunc(limit), 1), MAX_PULL_LIMIT);
 
   query
-    .addSelect(
-      `to_char(${alias}.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
-      CURSOR_ALIAS,
-    )
+    .addSelect(syncInstantSql(`${alias}.updated_at`), CURSOR_ALIAS)
     .orderBy(`${alias}.updatedAt`, 'ASC')
     .addOrderBy(`${alias}.id`, 'ASC')
     // One extra row tells whether another page exists.

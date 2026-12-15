@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DataSource, In, IsNull, Not, type EntityManager } from 'typeorm';
+import type { DiverId } from '../../common/auth/diver-id';
 import { upsertOwnedRow } from '../../common/database/owned-upsert';
 import { isUniqueViolation } from '../../common/database/postgres-errors';
+import { isStaleRestoreIn } from '../../common/database/sync-instant-sql';
 import { pullPage } from '../../common/database/sync-pull';
 import {
   BuddyLinkConflictError,
@@ -11,7 +13,7 @@ import {
   TooManyObservationsError,
 } from '../../common/errors/domain-errors';
 import { canonicalUuids } from '../../common/ids/uuid';
-import { assertWithinPurgeHorizon, isStaleRestore } from '../../common/sync/sync-rules';
+import { assertWithinPurgeHorizon, tombstoneToWrite } from '../../common/sync/sync-rules';
 import { SYNC_SETTINGS, type SyncSettings } from '../../common/sync/sync-settings';
 import type { PullPage, SyncCursor, SyncWriteResult } from '../../common/sync/sync.types';
 import { Buddy, BUDDY_LINK_UNIQUE_INDEX } from '../buddies/buddy.entity';
@@ -67,12 +69,14 @@ export class DivesService {
    * - The dive team is replaced by `buddyIds` (a set: case and order do not matter), the
    *   observations by `observations` (position = index, labels trimmed).
    * - The dive proposals of the dive follow its team (RG-51, `reconcileSharesIn`).
+   * - A tombstone is timestamped by the server (D-42), with one instant for the event and the
+   *   participation.
    *
    * @throws {FullSyncRequiredError} | {IdentifierConflictError} | {InvalidReferenceError} |
    *   {BuddyLinkConflictError} | {DuplicateObservationError} | {TooManyObservationsError}
    */
   upsertDive(
-    diverId: string,
+    diverId: DiverId,
     write: DiveWrite,
     lastPulledAt: Date,
   ): Promise<SyncWriteResult<Dive>> {
@@ -84,11 +88,12 @@ export class DivesService {
   /** `upsertDive` within the caller's transaction (e.g. with a new site and new buddies, D-24). */
   async upsertDiveIn(
     manager: EntityManager,
-    diverId: string,
+    diverId: DiverId,
     write: DiveWrite,
     lastPulledAt: Date,
   ): Promise<SyncWriteResult<Dive>> {
-    assertWithinPurgeHorizon(lastPulledAt, new Date(), this.settings.purgeHorizonDays);
+    const now = new Date();
+    assertWithinPurgeHorizon(lastPulledAt, now, this.settings.purgeHorizonDays);
     const observations = normalizeObservations(write.observations);
     const { participation } = write;
     const event = {
@@ -113,8 +118,10 @@ export class DivesService {
     );
 
     const stale =
-      (existingEvent !== null && isStaleRestore(existingEvent, event)) ||
-      (existingParticipation !== null && isStaleRestore(existingParticipation, participation));
+      (existingEvent !== null &&
+        (await isStaleRestoreIn(manager, DiveEvent, existingEvent, event))) ||
+      (existingParticipation !== null &&
+        (await isStaleRestoreIn(manager, DiveParticipation, existingParticipation, participation)));
     if (stale) {
       return { status: 'rejected', current: await loadDiveOrFail(manager, diverId, event.id) };
     }
@@ -139,7 +146,7 @@ export class DivesService {
       seaState: event.seaState,
       currentStrength: event.currentStrength,
       diveCenter: event.diveCenter,
-      deletedAt: event.deletedAt,
+      ...tombstoneToWrite(existingEvent, event.deleted, now),
     });
     await upsertOwnedRow(manager, DiveParticipation, 'diverId', {
       id: existingParticipation?.id ?? participation.id,
@@ -166,10 +173,10 @@ export class DivesService {
       suitType: participation.suitType,
       suitThicknessMm: participation.suitThicknessMm,
       weightKg: participation.weightKg,
-      deletedAt: participation.deletedAt,
+      ...tombstoneToWrite(existingParticipation, participation.deleted, now),
     });
 
-    if (event.deletedAt === null && participation.deletedAt === null) {
+    if (!event.deleted && !participation.deleted) {
       await restoreParents(manager, diverId, event.siteId, buddyIds);
     }
     const participationId = existingParticipation?.id ?? participation.id;
@@ -187,7 +194,7 @@ export class DivesService {
    */
   async findDiveForWriteIn(
     manager: EntityManager,
-    diverId: string,
+    diverId: DiverId,
     eventId: string,
   ): Promise<DiveLookup> {
     const event = await manager.findOne(DiveEvent, {
@@ -210,26 +217,58 @@ export class DivesService {
     return { status: 'own', dive: await withTeamAndObservations(manager, event, participation) };
   }
 
-  /** MVP deletion of a dive: tombstones the event and the participation together. Idempotent. */
-  async deleteDive(diverId: string, eventId: string): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
-      const deletedAt = new Date();
-      await manager.update(
-        DiveEvent,
-        { id: eventId, creatorId: diverId, deletedAt: IsNull() },
-        { deletedAt },
-      );
-      await manager.update(
-        DiveParticipation,
-        { diveEventId: eventId, diverId, deletedAt: IsNull() },
-        { deletedAt },
-      );
-    });
+  /**
+   * Deletes a dive of the diver (D-43), in its own transaction: see `deleteDiveIn`.
+   *
+   * @returns whether `eventId` is a dive of the diver (`false`: absent or another diver's, which
+   *   the caller answers alike).
+   */
+  deleteDive(diverId: DiverId, eventId: string): Promise<boolean> {
+    return this.dataSource.transaction((manager) => this.deleteDiveIn(manager, diverId, eventId));
+  }
+
+  /**
+   * `deleteDive` within the caller's transaction: the dive is looked up under lock, then
+   * tombstoned by `tombstoneDiveIn`. Idempotent: a dive already deleted is left as it is.
+   */
+  async deleteDiveIn(manager: EntityManager, diverId: DiverId, eventId: string): Promise<boolean> {
+    const lookup = await this.findDiveForWriteIn(manager, diverId, eventId);
+    if (lookup.status !== 'own') {
+      return false;
+    }
+    await this.tombstoneDiveIn(manager, diverId, lookup.dive);
+    return true;
+  }
+
+  /**
+   * MVP deletion of a dive found `own` by `findDiveForWriteIn` (its rows locked): the event and the
+   * participation are tombstoned together, with one server instant (D-42, D-43), then the pending
+   * proposals of the event are withdrawn (`reconcileSharesIn` wants nobody for a deleted dive;
+   * accepted and declined ones are kept, D85). A dive already deleted is not written again, so its
+   * `deleted_at` and `updated_at` stay as they are. Shared by the online route and, later, the
+   * `dive-delete` change of the sync push (after its conflict check, D-41).
+   */
+  async tombstoneDiveIn(manager: EntityManager, diverId: DiverId, dive: Dive): Promise<void> {
+    if (dive.event.deletedAt !== null && dive.participation.deletedAt !== null) {
+      return;
+    }
+    const deletedAt = new Date();
+    await manager.update(
+      DiveEvent,
+      { id: dive.event.id, creatorId: diverId, deletedAt: IsNull() },
+      { deletedAt },
+    );
+    await manager.update(
+      DiveParticipation,
+      { id: dive.participation.id, diverId, deletedAt: IsNull() },
+      { deletedAt },
+    );
+    await reconcileSharesIn(manager, diverId, dive.event.id);
   }
 
   /** Sync pull of the events the diver created or takes part in, tombstones included. */
   pullEvents(
-    diverId: string,
+    diverId: DiverId,
     cursor: SyncCursor | null,
     limit?: number,
   ): Promise<PullPage<DiveEvent>> {
@@ -247,7 +286,7 @@ export class DivesService {
    * included.
    */
   async pullParticipations(
-    diverId: string,
+    diverId: DiverId,
     cursor: SyncCursor | null,
     limit?: number,
   ): Promise<PullPage<ParticipationWithBuddies>> {
@@ -276,7 +315,7 @@ export class DivesService {
  */
 async function findParticipationToWrite(
   manager: EntityManager,
-  diverId: string,
+  diverId: DiverId,
   eventId: string,
   participationId: string,
 ): Promise<DiveParticipation | null> {
@@ -305,7 +344,7 @@ async function findParticipationToWrite(
  */
 async function resolveParticipationLevel(
   manager: EntityManager,
-  diverId: string,
+  diverId: DiverId,
   requested: string | null,
 ): Promise<string> {
   const diver = await manager.findOneBy(Diver, { id: diverId });
@@ -325,7 +364,7 @@ async function resolveParticipationLevel(
 /** The site and the buddies must be the diver's own (the composite FKs enforce it as well). */
 async function assertOwnedReferences(
   manager: EntityManager,
-  diverId: string,
+  diverId: DiverId,
   siteId: string,
   buddyIds: readonly string[],
 ): Promise<void> {
@@ -347,7 +386,7 @@ async function assertOwnedReferences(
  */
 async function restoreParents(
   manager: EntityManager,
-  diverId: string,
+  diverId: DiverId,
   siteId: string,
   buddyIds: readonly string[],
 ): Promise<void> {
@@ -377,7 +416,7 @@ async function restoreParents(
  */
 async function replaceDiveTeam(
   manager: EntityManager,
-  diverId: string,
+  diverId: DiverId,
   participationId: string,
   buddyIds: readonly string[],
 ): Promise<void> {
@@ -451,7 +490,7 @@ async function replaceObservations(
 
 async function loadDiveOrFail(
   manager: EntityManager,
-  diverId: string,
+  diverId: DiverId,
   eventId: string,
 ): Promise<Dive> {
   const event = await manager.findOneByOrFail(DiveEvent, { id: eventId });

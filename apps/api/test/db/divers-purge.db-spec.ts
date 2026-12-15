@@ -1,4 +1,7 @@
+import { join } from 'node:path';
 import type { DataSource } from 'typeorm';
+import type * as CliRuntime from '../../src/cli/cli-runtime';
+import { purgeCommand } from '../../src/cli/purge';
 import { InactiveCertificationLevelError } from '../../src/common/errors/domain-errors';
 import { AuthEvent } from '../../src/modules/auth/auth-event.entity';
 import { Session } from '../../src/modules/auth/session.entity';
@@ -13,8 +16,15 @@ import { DiveEvent } from '../../src/modules/dives/dive-event.entity';
 import { DiveObservation } from '../../src/modules/dives/dive-observation.entity';
 import { DiveParticipation } from '../../src/modules/dives/dive-participation.entity';
 import { PurgeService } from '../../src/modules/dives/purge.service';
+import { DiveSitesService } from '../../src/modules/dive-sites/dive-sites.service';
+import { DivesService } from '../../src/modules/dives/dives.service';
 import { Fixtures, SYNC_SETTINGS_90_DAYS } from './support/fixtures';
-import { createTestDataSource, resetDatabase } from './support/test-database';
+import { selectRows } from './support/sql';
+import {
+  createTestDataSource,
+  resetDatabase,
+  testDatabaseEnvironment,
+} from './support/test-database';
 
 describe('DiversService, CertificationLevelsService and PurgeService', () => {
   let dataSource: DataSource;
@@ -324,6 +334,95 @@ describe('DiversService, CertificationLevelsService and PurgeService', () => {
       expect(await dataSource.manager.existsBy(DiveSite, { id: site.id })).toBe(true);
       expect(await dataSource.manager.existsBy(CertificationLevel, { id: retired.id })).toBe(true);
       expect(await dataSource.manager.count(CertificationLevel)).toBe(5);
+    });
+  });
+
+  describe('purge command (D55, plan mobile-foundations §7.2 scenario 10)', () => {
+    it('purges the tombstones beyond the horizon, keeps the recent ones, prints the counters only', async () => {
+      const diver = await fixtures.diver();
+      const buddy = await fixtures.buddy(diver.id);
+      const old = await fixtures.dive(diver.id, [buddy.id]);
+      for (const [table, id] of [
+        ['dive_participations', old.participation.id],
+        ['dive_events', old.event.id],
+        ['buddies', buddy.id],
+        ['dive_sites', old.site.id],
+      ] as const) {
+        await fixtures.ageTombstone(table, id, 91);
+      }
+      const recent = await fixtures.dive(diver.id);
+      for (const [table, id] of [
+        ['dive_participations', recent.participation.id],
+        ['dive_events', recent.event.id],
+        ['dive_sites', recent.site.id],
+      ] as const) {
+        await fixtures.ageTombstone(table, id, 89);
+      }
+
+      const output = await purgeCommand(new PurgeService(dataSource, SYNC_SETTINGS_90_DAYS), []);
+
+      expect(output).toBe(
+        'Purged: participations=1, events=1, buddies=1, sites=1, sessions=0, authEvents=0',
+      );
+      // A full pull afterwards no longer serves the purged tombstones, still serves the recent ones.
+      const sites = await new DiveSitesService(dataSource, SYNC_SETTINGS_90_DAYS).pull(
+        diver.id,
+        null,
+      );
+      const dives = new DivesService(dataSource, SYNC_SETTINGS_90_DAYS);
+      const events = await dives.pullEvents(diver.id, null);
+      const participations = await dives.pullParticipations(diver.id, null);
+      expect(sites.items.map(({ id }) => id)).toEqual([recent.site.id]);
+      expect(events.items.map(({ id }) => id)).toEqual([recent.event.id]);
+      expect(participations.items.map(({ participation }) => participation.id)).toEqual([
+        recent.participation.id,
+      ]);
+    });
+
+    describe('openCliDataSource (compiled, as the command runs it)', () => {
+      /** The compiled runtime: its migrations glob reads `dist`, as in production. */
+      async function compiledRuntime(): Promise<typeof CliRuntime> {
+        // `pnpm test:db` builds first.
+        const runtime: unknown = await import(
+          join(__dirname, '..', '..', 'dist', 'cli', 'cli-runtime.js')
+        );
+        return runtime as typeof CliRuntime;
+      }
+
+      it('connects when every migration ran', async () => {
+        const { openCliDataSource } = await compiledRuntime();
+
+        const opened = await openCliDataSource(testDatabaseEnvironment());
+        try {
+          expect(opened.isInitialized).toBe(true);
+          await expect(opened.showMigrations()).resolves.toBe(false);
+        } finally {
+          await opened.destroy();
+        }
+      });
+
+      it('refuses while a migration is pending, with the static usage message', async () => {
+        const { openCliDataSource } = await compiledRuntime();
+        const [last] = await selectRows<{ id: number; timestamp: string; name: string }>(
+          dataSource,
+          'SELECT id, timestamp::text AS timestamp, name FROM migrations ORDER BY id DESC LIMIT 1',
+        );
+        if (last === undefined) {
+          throw new Error('No migration ran');
+        }
+        // Forget the last migration for the time of the call, then restore its row as it was.
+        await dataSource.query('DELETE FROM migrations WHERE id = $1', [last.id]);
+        try {
+          await expect(openCliDataSource(testDatabaseEnvironment())).rejects.toThrow(
+            'Pending migrations: run `pnpm migration:run` first',
+          );
+        } finally {
+          await dataSource.query(
+            'INSERT INTO migrations (id, timestamp, name) VALUES ($1, $2::bigint, $3)',
+            [last.id, last.timestamp, last.name],
+          );
+        }
+      });
     });
   });
 });

@@ -30,7 +30,8 @@ const MS_PER_DAY = 86_400_000;
  * Physical deletion of the tombstones older than the purge horizon (D-12 c), across all divers,
  * then of the expired sessions and of the auth events older than 180 days (D40). Expired sessions
  * are already refused on read: their purge only frees space.
- * No scheduler yet: to be called by a job. The order guarantees it never hits a `RESTRICT`:
+ * Run daily by the `purge` command (D55, `src/cli/purge.ts`, a systemd timer in production), never
+ * by the API itself. The order guarantees it never hits a `RESTRICT`:
  * children first, and a parent still referenced by a child (even a tombstoned one) is kept.
  * `certification_levels` is never purged.
  */

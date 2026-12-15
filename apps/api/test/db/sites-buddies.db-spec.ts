@@ -17,6 +17,7 @@ import {
   buddyWrite,
   Fixtures,
   recentPull,
+  shiftSyncInstant,
   siteWrite,
   SYNC_SETTINGS_90_DAYS,
 } from './support/fixtures';
@@ -53,7 +54,7 @@ describe('DiveSitesService and BuddiesService', () => {
       const created = await sites.upsert(diver.id, write, recentPull());
       const updated = await sites.upsert(
         diver.id,
-        { ...write, name: 'Renamed', baseUpdatedAt: created.current.updatedAt },
+        { ...write, name: 'Renamed', baseUpdatedAt: await fixtures.updatedAt(DiveSite, write.id) },
         recentPull(),
       );
 
@@ -94,13 +95,14 @@ describe('DiveSitesService and BuddiesService', () => {
     it('rejects reviving a tombstone newer than baseUpdatedAt, accepts an up-to-date restore', async () => {
       const diver = await fixtures.diver();
       const write = siteWrite();
-      const created = await sites.upsert(diver.id, write, recentPull());
+      await sites.upsert(diver.id, write, recentPull());
+      const base = await fixtures.updatedAt(DiveSite, write.id);
       await sites.remove(asDiverId(diver.id), write.id);
       const tombstone = await dataSource.manager.findOneByOrFail(DiveSite, { id: write.id });
 
       const late = await sites.upsert(
         diver.id,
-        { ...write, name: 'Late edit', baseUpdatedAt: created.current.updatedAt },
+        { ...write, name: 'Late edit', baseUpdatedAt: base },
         recentPull(),
       );
       expect(late).toEqual({ status: 'rejected', current: tombstone });
@@ -110,7 +112,7 @@ describe('DiveSitesService and BuddiesService', () => {
 
       const restore = await sites.upsert(
         diver.id,
-        { ...write, baseUpdatedAt: tombstone.updatedAt },
+        { ...write, baseUpdatedAt: await fixtures.updatedAt(DiveSite, write.id) },
         recentPull(),
       );
       expect(restore).toMatchObject({ status: 'applied', current: { deletedAt: null } });
@@ -125,6 +127,132 @@ describe('DiveSitesService and BuddiesService', () => {
       await expect(buddies.upsert(diver.id, write, recentPull())).resolves.toMatchObject({
         status: 'rejected',
       });
+    });
+
+    it('compares at the microsecond: a base 1 µs before the tombstone is stale, its own is not (D-41)', async () => {
+      const diver = await fixtures.diver();
+      const write = siteWrite();
+      await sites.upsert(diver.id, write, recentPull());
+      await sites.remove(asDiverId(diver.id), write.id);
+      const tombstonedAt = await fixtures.updatedAt(DiveSite, write.id);
+
+      const late = await sites.upsert(
+        diver.id,
+        { ...write, baseUpdatedAt: shiftSyncInstant(tombstonedAt, -1n) },
+        recentPull(),
+      );
+      expect(late.status).toBe('rejected');
+      expect(await fixtures.updatedAt(DiveSite, write.id)).toBe(tombstonedAt);
+
+      const upToDate = await sites.upsert(
+        diver.id,
+        { ...write, baseUpdatedAt: tombstonedAt },
+        recentPull(),
+      );
+      expect(upToDate).toMatchObject({ status: 'applied', current: { deletedAt: null } });
+    });
+  });
+
+  describe('server-side tombstones (D-42)', () => {
+    /** What a client could claim besides its intent: never read (spread, out of the type). */
+    const clientClaim = { deletedAt: new Date('2001-01-01T00:00:00.000Z') };
+
+    /** `deleted_at` and `updated_at` of a row, the latter at the microsecond. */
+    async function tombstoneOf(target: typeof DiveSite | typeof Buddy, id: string) {
+      const row = await dataSource.manager.findOneByOrFail(target, { id });
+      return { deletedAt: row.deletedAt, updatedAt: await fixtures.updatedAt(target, id) };
+    }
+
+    function expectServerInstant(deletedAt: Date | null, before: Date, after: Date): void {
+      expect(deletedAt).toBeInstanceOf(Date);
+      expect(deletedAt?.getTime()).toBeGreaterThanOrEqual(before.getTime());
+      expect(deletedAt?.getTime()).toBeLessThanOrEqual(after.getTime());
+    }
+
+    it("stamps a site deleted through upsert with the server's now, never the client's", async () => {
+      const diver = await fixtures.diver();
+      const write = siteWrite();
+      await sites.upsert(diver.id, write, recentPull());
+
+      const before = new Date();
+      const deleted = await sites.upsert(
+        diver.id,
+        { ...write, deleted: true, ...clientClaim },
+        recentPull(),
+      );
+      const after = new Date();
+
+      expect(deleted.status).toBe('applied');
+      expectServerInstant(deleted.current.deletedAt, before, after);
+      // Created directly as a tombstone: the same.
+      const absent = siteWrite({ deleted: true });
+      const created = await sites.upsert(diver.id, { ...absent, ...clientClaim }, recentPull());
+      expectServerInstant(created.current.deletedAt, before, new Date());
+    });
+
+    it("stamps a buddy deleted through upsert with the server's now, never the client's", async () => {
+      const diver = await fixtures.diver();
+      const write = buddyWrite();
+      await buddies.upsert(diver.id, write, recentPull());
+
+      const before = new Date();
+      const deleted = await buddies.upsert(
+        diver.id,
+        { ...write, deleted: true, ...clientClaim },
+        recentPull(),
+      );
+
+      expect(deleted.status).toBe('applied');
+      expectServerInstant(deleted.current.deletedAt, before, new Date());
+    });
+
+    it('keeps the deleted_at of a tombstone sent again as deleted', async () => {
+      const diver = await fixtures.diver();
+      const site = siteWrite({ deleted: true });
+      const buddy = buddyWrite({ deleted: true });
+      await sites.upsert(diver.id, site, recentPull());
+      await buddies.upsert(diver.id, buddy, recentPull());
+      const siteTombstone = await tombstoneOf(DiveSite, site.id);
+      const buddyTombstone = await tombstoneOf(Buddy, buddy.id);
+
+      await sites.upsert(
+        diver.id,
+        { ...site, baseUpdatedAt: siteTombstone.updatedAt, ...clientClaim },
+        recentPull(),
+      );
+      await buddies.upsert(
+        diver.id,
+        { ...buddy, baseUpdatedAt: buddyTombstone.updatedAt, ...clientClaim },
+        recentPull(),
+      );
+
+      // The instant of the deletion is kept exactly. `updated_at` is not: the upsert rewrites the
+      // row and the `set_updated_at()` trigger moves it (unlike `DELETE /api/dives/:id`, which
+      // writes nothing for a dive already deleted).
+      expect((await tombstoneOf(DiveSite, site.id)).deletedAt).toEqual(siteTombstone.deletedAt);
+      expect((await tombstoneOf(Buddy, buddy.id)).deletedAt).toEqual(buddyTombstone.deletedAt);
+    });
+
+    it('clears the tombstone on a live write', async () => {
+      const diver = await fixtures.diver();
+      const site = siteWrite({ deleted: true });
+      const buddy = buddyWrite({ deleted: true });
+      await sites.upsert(diver.id, site, recentPull());
+      await buddies.upsert(diver.id, buddy, recentPull());
+
+      const restoredSite = await sites.upsert(
+        diver.id,
+        { ...site, deleted: false, baseUpdatedAt: await fixtures.updatedAt(DiveSite, site.id) },
+        recentPull(),
+      );
+      const restoredBuddy = await buddies.upsert(
+        diver.id,
+        { ...buddy, deleted: false, baseUpdatedAt: await fixtures.updatedAt(Buddy, buddy.id) },
+        recentPull(),
+      );
+
+      expect(restoredSite).toMatchObject({ status: 'applied', current: { deletedAt: null } });
+      expect(restoredBuddy).toMatchObject({ status: 'applied', current: { deletedAt: null } });
     });
   });
 
@@ -150,7 +278,11 @@ describe('DiveSitesService and BuddiesService', () => {
       await expect(
         sites.upsert(
           diver.id,
-          siteWrite({ ...site, deletedAt: new Date(), baseUpdatedAt: site.updatedAt }),
+          siteWrite({
+            ...site,
+            deleted: true,
+            baseUpdatedAt: await fixtures.updatedAt(DiveSite, site.id),
+          }),
           recentPull(),
         ),
       ).rejects.toThrow(SiteInUseError);
@@ -197,7 +329,11 @@ describe('DiveSitesService and BuddiesService', () => {
 
       await buddies.upsert(
         diver.id,
-        buddyWrite({ ...buddy, baseUpdatedAt: buddy.updatedAt, deletedAt: new Date() }),
+        buddyWrite({
+          ...buddy,
+          baseUpdatedAt: await fixtures.updatedAt(Buddy, buddy.id),
+          deleted: true,
+        }),
         recentPull(),
       );
 
@@ -221,7 +357,11 @@ describe('DiveSitesService and BuddiesService', () => {
 
       const { current } = await buddies.upsert(
         owner.id,
-        buddyWrite({ id: contact.id, lastName: 'Renamed', baseUpdatedAt: contact.updatedAt }),
+        buddyWrite({
+          id: contact.id,
+          lastName: 'Renamed',
+          baseUpdatedAt: await fixtures.updatedAt(Buddy, contact.id),
+        }),
         recentPull(),
       );
 
@@ -240,7 +380,11 @@ describe('DiveSitesService and BuddiesService', () => {
       await expect(
         buddies.upsert(
           owner.id,
-          buddyWrite({ id: removed.id, baseUpdatedAt: new Date(), deletedAt: null }),
+          buddyWrite({
+            id: removed.id,
+            baseUpdatedAt: await fixtures.updatedAt(Buddy, removed.id),
+            deleted: false,
+          }),
           recentPull(),
         ),
       ).rejects.toThrow(BuddyLinkConflictError);
@@ -255,7 +399,7 @@ describe('DiveSitesService and BuddiesService', () => {
       const created = await sites.upsert(diver.id, write, recentPull());
       const erased = await sites.upsert(
         diver.id,
-        { ...write, area: null, baseUpdatedAt: created.current.updatedAt },
+        { ...write, area: null, baseUpdatedAt: await fixtures.updatedAt(DiveSite, write.id) },
         recentPull(),
       );
 

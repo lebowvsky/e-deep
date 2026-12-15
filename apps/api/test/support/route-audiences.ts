@@ -55,6 +55,7 @@ export const ROUTE_AUDIENCES: Readonly<Record<string, RouteAudience>> = Object.f
   'GET /api/dives/:id': SHARED,
   'POST /api/dives': WEB,
   'PUT /api/dives/:id': WEB,
+  'DELETE /api/dives/:id': WEB,
   'GET /api/sites': SHARED,
   'GET /api/sites/:id': SHARED,
   'POST /api/sites': WEB,

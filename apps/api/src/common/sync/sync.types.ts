@@ -1,9 +1,17 @@
+import type { SyncInstant } from './sync-instant';
+
 /** Fields every synchronised write carries besides its data (protocol fields, not columns: D-12). */
 export interface SyncedWrite {
-  /** Last server `updated_at` seen by the client for this record; `null` for a creation. */
-  readonly baseUpdatedAt: Date | null;
-  /** Tombstone sent by the client; `null` for a live record. */
-  readonly deletedAt: Date | null;
+  /**
+   * Last server `updated_at` seen by the client for this record, at the microsecond (D-41);
+   * `null` for a creation.
+   */
+  readonly baseUpdatedAt: SyncInstant | null;
+  /**
+   * The intent only: the instant of a tombstone is the server's (D-42). A row deleted by this write
+   * gets the server's `now`; a row already deleted keeps its `deleted_at`.
+   */
+  readonly deleted: boolean;
 }
 
 /** Outcome of a synchronised write: `rejected` keeps the server state (D-12 a), returned as `current`. */
