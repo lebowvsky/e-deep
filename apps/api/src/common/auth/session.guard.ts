@@ -2,9 +2,9 @@ import type { AccountRole } from '@e-deep/shared';
 import { Injectable, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
-import { STAFF_ROLES } from '../../modules/accounts/account-lists';
 import { OnboardingService } from '../../modules/accounts/onboarding.service';
-import type { SessionAudience } from '../../modules/auth/session-audiences';
+import { AUDIENCE_ROLES } from '../../modules/auth/audience-roles';
+import type { DiverAudience, SessionAudience } from '../../modules/auth/session-audiences';
 import { SessionService, type ResolvedSession } from '../../modules/auth/session.service';
 import {
   ConsentRequiredError,
@@ -14,16 +14,12 @@ import {
 } from '../errors/domain-errors';
 import { ALLOW_INCOMPLETE_PROFILE_KEY } from './allow-incomplete-profile.decorator';
 import { attachAuthContext, authContextOfSession, type AuthContext } from './auth-context';
+import { AUDIENCES_KEY } from './audiences.decorator';
 import { IS_PUBLIC_KEY } from './public.decorator';
-import { audienceOfPath, routePath } from './route-audience';
+import { allowedAudiencesOf, isAdminPath, routePath } from './route-audience';
 import { ROLES_KEY } from './roles.decorator';
 import { SessionCookies } from './session-cookie';
-
-/** Roles an audience serves when the route does not narrow them with `@Roles`. */
-const AUDIENCE_ROLES = {
-  web: ['diver'],
-  admin: STAFF_ROLES,
-} as const satisfies Record<SessionAudience, readonly AccountRole[]>;
+import { readSessionCredential } from './session-credential';
 
 interface Authenticated {
   readonly auth: AuthContext;
@@ -35,12 +31,16 @@ interface Authenticated {
  * by default). In order:
  * 1. `Cache-Control: no-store` on the response, so it is also on every error that follows (this
  *    guard's, the pipes', the handler's);
- * 2. the audience from the route path (`/api/admin/*`: admin cookie only, any other: web cookie
- *    only), then the session of that cookie (`SessionService.resolve`): `401 unauthenticated`
- *    without a single live one;
+ * 2. the audience from the credential (D52): on `/api/admin/*` the admin cookie only; on any other
+ *    path the web cookie gives `web`, an `Authorization: Bearer edm_…` gives `mobile`. It must be
+ *    one the route accepts (`allowedAudiencesOf`: `@Audiences` narrows a shared route), then the
+ *    session of that token must be live for that audience (`SessionService.resolve`). Otherwise
+ *    `401 unauthenticated`: no credential, a malformed or ambiguous one, a session cookie next to
+ *    an `Authorization` header, an audience the route does not serve, an unknown session;
  * 3. the role (`@Roles`, or the audience's roles by default): `403 forbidden` otherwise;
  * 4. the activity (`touch`), once the role is accepted;
- * 5. on a web route without `@AllowIncompleteProfile()` (the dive log): the onboarding status,
+ * 5. for a diver audience (web, mobile) on a route without `@AllowIncompleteProfile()` (the dive
+ *    log): the onboarding status,
  *    `403 onboarding-required` or `403 consent-required` until it is `complete` (D38);
  * 6. the `AuthContext` handed to the handler (`@CurrentAuth()`, `@CurrentDiverId()`).
  *
@@ -65,26 +65,51 @@ export class SessionGuard implements CanActivate {
     const http = context.switchToHttp();
     http.getResponse<Response>().setHeader('Cache-Control', 'no-store');
     const request = http.getRequest<Request>();
-    const audience = audienceOfPath(
-      routePath(this.reflector, context.getClass(), context.getHandler()),
-    );
+    const path = routePath(this.reflector, context.getClass(), context.getHandler());
+    const allowed = allowedAudiencesOf({
+      path,
+      declared: this.reflector.getAllAndOverride<readonly DiverAudience[] | undefined>(
+        AUDIENCES_KEY,
+        [context.getHandler(), context.getClass()],
+      ),
+    });
 
-    const { auth, session } = await this.authenticate(request, audience);
+    const { auth, session } = await this.authenticate(request, isAdminPath(path), allowed);
+    const { audience } = auth;
     if (!this.allowedRoles(context, audience).includes(auth.role)) {
       throw new ForbiddenError();
     }
     await this.sessions.touch(session);
-    if (audience === 'web' && !this.flag(context, ALLOW_INCOMPLETE_PROFILE_KEY)) {
+    if (audience !== 'admin' && !this.flag(context, ALLOW_INCOMPLETE_PROFILE_KEY)) {
       await this.assertOnboarded(auth);
     }
     attachAuthContext(request, auth);
     return true;
   }
 
-  /** The context of the audience's session, and the session itself (to touch it). */
-  private async authenticate(request: Request, audience: SessionAudience): Promise<Authenticated> {
-    const token = this.cookies.token(request, audience);
-    const session = token === null ? null : await this.sessions.resolve(token, audience);
+  /**
+   * The context of the credential's session, and the session itself (to touch it). The audience
+   * comes from the kind of credential, checked against the route's before any lookup.
+   */
+  private async authenticate(
+    request: Request,
+    adminPath: boolean,
+    allowed: readonly SessionAudience[],
+  ): Promise<Authenticated> {
+    const credential = readSessionCredential(
+      { authorization: request.headersDistinct.authorization, cookie: request.headers.cookie },
+      this.cookies.names(),
+      adminPath ? 'admin' : 'web',
+    );
+    if (credential.kind === 'none' || credential.kind === 'invalid') {
+      throw new UnauthenticatedError();
+    }
+    const audience: SessionAudience = credential.kind === 'bearer' ? 'mobile' : credential.audience;
+    if (!allowed.includes(audience)) {
+      throw new UnauthenticatedError();
+    }
+    // A staff session presented as a Bearer fails here: the audience or the role does not match.
+    const session = await this.sessions.resolve(credential.token, audience);
     if (session === null) {
       throw new UnauthenticatedError();
     }
@@ -112,6 +137,7 @@ export class SessionGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
+    // The audience's roles when the route does not narrow them with `@Roles`.
     const audienceRoles: readonly AccountRole[] = AUDIENCE_ROLES[audience];
     // `@Roles` narrows the audience's roles, it never widens them (no diver on an admin route).
     return roles === undefined

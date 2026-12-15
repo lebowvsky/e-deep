@@ -24,8 +24,10 @@ import type { SessionAudience } from './session-audiences';
 @Index('idx_sessions__account_id', ['accountId'])
 // Purge of the expired sessions.
 @Index('idx_sessions__expires_at', ['expiresAt'])
+// Purge of the idle sessions, one range per audience (`PurgeService`).
+@Index('idx_sessions__audience_last_seen_at', ['audience', 'lastSeenAt'])
 @Check('ck_sessions__token_hash', 'octet_length(token_hash) = 32')
-@Check('ck_sessions__audience', "audience IN ('web', 'admin')")
+@Check('ck_sessions__audience', "audience IN ('web', 'admin', 'mobile')")
 export class Session {
   @PrimaryColumn('uuid', {
     name: 'id',
@@ -51,7 +53,7 @@ export class Session {
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at', default: () => 'now()' })
   createdAt: Date;
 
-  /** Written at most once a minute (admin) or an hour (web). */
+  /** Written at most once a minute (admin) or an hour (web, mobile). */
   @Column({ type: 'timestamptz', name: 'last_seen_at', default: () => 'now()' })
   lastSeenAt: Date;
 

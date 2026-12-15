@@ -99,6 +99,8 @@ export interface MobileLoginRequest {
 export interface MobileLoginResponse {
   /** Opaque, "edm_" + 43 base64url characters. Stored in the Keychain / Keystore, never logged. */
   token: string;
+  /** Absolute expiry (ISO 8601), added at lot 2: the app knows when to ask for a new login. */
+  expiresAt: string;
   me: MeResponse;
 }
 ```
@@ -367,7 +369,7 @@ Fichiers :
 - `apps/api/src/modules/dives/purge.service.ts` (clause d'inactivité `mobile`) ;
 - `packages/shared/src/auth.ts`.
 
-Points précis : `audienceOfPath` devient `allowedAudiencesOf(route)` (fonction pure) ; `AUDIENCE_ROLES.mobile = ['diver']` et `roleMatchesAudience` ; `assertOnboarded` pour `audience !== 'admin'` ; le `'web'` codé en dur de `loginDiver` devient un paramètre ; regex stricte de l'en-tête (`Bearer edm_[A-Za-z0-9_-]{43}`), toute autre forme donne 401.
+Points précis : `audienceOfPath` devient `allowedAudiencesOf(route)` (fonction pure) ; `AUDIENCE_ROLES.mobile = ['diver']` et `roleMatchesAudience` ; `assertOnboarded` pour `audience !== 'admin'` ; le `'web'` codé en dur de `loginDiver` devient un paramètre ; regex stricte de l'en-tête (`Bearer edm_[A-Za-z0-9_-]{43}`), toute autre forme donne 401. Choix à l'implémentation (2026-12-15) : les audiences suivent le §2.2 (lectures partagées, écritures en ligne `web` sauf `logout-all`, `POST /api/me/consents` et `DELETE /api/me`, qui n'envoient pas de `Set-Cookie` à un appelant mobile) ; `MobileLoginResponse` gagne `expiresAt` ; au login mobile, un Bearer présenté est révoqué (rotation) ; seau IP natif à part (`native-ip:`), seau email commun avec le web ; `@Audiences` refusé au boot sur une route publique ou admin ; une route publique ne lit aucun crédit ; `ROUTE_AUDIENCES` figée dans le test d'inventaire. Corrigé au passage dans les tests `test:db` : les suites qui démarrent une app vident la base avant (`resetDatabaseBeforeBoot`), un compte staff laissé par la suite précédente faisait échouer le contrôle TOTP au boot selon l'ordre des suites.
 
 Critères d'acceptation :
 

@@ -8,6 +8,7 @@ import { AuthEventsService } from './auth-events.service';
 import { toAuthenticatedAccount, type AuthenticatedAccount } from './authenticated-account';
 import { LoginThrottle } from './login-throttle';
 import { PasswordHasher } from './password/password-hasher';
+import type { ThrottleClient } from './login-throttle';
 import type { SessionAudience } from './session-audiences';
 import { SessionService, type IssuedSession } from './session.service';
 import { StaffTotp, type TotpFailureReason } from './totp/staff-totp';
@@ -17,18 +18,30 @@ interface LoginContext {
   /** Rate-limit key of the client IP (`clientIpKey(req.ip)`). Never logged. */
   readonly ip: string;
   /**
-   * Tokens of the session cookies of the audience the browser already presents: they are revoked
-   * with the login (rotation, no session fixation). Absent or empty: nothing to revoke.
+   * Session tokens of the login's audience the client already presents (the browser's session
+   * cookies, the app's Bearer without its `edm_` prefix): they are revoked with the login
+   * (rotation, no session fixation). Absent or empty: nothing to revoke.
    */
   readonly replacedTokens?: readonly string[];
 }
 
 /** Body of a web login (`LoginRequest`). */
-export interface DiverLoginInput extends LoginContext {
+export interface WebDiverLoginInput extends LoginContext {
+  readonly audience: 'web';
   readonly email: string;
   readonly password: string;
   readonly rememberMe: boolean;
 }
+
+/** Body of a mobile login (`MobileLoginRequest`): no `rememberMe`, always long (D53). */
+export interface MobileDiverLoginInput extends LoginContext {
+  readonly audience: 'mobile';
+  readonly email: string;
+  readonly password: string;
+}
+
+/** A diver's login, on the web or the mobile app (D51): the audience of the session it opens. */
+export type DiverLoginInput = WebDiverLoginInput | MobileDiverLoginInput;
 
 /** Body of an admin login (`AdminLoginRequest`). */
 export interface StaffLoginInput extends LoginContext {
@@ -52,15 +65,19 @@ interface AudienceRule {
   readonly audience: SessionAudience;
   readonly accepts: (role: AccountRole) => boolean;
   readonly rememberMe: boolean;
-  /** The TOTP code of a staff login, checked after the password; `null` on the web. */
+  /** The TOTP code of a staff login, checked after the password; `null` for a diver. */
   readonly totpCode: string | null;
+  /** Which IP bucket of the throttle the attempt draws from (D53). */
+  readonly client: ThrottleClient;
 }
 
 /**
- * Sign-in and sign-out of the two audiences (D33, D35, D42). A login rotates the session: the
- * cookies already presented are revoked with it. Every failure is the same `invalid-credentials`:
- * unknown email, wrong password, an account of the other audience (a staff account on the web,
- * a diver on the admin), or, on the admin, a wrong, replayed or unverifiable TOTP code. The work is
+ * Sign-in and sign-out of the three audiences (D33, D35, D42, D51). A login rotates the session:
+ * the credentials of its audience already presented are revoked with it. Every failure is the same
+ * `invalid-credentials`: unknown email, wrong password, an account of the other side (a staff
+ * account on the web or the mobile app, a diver on the admin), or, on the admin, a wrong, replayed
+ * or unverifiable TOTP code. The `auth_events` are the same whatever the audience (no audience
+ * column, D53). The work is
  * the same too: an unknown email still costs a full Argon2id verification, against the boot-time
  * dummy hash. The TOTP code is only checked once the password is right.
  *
@@ -80,15 +97,21 @@ export class AuthenticationService {
   ) {}
 
   /**
+   * A diver's login on the web (cookie) or the mobile app (Bearer, D51). « Rester connecté » only
+   * exists on the web; a mobile session is always long (D53), and its attempts draw from the larger
+   * native IP bucket of the throttle (same email bucket).
+   *
    * @throws {DomainValidationError} for an email the accounts cannot hold (non-ASCII…).
    * @throws {TooManyAttemptsError} | {InvalidCredentialsError}
    */
   loginDiver(input: DiverLoginInput): Promise<LoginResult> {
     return this.login(input, {
-      audience: 'web',
+      audience: input.audience,
       accepts: (role) => role === 'diver',
-      rememberMe: input.rememberMe,
+      // Ignored by `SessionService` for the mobile audience (always long, D53).
+      rememberMe: input.audience === 'web' ? input.rememberMe : false,
       totpCode: null,
+      client: input.audience === 'mobile' ? 'native' : 'browser',
     });
   }
 
@@ -103,6 +126,7 @@ export class AuthenticationService {
       // Staff sessions are always short (D42).
       rememberMe: false,
       totpCode: input.totpCode,
+      client: 'browser',
     });
   }
 
@@ -119,6 +143,17 @@ export class AuthenticationService {
         await this.authEvents.record(accountId, 'logout');
         this.logger.log('logout');
       }
+    }
+  }
+
+  /**
+   * Mobile logout (D51): deletes the caller's own session, known from its `AuthContext`, and
+   * records `logout` if it was still there (a concurrent logout records nothing more).
+   */
+  async signOutSession(accountId: string, sessionId: string): Promise<void> {
+    if (await this.sessions.revokeById(accountId, sessionId)) {
+      await this.authEvents.record(accountId, 'logout');
+      this.logger.log('logout');
     }
   }
 
@@ -140,7 +175,7 @@ export class AuthenticationService {
   ): Promise<LoginResult> {
     const email = normalizeEmail(input.email);
 
-    const decision = this.throttle.consume({ ip: input.ip, email });
+    const decision = this.throttle.consume({ ip: input.ip, email, client: rule.client });
     if (!decision.allowed) {
       // Traced once per throttling window and key, not on every 429 (no table flooding).
       if (decision.justThrottled) {

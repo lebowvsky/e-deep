@@ -425,6 +425,7 @@ describe('/api/auth and /api/admin/auth (e2e)', () => {
       expect(response.text).not.toContain(NEW_TOKEN);
       expect(fakes.authentication.loginDiver).toHaveBeenCalledWith({
         ...LOGIN,
+        audience: 'web',
         ip: '127.0.0.1',
         replacedTokens: [],
       });

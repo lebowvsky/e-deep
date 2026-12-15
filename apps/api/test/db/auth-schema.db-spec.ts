@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { DataSource } from 'typeorm';
 import type { Account } from '../../src/modules/accounts/account.entity';
 import type { AuthEvent } from '../../src/modules/auth/auth-event.entity';
-import type { Session } from '../../src/modules/auth/session.entity';
+import { Session } from '../../src/modules/auth/session.entity';
 import type { Consent } from '../../src/modules/consents/consent.entity';
 import { Diver } from '../../src/modules/divers/diver.entity';
 import { Fixtures } from './support/fixtures';
@@ -16,7 +16,7 @@ interface NameRow {
 }
 
 /** The last migration: every revert test migrates up to it again. */
-const LATEST_MIGRATION = 'AddDiveShares1796164402126';
+const LATEST_MIGRATION = 'AddMobileSessionAudience1797368162494';
 
 describe('auth schema', () => {
   let dataSource: DataSource;
@@ -218,7 +218,7 @@ describe('auth schema', () => {
     it('refuses an unknown audience', async () => {
       const account = await fixtures.account(null);
       await expect(
-        fixtures.session(account.id, { audience: 'mobile' as Session['audience'] }),
+        fixtures.session(account.id, { audience: 'desktop' as Session['audience'] }),
       ).rejects.toEqual(violating('ck_sessions__audience'));
     });
 
@@ -231,11 +231,13 @@ describe('auth schema', () => {
       );
     });
 
-    it('stores a 32-byte hash and both audiences, with created_at and last_seen_at defaults', async () => {
+    it('stores a 32-byte hash and every audience, with created_at and last_seen_at defaults', async () => {
       const account = await fixtures.account(null);
       const tokenHash = randomBytes(32);
       const web = await fixtures.session(account.id, { tokenHash });
       await fixtures.session(account.id, { audience: 'admin' });
+      const mobile = await fixtures.session(account.id, { audience: 'mobile' });
+      expect(mobile.audience).toBe('mobile');
 
       expect(web.tokenHash.equals(tokenHash)).toBe(true);
       expect(web.createdAt).toBeInstanceOf(Date);
@@ -425,6 +427,53 @@ describe('auth schema', () => {
         "SELECT column_name AS name FROM information_schema.columns WHERE table_name = 'accounts' AND column_name LIKE 'totp_%'",
       );
     }
+
+    async function sessionAudienceCheck(): Promise<string | undefined> {
+      const [row] = await selectRows<{ definition: string }>(
+        dataSource,
+        "SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname = 'ck_sessions__audience'",
+      );
+      return row?.definition;
+    }
+
+    async function sessionIndexes(): Promise<string[]> {
+      return names(
+        "SELECT indexname AS name FROM pg_indexes WHERE tablename = 'sessions' AND indexname LIKE 'idx_%'",
+      );
+    }
+
+    it('reverts AddMobileSessionAudience only once no mobile session is left, then migrates again', async () => {
+      const account = await fixtures.account((await fixtures.diver()).id);
+      const web = await fixtures.session(account.id);
+      const mobile = await fixtures.session(account.id, { audience: 'mobile' });
+      expect(await lastMigration()).toBe('AddMobileSessionAudience1797368162494');
+
+      await expect(dataSource.undoLastMigration({ transaction: 'all' })).rejects.toThrow(
+        'some sessions are mobile',
+      );
+      expect(await lastMigration()).toBe('AddMobileSessionAudience1797368162494');
+      expect(await sessionAudienceCheck()).toContain("'mobile'");
+      expect(await sessionIndexes()).toContain('idx_sessions__audience_last_seen_at');
+
+      await dataSource.query('DELETE FROM sessions WHERE id = $1', [mobile.id]);
+      await dataSource.undoLastMigration({ transaction: 'all' });
+      expect(await lastMigration()).toBe('AddDiveShares1796164402126');
+      expect(await sessionAudienceCheck()).not.toContain('mobile');
+      expect(await sessionAudienceCheck()).toContain("'admin'");
+      expect(await sessionIndexes()).toEqual([
+        'idx_sessions__account_id',
+        'idx_sessions__expires_at',
+      ]);
+      await expect(fixtures.session(account.id, { audience: 'mobile' })).rejects.toEqual(
+        violating('ck_sessions__audience'),
+      );
+      expect((await dataSource.manager.findBy(Session, {})).map((row) => row.id)).toEqual([web.id]);
+
+      await dataSource.runMigrations({ transaction: 'each' });
+      expect(await lastMigration()).toBe(LATEST_MIGRATION);
+      expect(await sessionAudienceCheck()).toContain("'mobile'");
+      expect(await sessionIndexes()).toContain('idx_sessions__audience_last_seen_at');
+    });
 
     it('reverts AddStaffTotp only once no totp_reset event is left, dropping the secrets, then migrates again', async () => {
       await revertLaterMigrations();

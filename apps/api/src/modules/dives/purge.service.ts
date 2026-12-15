@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { purgeHorizonStart } from '../../common/sync/sync-rules';
 import { SYNC_SETTINGS, type SyncSettings } from '../../common/sync/sync-settings';
 import { AuthEvent } from '../auth/auth-event.entity';
+import { SESSION_AUDIENCES } from '../auth/session-audiences';
 import { Session } from '../auth/session.entity';
 import { SESSION_LIFETIMES } from '../auth/session-lifetimes';
 import { Buddy } from '../buddies/buddy.entity';
@@ -82,22 +83,24 @@ export class PurgeService {
                 SELECT 1 FROM dive_events me
                  WHERE me.creator_id = merged.owner_id AND me.site_id = merged.id)))`,
       );
-      // 5. Sessions: absolute expiry passed, or idle for longer than their audience allows.
-      const sessions =
-        (
-          await manager
-            .createQueryBuilder()
-            .delete()
-            .from(Session)
-            .where('expires_at <= :now', { now })
-            .orWhere("audience = 'web' AND last_seen_at <= :webIdleSince", {
-              webIdleSince: new Date(now.getTime() - SESSION_LIFETIMES.web.idleMs),
-            })
-            .orWhere("audience = 'admin' AND last_seen_at <= :adminIdleSince", {
-              adminIdleSince: new Date(now.getTime() - SESSION_LIFETIMES.admin.idleMs),
-            })
-            .execute()
-        ).affected ?? 0;
+      // 5. Sessions: absolute expiry passed, or idle for longer than their audience allows. One
+      //    clause per audience, derived from the list so that a new audience cannot be forgotten
+      //    (`idx_sessions__audience_last_seen_at` serves each range).
+      const sessionQuery = manager
+        .createQueryBuilder()
+        .delete()
+        .from(Session)
+        .where('expires_at <= :now', { now });
+      for (const audience of SESSION_AUDIENCES) {
+        sessionQuery.orWhere(
+          `audience = :${audience}Audience AND last_seen_at <= :${audience}IdleSince`,
+          {
+            [`${audience}Audience`]: audience,
+            [`${audience}IdleSince`]: new Date(now.getTime() - SESSION_LIFETIMES[audience].idleMs),
+          },
+        );
+      }
+      const sessions = (await sessionQuery.execute()).affected ?? 0;
       // 6. Security trail past its retention.
       const authEvents =
         (

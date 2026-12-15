@@ -12,6 +12,7 @@ import {
   UnauthenticatedError,
 } from '../errors/domain-errors';
 import { AllowIncompleteProfile } from './allow-incomplete-profile.decorator';
+import { Audiences } from './audiences.decorator';
 import { authContextOf } from './auth-context';
 import { Public } from './public.decorator';
 import { Roles } from './roles.decorator';
@@ -21,6 +22,7 @@ import { SessionGuard } from './session.guard';
 const TOKEN = 'Tk1aW1pKUq1Gk0pXs0cH3xqzU8wQe6R2yQm4vN9bL7s';
 const OTHER_TOKEN = 'Zz9yX8wV7uT6sR5qP4oN3mL2kJ1iH0gF9eD8cB7aA6b';
 const WEB_COOKIE = `edeep_sid=${TOKEN}`;
+const BEARER = `Bearer edm_${TOKEN}`;
 const ADMIN_COOKIE = `edeep_admin_sid=${TOKEN}`;
 const NOW = new Date('2026-11-24T10:00:00.000Z');
 
@@ -41,6 +43,7 @@ const SUPPORT_SESSION: ResolvedSession = {
   audience: 'admin',
 };
 const ADMIN_SESSION: ResolvedSession = { ...SUPPORT_SESSION, role: 'admin' };
+const MOBILE_SESSION: ResolvedSession = { ...DIVER_SESSION, audience: 'mobile' };
 
 // Routes of every kind, declared as the real controllers are.
 @Controller('dives')
@@ -66,6 +69,20 @@ class AdminController {
   adminsOnly(): void {}
 }
 
+@Controller('dashboard')
+@Audiences('web')
+class WebOnlyController {
+  @Get()
+  summary(): void {}
+}
+
+@Controller('sync')
+@Audiences('mobile')
+class MobileOnlyController {
+  @Get()
+  pull(): void {}
+}
+
 @Controller('health')
 @Public()
 class PublicController {
@@ -86,6 +103,8 @@ const ACCOUNT: Route = [AccountController, 'describe'];
 const ADMIN: Route = [AdminController, 'describe'];
 const ADMIN_ONLY: Route = [AdminController, 'adminsOnly'];
 const PUBLIC: Route = [PublicController, 'check'];
+const WEB_ONLY: Route = [WebOnlyController, 'summary'];
+const MOBILE_ONLY: Route = [MobileOnlyController, 'pull'];
 const AMBIGUOUS: Route = [AmbiguousController, 'list'];
 
 const resolve = jest.fn<Promise<ResolvedSession | null>, [string, string]>();
@@ -109,9 +128,26 @@ interface Call {
   readonly setHeader: jest.Mock<void, [string, string]>;
 }
 
+interface Credentials {
+  readonly cookie?: string | undefined;
+  /** Every `Authorization` value, as `IncomingMessage.headersDistinct` holds them. */
+  readonly authorization?: readonly string[];
+}
+
 function call([controller, method]: Route, cookie?: string, type = 'http'): Call {
+  return callWith([controller, method], { cookie }, type);
+}
+
+function callWith(
+  [controller, method]: Route,
+  { cookie, authorization }: Credentials,
+  type = 'http',
+): Call {
   const handler: unknown = Reflect.get(controller.prototype, method);
-  const request = { headers: { cookie } } as Request;
+  const request = {
+    headers: { cookie, authorization: authorization?.[0] },
+    headersDistinct: { authorization },
+  } as unknown as Request;
   const setHeader = jest.fn<void, [string, string]>();
   const response = { setHeader } as unknown as Response;
   const context = {
@@ -268,6 +304,126 @@ describe('SessionGuard', () => {
 
       resolve.mockResolvedValue(ADMIN_SESSION);
       await expect(guard().canActivate(call(ADMIN_ONLY, ADMIN_COOKIE).context)).resolves.toBe(true);
+    });
+  });
+
+  describe('mobile Bearer (D52)', () => {
+    it('lets a complete diver through on a shared route: mobile audience, prefix stripped', async () => {
+      resolve.mockResolvedValue(MOBILE_SESSION);
+      const { context, request, setHeader } = callWith(LOGBOOK, { authorization: [BEARER] });
+
+      await expect(guard().canActivate(context)).resolves.toBe(true);
+      expect(setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
+      expect(resolve).toHaveBeenCalledWith(TOKEN, 'mobile');
+      expect(touch).toHaveBeenCalledWith(MOBILE_SESSION);
+      expect(statusOf).toHaveBeenCalledWith('diver-1');
+      expect(authContextOf(request)).toMatchObject({ audience: 'mobile', role: 'diver' });
+    });
+
+    it('ignores the other cookies in Bearer mode', async () => {
+      resolve.mockResolvedValue(MOBILE_SESSION);
+      const { context } = callWith(LOGBOOK, { authorization: [BEARER], cookie: 'theme=dark' });
+
+      await expect(guard().canActivate(context)).resolves.toBe(true);
+    });
+
+    it('lets it through on a mobile-only route, where the web cookie is refused', async () => {
+      resolve.mockResolvedValue(MOBILE_SESSION);
+      await expect(
+        guard().canActivate(callWith(MOBILE_ONLY, { authorization: [BEARER] }).context),
+      ).resolves.toBe(true);
+
+      resolve.mockResolvedValue(DIVER_SESSION);
+      await expect(guard().canActivate(call(MOBILE_ONLY, WEB_COOKIE).context)).rejects.toThrow(
+        UnauthenticatedError,
+      );
+      expect(resolve).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['a web-only route', WEB_ONLY],
+      ['an admin route', ADMIN],
+    ])('401 on %s, without any lookup', async (_case, route) => {
+      resolve.mockResolvedValue(MOBILE_SESSION);
+
+      await expect(
+        guard().canActivate(callWith(route, { authorization: [BEARER] }).context),
+      ).rejects.toThrow(UnauthenticatedError);
+      expect(resolve).not.toHaveBeenCalled();
+    });
+
+    it('lets the web cookie through on a web-only route', async () => {
+      resolve.mockResolvedValue(DIVER_SESSION);
+
+      await expect(guard().canActivate(call(WEB_ONLY, WEB_COOKIE).context)).resolves.toBe(true);
+      expect(resolve).toHaveBeenCalledWith(TOKEN, 'web');
+    });
+
+    it.each([
+      ['a web cookie', LOGBOOK, WEB_COOKIE],
+      ['an admin cookie', LOGBOOK, ADMIN_COOKIE],
+      ['an admin cookie, on an admin route', ADMIN, ADMIN_COOKIE],
+      ['an empty web cookie', LOGBOOK, 'edeep_sid='],
+    ])('401 for a Bearer next to %s, without any lookup', async (_case, route, cookie) => {
+      resolve.mockResolvedValue(MOBILE_SESSION);
+
+      await expect(
+        guard().canActivate(callWith(route, { authorization: [BEARER], cookie }).context),
+      ).rejects.toThrow(UnauthenticatedError);
+      expect(resolve).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, readonly string[]]>([
+      ['empty', ['']],
+      ['lowercase scheme', [`bearer edm_${TOKEN}`]],
+      ['without the prefix', [`Bearer ${TOKEN}`]],
+      ['several values', [BEARER, BEARER]],
+    ])('401 for a malformed Authorization (%s), without any lookup', async (_case, values) => {
+      resolve.mockResolvedValue(MOBILE_SESSION);
+
+      await expect(
+        guard().canActivate(callWith(LOGBOOK, { authorization: values }).context),
+      ).rejects.toThrow(UnauthenticatedError);
+      expect(resolve).not.toHaveBeenCalled();
+    });
+
+    it('401 for a staff session presented as a Bearer (resolve refuses the audience)', async () => {
+      resolve.mockResolvedValue(null);
+
+      await expect(
+        guard().canActivate(callWith(LOGBOOK, { authorization: [BEARER] }).context),
+      ).rejects.toThrow(UnauthenticatedError);
+      expect(resolve).toHaveBeenCalledWith(TOKEN, 'mobile');
+      expect(touch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['profile-required', OnboardingRequiredError],
+      ['consent-required', ConsentRequiredError],
+    ])('403 on the dive log for a %s mobile profile', async (status, error) => {
+      resolve.mockResolvedValue(MOBILE_SESSION);
+      statusOf.mockResolvedValue(status);
+      const { context, request } = callWith(LOGBOOK, { authorization: [BEARER] });
+
+      await expect(guard().canActivate(context)).rejects.toThrow(error);
+      expect(authContextOf(request)).toBeUndefined();
+    });
+
+    it('lets an incomplete mobile profile reach an @AllowIncompleteProfile route', async () => {
+      resolve.mockResolvedValue(MOBILE_SESSION);
+      statusOf.mockResolvedValue('consent-required');
+
+      await expect(
+        guard().canActivate(callWith(ACCOUNT, { authorization: [BEARER] }).context),
+      ).resolves.toBe(true);
+      expect(statusOf).not.toHaveBeenCalled();
+    });
+
+    it('a @Public route reads no credential, even a mixed one', async () => {
+      const { context } = callWith(PUBLIC, { authorization: ['junk'], cookie: WEB_COOKIE });
+
+      await expect(guard().canActivate(context)).resolves.toBe(true);
+      expect(resolve).not.toHaveBeenCalled();
     });
   });
 

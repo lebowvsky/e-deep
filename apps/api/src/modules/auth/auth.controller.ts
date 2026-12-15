@@ -19,18 +19,19 @@ import { NoStoreGuard } from '../../common/auth/no-store.guard';
 import { Public } from '../../common/auth/public.decorator';
 import { SessionCookies } from '../../common/auth/session-cookie';
 import { MeService } from '../accounts/me.service';
-import type { AuthenticatedAccount } from './authenticated-account';
+import { diverIdOf } from './authenticated-account';
 import { AuthenticationService } from './authentication.service';
 import { LoginRequestDto } from './dto/login-request.dto';
 import { RegisterRequestDto } from './dto/register-request.dto';
 import { RegistrationService } from './registration.service';
 
 /**
- * Sign-up, sign-in and sign-out of the divers (§3, D33, D39). Every answer is `no-store`. The
- * cookie is the only carrier of the token: the body never contains it.
+ * Sign-up, sign-in and sign-out of the divers on the web (§3, D33, D39). Every answer is
+ * `no-store`. The cookie is the only carrier of the token: the body never contains it (the mobile
+ * app has its own routes, `MobileAuthController`, D51).
  *
  * `registration`, `register`, `login` and `logout` are `@Public` (the `OriginGuard` still applies to
- * the unsafe methods); `logout-all` needs a web session, even before `/welcome`.
+ * the unsafe methods); `logout-all` needs a web or mobile session, even before `/welcome`.
  */
 @Controller('auth')
 @UseGuards(NoStoreGuard)
@@ -86,6 +87,7 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<MeResponse> {
     const { account, session } = await this.authentication.loginDiver({
+      audience: 'web',
       email: body.email,
       password: body.password,
       rememberMe: body.rememberMe,
@@ -111,7 +113,11 @@ export class AuthController {
     await this.authentication.signOut(tokens, 'web');
   }
 
-  /** `POST /api/auth/logout-all`: 204, every session of the account ended, this one included. */
+  /**
+   * `POST /api/auth/logout-all`: 204, every session of the account ended, this one included, web
+   * and mobile alike (« déconnecter tous les appareils », shared by both, D59). Only a web caller
+   * holds a cookie to clear: a mobile one gets no `Set-Cookie` (D51).
+   */
   @Post('logout-all')
   @HttpCode(HttpStatus.NO_CONTENT)
   @AllowIncompleteProfile()
@@ -121,14 +127,8 @@ export class AuthController {
   ): Promise<void> {
     // Revoked first: on a failure, the 500 keeps the cookie of the sessions still alive.
     await this.authentication.signOutEverywhere(auth.accountId);
-    this.cookies.clear(response, 'web');
+    if (auth.audience === 'web') {
+      this.cookies.clear(response, 'web');
+    }
   }
-}
-
-/** A web sign-in or sign-up is always a diver's (the services refuse any other role). */
-function diverIdOf(account: AuthenticatedAccount): string {
-  if (account.diverId === null) {
-    throw new Error('Web session opened for an account without a diver');
-  }
-  return account.diverId;
 }

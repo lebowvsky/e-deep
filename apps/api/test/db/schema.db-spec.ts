@@ -152,6 +152,7 @@ const MIGRATIONS = [
   'AddStaffTotp1795734645682',
   'AddDiverConnections1796161696931',
   'AddDiveShares1796164402126',
+  'AddMobileSessionAudience1797368162494',
 ];
 
 const INDEXES: Record<string, string> = {
@@ -170,6 +171,7 @@ const INDEXES: Record<string, string> = {
   idx_dive_buddies__owner_id_buddy_id: '(owner_id, buddy_id)',
   idx_sessions__account_id: '(account_id)',
   idx_sessions__expires_at: '(expires_at)',
+  idx_sessions__audience_last_seen_at: '(audience, last_seen_at)',
   idx_auth_events__account_id: '(account_id)',
   idx_auth_events__occurred_at: '(occurred_at)',
   uq_consents__live: '(diver_id, purpose) WHERE (withdrawn_at IS NULL)',

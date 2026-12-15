@@ -1,5 +1,5 @@
 // First: the environment of `AppModule` (see the file).
-import { restoreEnvironment } from './support/app-environment';
+import { resetDatabaseBeforeBoot, restoreEnvironment } from './support/app-environment';
 import type { AdminMeResponse } from '@e-deep/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -46,6 +46,7 @@ describe('POST /api/admin/auth/login with TOTP (e2e, database)', () => {
   };
 
   beforeAll(async () => {
+    await resetDatabaseBeforeBoot();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(CLOCK)
       .useValue(clock)

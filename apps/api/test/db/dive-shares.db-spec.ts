@@ -908,9 +908,21 @@ describe('dive proposals (db)', () => {
       await dataSource.runMigrations({ transaction: 'each' });
     });
 
+    async function lastMigrationName(): Promise<string | undefined> {
+      const [row] = await selectRows<{ name: string }>(
+        dataSource,
+        'SELECT name FROM migrations ORDER BY id DESC LIMIT 1',
+      );
+      return row?.name;
+    }
+
     it('reverts, dropping the proposals, then migrates again', async () => {
       await proposal();
 
+      // The later migrations first (AddMobileSessionAudience), then AddDiveShares.
+      while ((await lastMigrationName()) !== 'AddDiveShares1796164402126') {
+        await dataSource.undoLastMigration({ transaction: 'all' });
+      }
       await dataSource.undoLastMigration({ transaction: 'all' });
 
       expect(

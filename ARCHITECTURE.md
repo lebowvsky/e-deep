@@ -41,6 +41,12 @@ sans session sauf mention `public`) :
   `POST /api/auth/register` (public, fermée par défaut : `REGISTRATION_ENABLED`),
   `POST /api/auth/login` et `POST /api/auth/logout` (publiques), `POST /api/auth/logout-all` :
   session web (`apps/web`, `/`, `/login`, `/signup`, `/logout`, `/settings`) ;
+- `POST /api/mobile/auth/login` (publique, `@NativeClient`) et `POST /api/mobile/auth/logout`
+  (audience `mobile`) : session de l'app mobile en `Authorization: Bearer`, token rendu dans le
+  corps (`MobileLoginResponse`), jamais en cookie (lot 2 du plan fondations mobile, D51 à D53 à
+  reporter au §10 avec F4). Les lectures sont partagées entre web et mobile ; les écritures en
+  ligne restent `web` (le mobile écrira par la sync, lot 3), sauf `POST /api/auth/logout-all`,
+  `POST /api/me/consents` et `DELETE /api/me` ; `GET /api/dashboard` reste `web` ;
 - `GET /api/me`, `POST /api/me/onboarding`, `POST /api/me/consents`, `PUT /api/me/password` et
   `DELETE /api/me` : identité, premier lancement, re-consentement, mot de passe et suppression du
   compte (`apps/web`, `/welcome`, `/consent`, `/settings`) ;
@@ -96,9 +102,11 @@ e-deep/
 │   │   │   │                     account:reset-totp (mot de passe sur stdin sans écho)
 │   │   │   ├── common/           transverse : auth (gardes globaux OriginGuard, JsonBodyGuard, SessionGuard,
 │   │   │   │                     NoStoreGuard, AccessMetadataCheck, décorateurs @Public, @Roles,
-│   │   │   │                     @AllowIncompleteProfile, @CurrentDiverId, AuthContext, DiverId, cookies,
-│   │   │   │                     client-ip), filtres, logging, database (transformer,
-│   │   │   │                     upsert, pull), errors (erreurs métier), sync (règles et réglages)
+│   │   │   │                     @Audiences, @NativeClient, @AllowIncompleteProfile,
+│   │   │   │                     @CurrentDiverId, AuthContext, DiverId, cookies, crédit de session
+│   │   │   │                     (cookie ou Bearer edm_), client-ip), filtres, logging,
+│   │   │   │                     database (transformer, upsert, pull), errors (erreurs métier),
+│   │   │   │                     sync (règles et réglages)
 │   │   │   └── modules/<domaine>/ un module Nest par domaine : health, dashboard, certification-levels, divers,
 │   │   │                         dive-sites, buddies (contacts, GET /api/buddies, D83), dives (agrégat
 │   │   │                         événement + participation + palanquée
@@ -370,12 +378,15 @@ documentées dans `apps/api/.env.example`. Une erreur ne cite que le **nom** de 
 - **Contrat de l'authentification** `auth.ts` (D33 à D45) : `AccountRole`, `StaffRole`,
   `ConsentPurpose`, `HealthPolicyVersion` (`'2026-11'`), `PasswordPolicyFailure`, `OnboardingStatus`
   (calculé par l'API seule), les corps `RegisterRequest`, `LoginRequest` (`rememberMe`),
-  `AdminLoginRequest` (`totpCode`), `OnboardingRequest`, `ConsentGrantRequest`,
-  `ChangePasswordRequest`, `DeleteAccountRequest`, et les réponses `MeResponse`, `AdminMeResponse`,
-  `CertificationLevelListResponse` (`CertificationLevelOption[]`). Aucun token dans ces types : le
-  cookie est opaque et jamais lu par le JS. Une nouvelle `HealthPolicyVersion` se déploie **front
-  d'abord**, comme les unions D-14 : le texte du consentement (`healthConsentText` de
-  `@e-deep/client/consent`, indexé par version) ne compile pas tant qu'il manque.
+  `AdminLoginRequest` (`totpCode`), `MobileLoginRequest`, `OnboardingRequest`,
+  `ConsentGrantRequest`, `ChangePasswordRequest`, `DeleteAccountRequest`, et les réponses
+  `MeResponse`, `AdminMeResponse`, `MobileLoginResponse`, `CertificationLevelListResponse`
+  (`CertificationLevelOption[]`). Aucun token dans ces types, sauf `MobileLoginResponse`
+  (`{ token, expiresAt, me }`, D51) : le cookie web est opaque et jamais lu par le JS, le token
+  mobile (`edm_` + 43 caractères) est gardé par l'app dans le Keychain / Keystore. Une nouvelle
+  `HealthPolicyVersion` se déploie **front d'abord**, comme les unions D-14 : le texte du
+  consentement (`healthConsentText` de `@e-deep/client/consent`, indexé par version) ne compile pas
+  tant qu'il manque.
 - **Erreurs** : le corps garde la forme `{ statusCode, code, fieldErrors? }` (D-26), sans jamais
   reprendre une valeur reçue. Validation : `400 validation-failed` + `fieldErrors` (dont
   `fieldErrors.password` : `too-short`, `too-long`, `compromised`, `contains-identity`).
@@ -582,9 +593,11 @@ documentées dans `apps/api/.env.example`. Une erreur ne cite que le **nom** de 
   n'importe quel module est inventoriée, et une nouvelle route publique non déclarée le fait échouer.
 - **Matrice d'autorisation** (`test:db`) : l'`AppModule` complet sur la base `_test`, des plongeurs
   inscrits pour de vrai (A, B, un C sans onboarding) et un compte staff ; chaque route de
-  l'inventaire doit y avoir une entrée (404 générique sur la ressource d'autrui, 401 sans cookie ou
+  l'inventaire doit y avoir une entrée (404 générique sur la ressource d'autrui, 401 sans crédit ou
   avec la mauvaise audience, 403 `onboarding-required` / `consent-required`, `DELETE /me` sans effet
-  sur B ; plan `docs/plans/auth.md` §7).
+  sur B ; plan `docs/plans/auth.md` §7). Depuis le lot 2 du plan fondations mobile, chaque route y
+  est aussi appelée en Bearer mobile, avec un cookie et un Bearer ensemble, un Bearer mal formé et
+  le token d'une session staff présenté en Bearer, selon `ROUTE_AUDIENCES`.
 - **`check:public-bundle`** (`apps/web/scripts/check-public-bundle.mjs`, hors Vitest, en CI) :
   construit le web avec sourcemaps et vérifie que `/`, `/login` et `/signup` ne chargent que des
   modules d'une liste autorisée (rien de l'app connectée), qu'aucun module de dev (mocks, `?state=`,
@@ -627,16 +640,22 @@ maintenant :
    `apps/admin/src/app/access-control/README.md`) ne sont que de l'UX.
    - **Session** (D33) : un cookie opaque (32 octets aléatoires), dont la base ne garde que le
      SHA-256 (`sessions`) ; le code métier ne lit que l'`AuthContext` construit par le garde, jamais
-     le cookie.
+     le cookie. L'app mobile présente le même token, préfixé `edm_`, en `Authorization: Bearer`
+     (audience `mobile`, 90 jours d'inactivité, 180 jours au maximum ; D51, D53).
    - **Refus par défaut** (D37) : trois gardes globaux, dans l'ordre, `OriginGuard` (méthodes non
-     sûres : `Sec-Fetch-Site: same-origin`, ou à défaut de cet en-tête un `Origin` de
-     `ALLOWED_ORIGINS`, sinon `403 forbidden`), `JsonBodyGuard` (un corps non JSON :
-     `415 unsupported-media-type`) puis `SessionGuard` : sauf `@Public()`, `Cache-Control: no-store`
-     sur la réponse (erreurs comprises), audience tirée du chemin de la route (`/api/admin/*` :
-     cookie admin seul ; le reste : cookie web seul), `401 unauthenticated` sans session vivante,
-     `403 forbidden` pour un rôle hors de l'audience ou de `@Roles(...)`, puis, sur les routes web
-     sans `@AllowIncompleteProfile()`, `403 onboarding-required` ou `403 consent-required` tant que
-     le profil ou le consentement manque. Un test d'inventaire fige la liste des routes publiques.
+     sûres : un `Sec-Fetch-Site` présent doit valoir `same-origin` ; sans lui, un `Origin` de
+     `ALLOWED_ORIGINS` ; sans l'un ni l'autre, seulement un Bearer `edm_` bien formé sans cookie
+     de session ou une route `@NativeClient()` ; sinon `403 forbidden`, D52), `JsonBodyGuard` (un
+     corps non JSON : `415 unsupported-media-type`) puis `SessionGuard` : sauf `@Public()`,
+     `Cache-Control: no-store` sur la réponse (erreurs comprises), audience tirée du chemin et du
+     crédit (`/api/admin/*` : cookie admin seul ; ailleurs, cookie web → `web`, Bearer `edm_` →
+     `mobile`, dans les audiences de la route : `@Audiences(...)`, sinon `web` et `mobile`),
+     `401 unauthenticated` sans session vivante, pour un cookie de session et un `Authorization`
+     dans la même requête ou pour un Bearer mal formé, `403 forbidden` pour un rôle hors de
+     l'audience ou de `@Roles(...)`, puis, hors admin et sans `@AllowIncompleteProfile()`,
+     `403 onboarding-required` ou `403 consent-required` tant que le profil ou le consentement
+     manque. Un test d'inventaire fige la liste des routes publiques et l'audience de chaque route
+     (`ROUTE_AUDIENCES`).
    - **Propriété** : le plongeur courant vient **toujours** de `@CurrentDiverId()`, un `DiverId`
      brandé que seul l'`AuthContext` fabrique (`asDiverId` est interdit ailleurs par ESLint, hors
      tests, seed et `src/cli`), jamais d'un paramètre client ; un compte staff y reçoit
@@ -1149,9 +1168,8 @@ Issus de l'authentification (lots 0 à 8, PR #22 à #31, 2026-11-20 → 2026-11-
   session. La même course a été fermée pour le TOTP (pas accepté seulement si le secret lu est
   toujours en base), pas pour le mot de passe.
 - **Coût par requête** : environ 4 requêtes d'authentification par appel du carnet (session,
-  `touch` borné, plongeur et consentement pour le statut d'onboarding). Aucun index
-  `(audience, last_seen_at)` pour la purge des sessions inactives (`idx_sessions__expires_at`
-  seulement).
+  `touch` borné, plongeur et consentement pour le statut d'onboarding). La purge des sessions
+  inactives lit l'index `(audience, last_seen_at)` depuis le lot 2 du plan fondations mobile.
 - **`DiverId`** : seules les signatures des services du carnet (dashboard, lecture et écriture des
   plongées, sites) le portent ; à étendre aux services de synchronisation avec le lot de sync.
 - **Liste de mots de passe compromis statique** : à rafraîchir à chaque version majeure, avec la
@@ -1299,10 +1317,10 @@ Issus de la mise en ligne (2026-11-28) :
   `/map` dans un stack de prod local : carte rendue sans violation, et refus du `style.json` avec
   l'ancienne CSP. Un changement d'hôte par CARTO casserait la carte : à revoir avec la question des
   tuiles (clé, quotas). HSTS reste sans `includeSubDomains` ni `preload`.
-- **Auth mobile** : la session est un cookie `__Host-` (D33, D34), inutilisable par React Native. Il
-  faudra une audience `mobile` en `Authorization: Bearer` (token opaque, `expo-secure-store`), exemptée
-  de l'`OriginGuard` puisque sans cookie, comme prévu par le plan mobile. Le domaine admin retire
-  `Authorization` : l'app mobile doit viser le domaine web.
+- **Auth mobile** : l'audience `mobile` en `Authorization: Bearer` existe depuis le lot 2 du plan
+  fondations mobile (token opaque `edm_`, gardé dans `expo-secure-store`, exempté de l'`OriginGuard`
+  sans cookie de session). Le domaine admin retire `Authorization` : l'app mobile doit viser le
+  domaine web.
 - **Test local** : en `localhost`, Caddy (non-root) logge l'échec de l'installation de sa CA dans le
   magasin du conteneur, sans effet ; `curl -k` ou un navigateur qui ignore le certificat.
 

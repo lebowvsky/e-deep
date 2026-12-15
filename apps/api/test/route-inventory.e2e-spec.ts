@@ -16,6 +16,7 @@ import {
   inventoryRoutes,
   type InventoriedRoute,
 } from './support/route-inventory';
+import { ROUTE_AUDIENCES, type RouteAudience } from './support/route-audiences';
 
 // Refusal by default (D37): the frozen list of the public routes, then a cookie-less call on every
 // other route of the application. Mounts exactly the modules of `AppModule` (`APPLICATION_MODULES`,
@@ -34,6 +35,8 @@ const PUBLIC_ROUTES = [
   'POST /api/auth/login',
   'POST /api/auth/logout',
   'POST /api/auth/register',
+  // The mobile app's sign-in (D51): no credential yet, `@NativeClient()`.
+  'POST /api/mobile/auth/login',
 ];
 
 const SETTINGS: Readonly<Record<string, unknown>> = {
@@ -111,6 +114,38 @@ describe('route inventory (e2e, no database)', () => {
     expect(routes.filter((route) => route.isPublic).map((route) => route.key)).toEqual(
       PUBLIC_ROUTES,
     );
+  });
+
+  describe('ROUTE_AUDIENCES (plan mobile-foundations §2.2, D52)', () => {
+    /** `'web, mobile'`: an audience set as one comparable string, its order irrelevant. */
+    const asText = (audiences: RouteAudience): string =>
+      audiences === 'public' ? 'public' : [...audiences].sort().join(', ');
+
+    it('gives every route of the inventory the audiences its metadata gives, and nothing else', () => {
+      const fromCode = Object.fromEntries(
+        routes.map((route) => [route.key, asText(route.audiences)]),
+      );
+      const fromTable = Object.fromEntries(
+        Object.entries(ROUTE_AUDIENCES).map(([key, audiences]) => [key, asText(audiences)]),
+      );
+
+      // Both ways: a route missing from the table, an entry without a route, or another audience
+      // set shows up in the diff under the route's key.
+      expect(fromCode).toEqual(fromTable);
+    });
+
+    it('is frozen', () => {
+      expect(Object.isFrozen(ROUTE_AUDIENCES)).toBe(true);
+    });
+
+    it('agrees with the frozen list of public routes', () => {
+      expect(
+        Object.entries(ROUTE_AUDIENCES)
+          .filter(([, audiences]) => audiences === 'public')
+          .map(([key]) => key)
+          .sort(),
+      ).toEqual([...PUBLIC_ROUTES].sort());
+    });
   });
 
   describe('every other route', () => {

@@ -1,9 +1,12 @@
 import { RequestMethod, type INestApplication } from '@nestjs/common';
 import { DiscoveryService, MetadataScanner, Reflector } from '@nestjs/core';
+import { AUDIENCES_KEY } from '../../src/common/auth/audiences.decorator';
 import { IS_PUBLIC_KEY } from '../../src/common/auth/public.decorator';
-import { routePath } from '../../src/common/auth/route-audience';
+import { allowedAudiencesOf, routePath } from '../../src/common/auth/route-audience';
 import { routeHandlers } from '../../src/common/auth/route-handlers';
 import { GLOBAL_PREFIX } from '../../src/configure-app';
+import type { DiverAudience } from '../../src/modules/auth/session-audiences';
+import type { RouteAudience } from './route-audiences';
 
 export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
 
@@ -15,6 +18,11 @@ export interface InventoriedRoute {
   /** `GET /api/dives/:id`. */
   readonly key: string;
   readonly isPublic: boolean;
+  /**
+   * `'public'`, else what `allowedAudiencesOf` gives from the route's metadata: what the
+   * `SessionGuard` accepts on it (compared to the hand-written `ROUTE_AUDIENCES`).
+   */
+  readonly audiences: RouteAudience;
 }
 
 const METHODS: ReadonlyMap<RequestMethod, RouteMethod> = new Map([
@@ -38,11 +46,21 @@ export function inventoryRoutes(app: INestApplication): InventoriedRoute[] {
       if (method === undefined) {
         throw new Error(`Unsupported method on ${controllerName}.${methodName}`);
       }
-      const path = `/${GLOBAL_PREFIX}/${routePath(reflector, controller, handler)}`;
+      const relativePath = routePath(reflector, controller, handler);
+      const path = `/${GLOBAL_PREFIX}/${relativePath}`;
       const isPublic =
         reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC_KEY, [handler, controller]) ===
         true;
-      return { method, path, key: `${method} ${path}`, isPublic };
+      const audiences: RouteAudience = isPublic
+        ? 'public'
+        : allowedAudiencesOf({
+            path: relativePath,
+            declared: reflector.getAllAndOverride<readonly DiverAudience[] | undefined>(
+              AUDIENCES_KEY,
+              [handler, controller],
+            ),
+          });
+      return { method, path, key: `${method} ${path}`, isPublic, audiences };
     })
     .sort((left, right) => left.key.localeCompare(right.key));
 }

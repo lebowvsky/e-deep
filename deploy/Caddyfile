@@ -60,6 +60,7 @@ www.{$WEB_DOMAIN} {
 		{$ADMIN_BASIC_AUTH_USER} {$ADMIN_BASIC_AUTH_HASH}
 	}
 	# The basic credentials stop here: the API never receives them.
+	# Defence in depth for the admin domain only, not the CSRF barrier (that is the API's OriginGuard).
 	request_header -Authorization
 
 	# Alternative (fixed IPs only): an allowlist instead of, or on top of, basic_auth.

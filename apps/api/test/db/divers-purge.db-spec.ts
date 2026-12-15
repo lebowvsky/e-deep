@@ -268,13 +268,28 @@ describe('DiversService, CertificationLevelsService and PurgeService', () => {
         expiresAt: minutesAgo(-60),
         lastSeenAt: minutesAgo(29),
       });
+      // Mobile (D53): 90 days of inactivity, past the web window.
+      const mobileIdle = await session({
+        audience: 'mobile',
+        createdAt: daysAgo(100),
+        expiresAt: daysAgo(-80),
+        lastSeenAt: daysAgo(90),
+      });
+      const mobileLive = await session({
+        audience: 'mobile',
+        createdAt: daysAgo(100),
+        expiresAt: daysAgo(-80),
+        lastSeenAt: daysAgo(89),
+      });
 
       const report = await purge.purge(now);
 
-      expect(report.sessions).toBe(3);
+      expect(report.sessions).toBe(4);
       const remaining = await dataSource.manager.find(Session);
-      expect(remaining.map((row) => row.id).sort()).toEqual([webLive.id, adminLive.id].sort());
-      for (const gone of [absoluteExpired, webIdle, adminIdle]) {
+      expect(remaining.map((row) => row.id).sort()).toEqual(
+        [webLive.id, adminLive.id, mobileLive.id].sort(),
+      );
+      for (const gone of [absoluteExpired, webIdle, adminIdle, mobileIdle]) {
         expect(await dataSource.manager.existsBy(Session, { id: gone.id })).toBe(false);
       }
     });

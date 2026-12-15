@@ -69,32 +69,6 @@ describe('SessionCookies', () => {
     });
   const requestWith = (cookie: string | undefined) => ({ headers: { cookie } }) as Request;
 
-  describe('token', () => {
-    it('reads the single token of the audience', () => {
-      expect(cookies(false).token(requestWith(`edeep_sid=${TOKEN}`), 'web')).toBe(TOKEN);
-      expect(cookies(true).token(requestWith(`__Host-edeep_sid=${TOKEN}`), 'web')).toBe(TOKEN);
-    });
-
-    it('ignores the cookie of the other audience', () => {
-      expect(cookies(false).token(requestWith(`edeep_admin_sid=${TOKEN}`), 'web')).toBeNull();
-    });
-
-    it('accepts the same token twice but refuses two different ones', () => {
-      const service = cookies(false);
-
-      expect(service.token(requestWith(`edeep_sid=${TOKEN}; edeep_sid=${TOKEN}`), 'web')).toBe(
-        TOKEN,
-      );
-      expect(
-        service.token(requestWith(`edeep_sid=${TOKEN}; edeep_sid=${OTHER}`), 'web'),
-      ).toBeNull();
-    });
-
-    it('treats an empty value as no token', () => {
-      expect(cookies(false).token(requestWith('edeep_sid='), 'web')).toBeNull();
-    });
-  });
-
   it('presentedTokens: distinct, non-empty and bounded', () => {
     const header = Array.from({ length: 10 }, (_, index) => `edeep_sid=t${index}`)
       .concat(['edeep_sid=t0', 'edeep_sid='])

@@ -9,6 +9,7 @@ import type { OnboardingState } from '../../src/modules/accounts/onboarding.serv
 import { AdminAuthController } from '../../src/modules/auth/admin-auth.controller';
 import { AuthController } from '../../src/modules/auth/auth.controller';
 import { AuthenticationService } from '../../src/modules/auth/authentication.service';
+import { MobileAuthController } from '../../src/modules/auth/mobile-auth.controller';
 import { RegistrationService } from '../../src/modules/auth/registration.service';
 import type { IssuedSession } from '../../src/modules/auth/session.service';
 import { CertificationLevel } from '../../src/modules/certification-levels/certification-level.entity';
@@ -139,6 +140,7 @@ export const fakes = {
     loginStaff: jest.fn(),
     signOut: jest.fn(),
     signOutEverywhere: jest.fn(),
+    signOutSession: jest.fn(),
   },
   registration: { register: jest.fn(), isOpen: jest.fn() },
   accounts: { identityOf: jest.fn(), changePassword: jest.fn(), deleteAccount: jest.fn() },
@@ -153,6 +155,7 @@ export function resetFakes(): void {
   resetAccessControlFakes();
   fakes.authentication.signOut.mockResolvedValue(undefined);
   fakes.authentication.signOutEverywhere.mockResolvedValue(undefined);
+  fakes.authentication.signOutSession.mockResolvedValue(undefined);
   fakes.accounts.identityOf.mockResolvedValue({ email: EMAIL, role: 'diver' });
   fakes.onboarding.stateOf.mockResolvedValue(COMPLETE);
 }
@@ -168,6 +171,7 @@ export async function createAuthTestApp({
     controllers: [
       AuthController,
       AdminAuthController,
+      MobileAuthController,
       MeController,
       AdminMeController,
       CertificationLevelsController,
