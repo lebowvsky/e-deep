@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from 'react';
-import { breakpoint } from '@/design/tokens';
+import { breakpoint } from '@e-deep/design-tokens';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { formatDiveCount } from '@e-deep/client/format';
 import type { SiteDraft, SiteType } from '@e-deep/client/model';

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Outlet, useLocation, useMatch, useMatches } from 'react-router';
-import { breakpoint } from '@/design/tokens';
+import { breakpoint } from '@e-deep/design-tokens';
 import { cx } from '@/shared/lib/classNames';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { NotificationsAnnouncer } from '@/shared/notifications/components/NotificationsAnnouncer';

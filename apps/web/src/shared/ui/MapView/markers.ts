@@ -1,6 +1,6 @@
 // HTML markers of the map: plain DOM (MapLibre positions them), built here so that they stay
 // focusable buttons with a name, and testable without WebGL.
-import { layout } from '@/design/tokens';
+import { layout } from '@e-deep/design-tokens';
 import { formatDiveCount } from '@e-deep/client/format';
 
 /** Diameter (px) of a site marker: grows with the dives, capped (sites.jsx · Marker). */

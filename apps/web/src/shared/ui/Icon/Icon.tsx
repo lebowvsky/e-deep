@@ -1,4 +1,4 @@
-import { iconSize, iconStroke } from '@/design/tokens';
+import { iconSize, iconStroke } from '@e-deep/design-tokens';
 import { cx } from '@/shared/lib/classNames';
 import { ICON_PATHS, type IconName } from './iconPaths';
 import styles from './Icon.module.scss';

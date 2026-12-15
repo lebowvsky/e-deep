@@ -1,4 +1,4 @@
-import { avatarPalette } from '@/design/tokens';
+import { avatarPalette } from '@e-deep/design-tokens';
 import { hashOf } from '@e-deep/client/format';
 
 /**

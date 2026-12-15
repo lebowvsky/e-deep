@@ -38,8 +38,9 @@ jetable et le build des images Docker. Actions épinglées par SHA, mises à jou
 - Pas de `any`. `@e-deep/shared` = types seulement, importés avec `import type`.
 - `synchronize: false` toujours ; le schéma ne change que par migrations ; entités en `*.entity.ts`.
 - Tailwind **uniquement** dans `apps/admin` ; `apps/web` = SCSS modules, `@use` jamais `@import`.
-- `apps/web` : tokens édités **uniquement** dans `src/design/tokens.ts` puis
-  `pnpm --filter web run tokens` ; aucune valeur en dur dans les `*.module.scss`.
+- Tokens édités **uniquement** dans `packages/design-tokens/src/tokens.ts`
+  (`@e-deep/design-tokens`, partagé avec le mobile, D50) puis `pnpm --filter web run tokens` ;
+  aucune valeur en dur dans les `*.module.scss` de `apps/web`.
 - Ne pas modifier `apps/admin/src/components/ui/` (shadcn) : wrapper.
 - Aucune donnée personnelle / de santé dans les logs (cf. ARCHITECTURE §9).
 - Commits conventionnels.

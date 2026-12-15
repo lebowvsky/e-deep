@@ -6,7 +6,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
-import { space } from '@/design/tokens';
+import { space } from '@e-deep/design-tokens';
 import { Button } from '@/shared/ui/Button';
 import { formatSiteCount } from '../../lib/labels';
 import styles from './SiteSheet.module.scss';

@@ -150,12 +150,13 @@ export default defineConfig([
     },
   },
 
-  // packages/client (D47, D48): runtime code shared by web, admin and mobile, so neither React nor a
+  // packages/client and packages/design-tokens (D47, D48, D50): runtime code shared by web, admin
+  // and mobile, so neither React nor a
   // browser global. The tsconfig has no DOM: these rules also catch globals typed elsewhere
   // (`fetch`, `crypto`), which are injected instead. Placed after the Tailwind block, whose
   // `no-restricted-imports` it repeats (the last matching block wins).
   {
-    files: ['packages/client/**/*.ts'],
+    files: ['packages/{client,design-tokens}/**/*.ts'],
     rules: {
       'no-restricted-globals': [
         'error',
@@ -172,7 +173,7 @@ export default defineConfig([
           'requestAnimationFrame',
         ].map((name) => ({
           name,
-          message: `@e-deep/client runs in browsers and React Native: inject what it needs instead of ${name}.`,
+          message: `The front packages run in browsers and React Native: inject what it needs instead of ${name}.`,
         })),
       ],
       'no-restricted-imports': [
@@ -188,12 +189,13 @@ export default defineConfig([
                 'react-native',
                 'react-native/*',
               ],
-              message: '@e-deep/client holds no React code: hooks and components stay in each app.',
+              message:
+                'The front packages hold no React code: hooks and components stay in each app.',
             },
             {
               group: ['@tanstack/*', 'react-router', 'react-router/*'],
               message:
-                '@e-deep/client depends on no front library: their wiring stays in each app.',
+                'The front packages depend on no front library: their wiring stays in each app.',
             },
             {
               group: ['tailwindcss', 'tailwindcss/*', '@tailwindcss/*'],
@@ -207,7 +209,7 @@ export default defineConfig([
         {
           selector: 'MetaProperty[meta.name="import"]',
           message:
-            '@e-deep/client reads no bundler variable (`import.meta`): take it as a parameter.',
+            'The front packages read no bundler variable (`import.meta`): take it as a parameter.',
         },
       ],
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { color } from '@/design/tokens';
+import { color } from '@e-deep/design-tokens';
 import { tintStyle, type MapStyle } from './mapStyle';
 
 const style: MapStyle = {

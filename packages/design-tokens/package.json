@@ -1,0 +1,21 @@
+{
+  "name": "@e-deep/design-tokens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "DiveLog design tokens, single source for the web's generated SCSS and for the mobile (D50). TS source, no build, no dependency.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/tokens.ts",
+      "default": "./src/tokens.ts"
+    }
+  },
+  "sideEffects": false,
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@e-deep/tsconfig": "workspace:*"
+  }
+}

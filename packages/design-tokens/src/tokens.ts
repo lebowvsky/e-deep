@@ -1,10 +1,10 @@
-// DiveLog — Design tokens · SOURCE OF TRUTH
+// DiveLog — Design tokens · SOURCE OF TRUTH, shared by the web and the mobile (D50)
 // ------------------------------------------------------------
 // Edit values HERE only. Then run `pnpm --filter web run tokens` to regenerate:
-//   - src/styles/tokens/_tokens.scss   (SCSS variables)
-//   - src/styles/tokens/_vars.scss     (:root CSS custom properties)
+//   - apps/web/src/styles/tokens/_tokens.scss   (SCSS variables)
+//   - apps/web/src/styles/tokens/_vars.scss     (:root CSS custom properties)
 // Never hardcode a hex / px value in a component: go through the tokens.
-// Reference: design/mockups/tokens.jsx · design/screenshots/00-visual-direction.png
+// Reference: apps/web/design/mockups/tokens.jsx · apps/web/design/screenshots/00-visual-direction.png
 
 export const color = {
   // Surfaces — deepest → elevated (navy stratification, never neutral grey)

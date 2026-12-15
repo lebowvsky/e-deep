@@ -1,4 +1,4 @@
-import { iconStroke } from '@/design/tokens';
+import { iconStroke } from '@e-deep/design-tokens';
 import { SPARK_HEIGHT, SPARK_WIDTH, sparklinePath } from '../../lib/sparkline';
 import styles from './Sparkline.module.scss';
 

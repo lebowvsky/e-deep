@@ -1,0 +1,13 @@
+{
+  "extends": "@e-deep/tsconfig/base.json",
+  "compilerOptions": {
+    // No DOM, no Node types (D50): the tokens are plain values, read by the web's generator and by
+    // the mobile.
+    "lib": ["ES2023"],
+    "types": [],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "noEmit": true
+  },
+  "include": ["src"]
+}

@@ -1,7 +1,7 @@
 // The CARTO Dark Matter basemap, recoloured with the tokens when it loads: water `surface0`, land
 // `surface1`, lines `coast`, labels `textLow`. Types only from maplibre: this module stays light.
 import type { TransformStyleFunction } from 'maplibre-gl';
-import { color } from '@/design/tokens';
+import { color } from '@e-deep/design-tokens';
 
 export type MapStyle = Parameters<TransformStyleFunction>[1];
 type MapLayer = MapStyle['layers'][number];

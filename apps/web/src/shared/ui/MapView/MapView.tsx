@@ -9,7 +9,7 @@ import {
   type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { layout, space } from '@/design/tokens';
+import { layout, space } from '@e-deep/design-tokens';
 import { cx } from '@/shared/lib/classNames';
 import { prefersReducedMotion } from '@/shared/lib/focus';
 import { isNumber, isRecord } from '@e-deep/client/guards';
