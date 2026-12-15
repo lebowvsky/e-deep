@@ -2,7 +2,7 @@ import type { NotificationCountResponse, ShareSummary } from '@e-deep/shared';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOCK_SHARES } from '@/features/shares/mocks/shares';
 import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { createMemorySitesRepository } from '@/shared/sites/mocks/memorySitesRepository';
@@ -12,17 +12,40 @@ import { createTestAppRouter } from '@/test/appRouter';
 import { answerWith, createFakeApiClient } from '@e-deep/client/testing';
 import { TestProviders } from '@/test/TestProviders';
 
+/**
+ * Noon, local time: « il y a 2 h » and « hier » hold whatever the hour the tests run at (at 01:00,
+ * two hours ago is yesterday). Only `Date` is faked: the timers stay real for the queries.
+ */
+const NOW = new Date(2026, 3, 15, 12, 0);
+const HOUR_MS = 3_600_000;
+const HOURS_AGO: Record<string, number> = { 'sh-lb': 2, 'sh-em': 26 };
+
+/** `MOCK_SHARES` sent at fixed times before `NOW`, not before the import of the module. */
+const SHARES: ShareSummary[] = MOCK_SHARES.map((share) => {
+  const hoursAgo = HOURS_AGO[share.id];
+  if (hoursAgo === undefined) throw new Error(`No sending time for the share ${share.id}`);
+  return { ...share, createdAt: new Date(NOW.getTime() - hoursAgo * HOUR_MS).toISOString() };
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 interface Served {
   shares?: () => Promise<{ shares: ShareSummary[] }>;
   count?: NotificationCountResponse;
 }
 
 function renderNotifications(
-  { shares = () => Promise.resolve({ shares: MOCK_SHARES }), count }: Served = {},
+  { shares = () => Promise.resolve({ shares: SHARES }), count }: Served = {},
   methods: Partial<ApiClient> = {},
 ) {
   const { router, queryClient, authClient } = createTestAppRouter('/notifications');
-  const counted = count ?? { proposals: MOCK_SHARES.length, connectionRequests: 1 };
+  const counted = count ?? { proposals: SHARES.length, connectionRequests: 1 };
   const gets: string[] = [];
   const get: ApiClient['get'] = (path, guard) => {
     gets.push(path);
@@ -129,7 +152,7 @@ describe('/notifications', () => {
       shares: () =>
         fail
           ? Promise.reject(new ApiError('network', 'down'))
-          : Promise.resolve({ shares: MOCK_SHARES }),
+          : Promise.resolve({ shares: SHARES }),
     });
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByText('Tes notifications n’ont pas pu être chargées.')).toBeTruthy();
@@ -141,9 +164,9 @@ describe('/notifications', () => {
 
   it('ignores a proposal after the confirmation, then focuses the next card', async () => {
     const user = userEvent.setup();
-    let shares = MOCK_SHARES;
+    let shares = SHARES;
     const postNoContent = vi.fn(() => {
-      shares = MOCK_SHARES.slice(1);
+      shares = SHARES.slice(1);
       return Promise.resolve();
     });
     renderNotifications({ shares: () => Promise.resolve({ shares }) }, { postNoContent });
@@ -169,7 +192,7 @@ describe('/notifications', () => {
 
   it('focuses the title once the last proposal is ignored', async () => {
     const user = userEvent.setup();
-    const [only] = MOCK_SHARES;
+    const [only] = SHARES;
     if (!only) throw new Error('Missing mocked proposal');
     let shares = [only];
     const postNoContent = vi.fn(() => {
@@ -189,10 +212,10 @@ describe('/notifications', () => {
 
   it('refreshes the list when the proposal was accepted meanwhile (409)', async () => {
     const user = userEvent.setup();
-    let shares = MOCK_SHARES;
+    let shares = SHARES;
     const postNoContent = vi.fn(() => {
       // Added to the log from another tab: gone from the inbox.
-      shares = MOCK_SHARES.slice(1);
+      shares = SHARES.slice(1);
       return Promise.reject(
         new ApiError('http', 'HTTP 409', { status: 409, code: 'share-unavailable' }),
       );
