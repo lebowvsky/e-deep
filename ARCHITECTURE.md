@@ -1061,8 +1061,8 @@ Issus de l'API d'écriture des plongées (PR #17, 2026-11-18) :
 - **Suppression** d'une plongée (question ouverte #19) et **client périmé** (#20) : non traitées.
 - **Ids** : le front tire des UUIDv7 depuis le lot 1d (D22, D49). Les lignes créées avant
   gardent leurs v4 pour toujours : les routes en ligne acceptent tout UUID sans échéance, et la
-  sync ne peut exiger le v7 que pour un id créé par le client (D-45 à amender avant le lot 3, plan
-  fondations §8.1). La participation est tirée en v4 par le serveur jusqu'au lot 3.
+  sync n'exigera le v7 que pour un id créé par le client (D-45 amendée le 2026-12-15, plan
+  fondations §1.2 et §8.1). La participation est tirée en v4 par le serveur jusqu'au lot 3.
 - **LWW strict** (D-25) : deux onglets qui modifient la même plongée s'écrasent sans
   avertissement ; un contrôle `updatedAt > baseUpdatedAt` → 409 s'ajouterait sans migration.
 - **`422 invalid-reference`** ne nomme pas la référence manquante (site, binôme ou niveau) : le
