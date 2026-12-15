@@ -4,7 +4,8 @@ import { logIn, logOut } from '@/features/auth/api/adminAuthApi';
 import { toLoginFailure, type LoginFailure } from '@/features/auth/lib/loginFailure';
 import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { isRecord } from '@e-deep/client/guards';
-import { LOGIN_PATH, safeNext } from './access-control/safeNext';
+import { safeNext } from '@e-deep/client/session';
+import { LOGIN_PATH, NEXT_POLICY } from './access-control/sessionPaths';
 
 export interface AuthRouteDependencies {
   /** A client without `onSessionError`: a refused login is the form's business. */
@@ -46,7 +47,7 @@ export function loginAction({ apiClient }: AuthRouteDependencies) {
     } catch (error) {
       return { failure: toLoginFailure(error, Date.now()) };
     }
-    return redirect(safeNext(new URL(request.url).searchParams.get('next')));
+    return redirect(safeNext(new URL(request.url).searchParams.get('next'), NEXT_POLICY));
   };
 }
 

@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient, type QueryKey } from '@tanstack/react-query';
 import { ApiError } from '@e-deep/client/http';
+import type { SessionErrorKind } from '@e-deep/client/session';
 
 /** One retry at most: the API client already waits up to its own timeout on each attempt. */
 const MAX_RETRIES = 1;
@@ -25,9 +26,6 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
  * loaders, which redirect with the right `next`): `createQueryClient` leaves them alone.
  */
 export const SELF_HANDLED_SESSION_META = { sessionProbe: true } as const;
-
-/** What a failure says about the session (`SessionEvent` of `@/shared/session`). */
-export type SessionErrorKind = 'unauthenticated' | 'profile-required' | 'consent-required';
 
 /** How the query client reacts to session errors: given by the app, which knows the session. */
 export interface SessionErrorPolicy {

@@ -1,5 +1,5 @@
 import { isArrayOf, isRecord, isString } from '../guards/guards';
-import { runtimeTimers, type AbortControllerLike, type AbortSignalLike } from './platform';
+import { runtimeTimers, type AbortControllerLike, type AbortSignalLike } from '../platform';
 
 /** Runtime check that turns an unknown response body into a typed value. */
 export type TypeGuard<T> = (value: unknown) => value is T;

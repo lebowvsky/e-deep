@@ -5,7 +5,8 @@ import { isApiHttpError, type ApiClient } from '@e-deep/client/http';
 import { isOneOf, isRecord } from '@e-deep/client/guards';
 import { STAFF_ROLES } from '@/shared/lib/staffRoles';
 import { canAccess } from './canAccess';
-import { FORBIDDEN_PATH, loginPath, pathOf, safeNext } from './safeNext';
+import { safeNext } from '@e-deep/client/session';
+import { FORBIDDEN_PATH, loginPath, pathOf, NEXT_POLICY } from './sessionPaths';
 import type { AdminSession } from './session';
 
 /** What the session loaders need: injected by `createRoutes`, never imported. */
@@ -72,6 +73,6 @@ export function redirectIfSignedIn({ apiClient }: SessionLoaderDependencies) {
       () => false,
     );
     if (!isSignedIn) return null;
-    return redirect(safeNext(new URL(request.url).searchParams.get('next')));
+    return redirect(safeNext(new URL(request.url).searchParams.get('next'), NEXT_POLICY));
   };
 }

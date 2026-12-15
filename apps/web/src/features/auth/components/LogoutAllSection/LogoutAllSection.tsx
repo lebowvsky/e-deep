@@ -1,7 +1,7 @@
 import { useState, useTransition } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from '@e-deep/client/http';
-import { AuthError } from '@/shared/session/authClient';
+import { AuthError } from '@e-deep/client/session';
 import { useEndSession } from '@/shared/session/hooks/useEndSession';
 import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';

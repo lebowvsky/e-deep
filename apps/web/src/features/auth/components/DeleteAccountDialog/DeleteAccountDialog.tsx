@@ -1,14 +1,13 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { formatCountdown } from '@/shared/lib/format';
-import { isAuthFailure } from '@/shared/session/authClient';
+import { bannerMessage, isAuthFailure, serverFieldError } from '@e-deep/client/session';
 import { useEndSession } from '@/shared/session/hooks/useEndSession';
 import { ACCOUNT_DELETED_STATE } from '@/shared/session/lib/landingNotice';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { FormField } from '@/shared/ui/FormField';
 import { textOf, useAuthAction } from '../../hooks/useAuthAction';
 import { useFocusAfterRefusal } from '../../hooks/useFocusAfterRefusal';
-import { bannerMessage, serverFieldError } from '../../lib/authErrors';
 import { FormBanner } from '../FormBanner';
 import { PasswordField } from '../PasswordField';
 import styles from './DeleteAccountDialog.module.scss';

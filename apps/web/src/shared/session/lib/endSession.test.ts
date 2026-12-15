@@ -1,7 +1,8 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@e-deep/client/http';
-import { AuthError, type AuthClient } from '../authClient';
+import { AuthError } from '@e-deep/client/session';
+import type { AuthClient } from '../authClient';
 import type { AuthServices } from '../authServices';
 import { createFakeAuthClient, FAKE_CREDENTIALS } from '../mocks/fakeAuthClient';
 import { endSession } from './endSession';

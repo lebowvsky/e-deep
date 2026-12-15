@@ -1,6 +1,6 @@
 import type { DeleteAccountRequest } from '@e-deep/shared';
 import type { QueryClient } from '@tanstack/react-query';
-import { isAuthFailure } from '../authClient';
+import { isAuthFailure } from '@e-deep/client/session';
 import type { AuthServices } from '../authServices';
 
 /** The three ways a session ends on the diver's request (docs/plans/auth-screens.md §1). */

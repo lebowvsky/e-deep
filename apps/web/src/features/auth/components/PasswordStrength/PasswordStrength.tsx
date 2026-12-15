@@ -7,7 +7,7 @@ import {
   passwordLength,
   strengthSegments,
   strengthTone,
-} from '../../lib/passwordRules';
+} from '@e-deep/client/session';
 import styles from './PasswordStrength.module.scss';
 
 /** « Pas un mot de passe courant »: only the API knows, on submit (D35). */

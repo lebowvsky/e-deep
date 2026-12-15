@@ -9,35 +9,11 @@ import type {
   RegisterRequest,
 } from '@e-deep/shared';
 import { ApiError, type ApiClient } from '@e-deep/client/http';
-import { AuthError, type AuthClient, type AuthFailure } from '../authClient';
+import { AuthError, toAuthFailure } from '@e-deep/client/session';
+import type { AuthClient } from '../authClient';
 import { isCertificationLevelListResponse } from './certificationLevelsApi';
 import { isMeResponse } from './meApi';
 import { isRegistrationStatusResponse } from './registrationApi';
-
-/** The failure an HTTP error stands for, `null` when it is not an expected auth refusal. */
-export function toAuthFailure(error: ApiError): AuthFailure | null {
-  if (error.kind !== 'http') return null;
-  switch (error.status) {
-    case 400:
-      return error.code === 'validation-failed'
-        ? { code: 'validation-failed', fieldErrors: error.fieldErrors ?? {} }
-        : null;
-    case 401:
-      // Any other 401 (no code: a proxy) still means there is no session.
-      return error.code === 'invalid-credentials'
-        ? { code: 'invalid-credentials' }
-        : { code: 'unauthenticated' };
-    case 403:
-      return error.code === 'registration-closed' ? { code: 'registration-closed' } : null;
-    case 409:
-      if (error.code === 'email-taken') return { code: 'email-taken' };
-      return error.code === 'onboarding-complete' ? { code: 'onboarding-complete' } : null;
-    case 429:
-      return { code: 'too-many-attempts', retryAfterS: error.retryAfterS ?? null };
-    default:
-      return null;
-  }
-}
 
 /** Runs `call`, its expected refusals rethrown as `AuthError`. */
 async function mapped<T>(call: () => Promise<T>): Promise<T> {

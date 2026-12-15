@@ -1,5 +1,5 @@
 import { Navigate, useLocation, useNavigate, useRouteError } from 'react-router';
-import { sessionEventOf } from '@/shared/session/lib/sessionErrors';
+import { sessionEventOf } from '@e-deep/client/session';
 import { loginPath } from '@/shared/session/lib/sessionPaths';
 import { Button, ButtonLink } from '@/shared/ui/Button';
 import { PlaceholderPage } from './PlaceholderPage';

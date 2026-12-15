@@ -1,7 +1,7 @@
 import type { DataRouter } from 'react-router';
 import type { SessionErrorPolicy } from '@/shared/lib/queryClient';
 import { sessionKeys } from '@/shared/session/api/meApi';
-import { sessionEventOf } from '@/shared/session/lib/sessionErrors';
+import { sessionEventOf } from '@e-deep/client/session';
 import { LOGIN_PATH, loginPath, onboardingPath } from '@/shared/session/lib/sessionPaths';
 
 export interface SessionNavigation extends SessionErrorPolicy {

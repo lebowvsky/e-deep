@@ -1,7 +1,7 @@
 import { Navigate, useLocation, useNavigate, useRouteError } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { isApiHttpError } from '@e-deep/client/http';
-import { FORBIDDEN_PATH, loginPath } from '../access-control/safeNext';
+import { FORBIDDEN_PATH, loginPath } from '../access-control/sessionPaths';
 
 /**
  * Error element of the routes: a loader that could not check the session (network, 5xx), or a page

@@ -1,7 +1,7 @@
 import { LogOut } from 'lucide-react';
 import { useFetcher } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { LOGOUT_PATH } from '../access-control/safeNext';
+import { LOGOUT_PATH } from '../access-control/sessionPaths';
 import { isLogoutFailure } from '../authRoutes';
 
 /**

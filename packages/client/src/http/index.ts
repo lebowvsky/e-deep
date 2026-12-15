@@ -21,4 +21,4 @@ export type {
   SessionEvent,
   TypeGuard,
 } from './apiClient';
-export type { AbortControllerLike, AbortSignalLike } from './platform';
+export type { AbortControllerLike, AbortSignalLike } from '../platform';

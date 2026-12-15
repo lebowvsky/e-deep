@@ -49,3 +49,28 @@ export function runtimeTimers(): RuntimeTimers {
     clearTimeout: (handle) => clear(handle),
   };
 }
+
+/** The parts of a parsed URL the package reads. */
+export interface UrlParts {
+  readonly origin: string;
+  readonly pathname: string;
+  readonly search: string;
+  readonly hash: string;
+}
+
+type UrlConstructor = new (url: string, base: string) => UrlParts;
+
+// Only `typeof` can be checked at run time: the constructor is the WHATWG one of every runtime.
+const isUrlConstructor = (value: unknown): value is UrlConstructor => typeof value === 'function';
+
+/**
+ * `new URL(url, base)` of the runtime: ES2023 declares no `URL`, the package compiles without the
+ * DOM or Node types (D48). React Native's own `URL` must expose these parts (checked at M0).
+ *
+ * @throws Error when the runtime has no `URL`, or when `url` does not parse against `base`.
+ */
+export function parseUrl(url: string, base: string): UrlParts {
+  const Url: unknown = Reflect.get(globalThis, 'URL');
+  if (!isUrlConstructor(Url)) throw new Error('The runtime provides no URL.');
+  return new Url(url, base);
+}

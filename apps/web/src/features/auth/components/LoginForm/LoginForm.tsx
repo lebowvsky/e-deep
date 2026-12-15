@@ -1,13 +1,18 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { safeNext } from '@/shared/session/lib/safeNext';
+import {
+  bannerMessage,
+  currentPasswordError,
+  emailError,
+  safeNext,
+  serverFieldError,
+} from '@e-deep/client/session';
+import { NEXT_POLICY } from '@/shared/session/lib/sessionPaths';
 import { Checkbox } from '@/shared/ui/Checkbox';
 import { FormField } from '@/shared/ui/FormField';
 import { TextInput } from '@/shared/ui/TextInput';
 import { textOf, useAuthAction } from '../../hooks/useAuthAction';
 import { useLogin } from '../../hooks/useLogin';
-import { bannerMessage, serverFieldError } from '../../lib/authErrors';
-import { currentPasswordError, emailError } from '../../lib/authValidation';
 import { AuthSubmitButton } from '../AuthSubmitButton';
 import { FormBanner } from '../FormBanner';
 import { PasswordField } from '../PasswordField';
@@ -43,7 +48,7 @@ export function LoginForm({ email, onEmailChange, autoFocus = false }: LoginForm
     read: (data) => ({ email: textOf(data, 'email').trim(), password: textOf(data, 'password') }),
     run: async (values) => {
       await login({ ...values, rememberMe });
-      await navigate(safeNext(searchParams.get('next')), { replace: true });
+      await navigate(safeNext(searchParams.get('next'), NEXT_POLICY), { replace: true });
     },
     onFailure: (failure) => {
       if (failure.code !== 'invalid-credentials') return;

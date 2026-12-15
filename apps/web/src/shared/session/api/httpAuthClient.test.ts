@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@e-deep/client/http';
 import { createBrowserApiClient } from '@/shared/lib/browserApiClient';
-import { AuthError, isAuthFailure } from '../authClient';
+import { AuthError, isAuthFailure } from '@e-deep/client/session';
 import { ME_FIXTURE } from '../mocks/me';
 import { createHttpAuthClient } from './httpAuthClient';
 

@@ -1,0 +1,1 @@
+export { healthConsentText } from './healthConsent';

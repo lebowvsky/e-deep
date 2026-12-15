@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAuthFailure } from '../authClient';
+import { isAuthFailure } from '@e-deep/client/session';
 import { createFakeAuthClient, FAKE_CREDENTIALS } from './fakeAuthClient';
 import { ME_FIXTURE } from './me';
 

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@e-deep/client/http';
 import { sessionKeys } from '@/shared/session/api/meApi';
-import { AuthError } from '@/shared/session/authClient';
+import { AuthError } from '@e-deep/client/session';
 import { createFakeAuthClient, FAKE_CREDENTIALS } from '@/shared/session/mocks/fakeAuthClient';
 import { renderAccountScreen } from '@/test/renderAccountScreen';
 import { DeleteAccountDialog } from './DeleteAccountDialog';

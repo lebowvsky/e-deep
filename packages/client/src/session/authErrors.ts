@@ -1,8 +1,8 @@
 // What a refused auth form becomes on screen: sign-in, sign-up (docs/plans/auth.md §3, accueil.md)
 // and the account screens (docs/plans/auth-screens.md).
-import { ApiError, type ApiFieldErrorCodes } from '@e-deep/client/http';
-import { formatRetryDelay } from '@/shared/lib/format';
-import { AuthError } from '@/shared/session/authClient';
+import { ApiError, type ApiFieldErrorCodes } from '../http';
+import { formatRetryDelay } from '../format';
+import { AuthError } from './authFailure';
 
 export type AuthField =
   | 'firstName'

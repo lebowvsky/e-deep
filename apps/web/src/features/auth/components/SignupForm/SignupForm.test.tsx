@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sessionKeys } from '@/shared/session/api/meApi';
-import { AuthError, type AuthFailure } from '@/shared/session/authClient';
+import { AuthError, type AuthFailure } from '@e-deep/client/session';
 import { createFakeAuthClient, FAKE_CREDENTIALS } from '@/shared/session/mocks/fakeAuthClient';
 import { renderAuthForm, type RenderAuthFormOptions } from '@/test/renderAuthForm';
 import { SignupForm } from './SignupForm';

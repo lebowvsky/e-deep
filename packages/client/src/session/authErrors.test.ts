@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '@e-deep/client/http';
-import { AuthError, type AuthFailure } from '@/shared/session/authClient';
+import { ApiError } from '../http';
+import { AuthError, type AuthFailure } from './authFailure';
 import { bannerMessage, serverFieldError, toSubmitFailure } from './authErrors';
 
 const NOW = 1_000_000;
