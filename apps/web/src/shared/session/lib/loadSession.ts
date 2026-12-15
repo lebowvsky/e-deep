@@ -2,7 +2,7 @@ import type { MeResponse } from '@e-deep/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import { meQueryOptions } from '../api/meApi';
 import type { AuthClient } from '../authClient';
-import { sessionEventOf } from './sessionErrors';
+import { sessionEventOf } from '@e-deep/client/session';
 
 /** What the session loaders need: injected by `createRoutes`, never imported. */
 export interface SessionLoaderDependencies {

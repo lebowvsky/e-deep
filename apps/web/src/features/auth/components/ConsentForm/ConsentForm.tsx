@@ -1,12 +1,11 @@
 import type { HealthPolicyVersion } from '@e-deep/shared';
 import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { safeNext } from '@/shared/session/lib/safeNext';
+import { bannerMessage, healthConsentError, safeNext } from '@e-deep/client/session';
+import { NEXT_POLICY } from '@/shared/session/lib/sessionPaths';
 import { useAuthAction } from '../../hooks/useAuthAction';
 import { useFocusAfterRefusal } from '../../hooks/useFocusAfterRefusal';
 import { useGrantConsent } from '../../hooks/useGrantConsent';
-import { bannerMessage } from '../../lib/authErrors';
-import { healthConsentError } from '../../lib/authValidation';
 import { AuthSubmitButton } from '../AuthSubmitButton';
 import { ConsentCheckbox } from '../ConsentCheckbox';
 import { FormBanner } from '../FormBanner';
@@ -34,7 +33,7 @@ export function ConsentForm({ policyVersion }: ConsentFormProps) {
     read: () => ({}),
     run: async () => {
       await grantConsent({ purpose: 'health_data_processing', policyVersion });
-      await navigate(safeNext(searchParams.get('next')), { replace: true });
+      await navigate(safeNext(searchParams.get('next'), NEXT_POLICY), { replace: true });
     },
   });
   const banner = bannerMessage(attempt.failure, retryLeft);

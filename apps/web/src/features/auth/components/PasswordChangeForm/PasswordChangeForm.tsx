@@ -4,8 +4,12 @@ import { useToast } from '@/shared/ui/Toast';
 import { textOf, useAuthAction } from '../../hooks/useAuthAction';
 import { useChangePassword } from '../../hooks/useChangePassword';
 import { firstRefusedField, useFocusAfterRefusal } from '../../hooks/useFocusAfterRefusal';
-import { bannerMessage, serverFieldError } from '../../lib/authErrors';
-import { currentPasswordError, newPasswordError } from '../../lib/authValidation';
+import {
+  bannerMessage,
+  currentPasswordError,
+  newPasswordError,
+  serverFieldError,
+} from '@e-deep/client/session';
 import { AuthSubmitButton } from '../AuthSubmitButton';
 import { FormBanner } from '../FormBanner';
 import { PasswordField } from '../PasswordField';

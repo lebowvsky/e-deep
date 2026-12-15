@@ -4,7 +4,7 @@ import {
   type PasswordRole,
   type SubmitFailure,
   type SubmittedValues,
-} from '../lib/authErrors';
+} from '@e-deep/client/session';
 import { useCountdown } from './useCountdown';
 
 /** The last submission's outcome; `count` tells two identical failures apart (re-announced). */

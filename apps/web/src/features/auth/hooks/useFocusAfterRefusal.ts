@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent } from 'react';
-import type { SubmitFailure } from '../lib/authErrors';
+import type { SubmitFailure } from '@e-deep/client/session';
 import type { AuthAttempt } from './useAuthAction';
 
 /**

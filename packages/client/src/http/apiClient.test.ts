@@ -10,7 +10,7 @@ import {
   type FetchResponse,
   type SessionEvent,
 } from './apiClient';
-import type { AbortControllerLike, AbortSignalLike } from './platform';
+import type { AbortControllerLike, AbortSignalLike } from '../platform';
 
 const isNumberBody = (value: unknown): value is { value: number } =>
   typeof value === 'object' &&

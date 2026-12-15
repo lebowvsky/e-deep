@@ -1,3 +1,4 @@
+import { formatRetryDelay } from '@e-deep/client/format';
 import { ApiError } from '@e-deep/client/http';
 
 export type LoginFailure =
@@ -9,11 +10,6 @@ export type LoginFailure =
   | { code: 'network' }
   /** An answer, but not an expected one (5xx, another 4xx, response off contract). */
   | { code: 'unexpected' };
-
-/** « 2 min », « 45 s »: the wait, said once in the banner (the button counts down). */
-export function formatRetryDelay(seconds: number): string {
-  return seconds >= 60 ? `${Math.ceil(seconds / 60)} min` : `${seconds} s`;
-}
 
 /** « 2:05 », « 0:09 ». */
 export function formatCountdown(seconds: number): string {

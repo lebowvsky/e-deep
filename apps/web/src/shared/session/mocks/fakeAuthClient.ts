@@ -4,7 +4,8 @@
 // the account screens (docs/plans/auth-screens.md): a wrong current password, a deleted account.
 import type { CertificationLevelOption, MeResponse } from '@e-deep/shared';
 import { ApiError } from '@e-deep/client/http';
-import { AuthError, type AuthClient, type AuthFailure } from '../authClient';
+import { AuthError, type AuthFailure } from '@e-deep/client/session';
+import type { AuthClient } from '../authClient';
 import { ME_FIXTURE } from './me';
 
 /** The account the fake knows (`ME_FIXTURE`), and its password (15 characters or more, D35). */

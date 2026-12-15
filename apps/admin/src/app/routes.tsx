@@ -1,7 +1,7 @@
 import type { RouteObject, ShouldRevalidateFunction } from 'react-router';
 import type { ApiClient } from '@e-deep/client/http';
 import { STAFF_ROLES } from '@/shared/lib/staffRoles';
-import { FORBIDDEN_PATH, LOGOUT_PATH } from './access-control/safeNext';
+import { FORBIDDEN_PATH, LOGOUT_PATH } from './access-control/sessionPaths';
 import {
   redirectIfSignedIn,
   requireStaffSession,

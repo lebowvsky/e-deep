@@ -13,7 +13,7 @@ import type {
   RegisterRequest,
   RegistrationStatusResponse,
 } from '@e-deep/shared';
-import type { ApiFieldErrorCodes, RequestOptions } from '@e-deep/client/http';
+import type { RequestOptions } from '@e-deep/client/http';
 
 export interface AuthClient {
   /** `GET /api/me`. Rejects with `AuthError('unauthenticated')` without a session. */
@@ -41,41 +41,4 @@ export interface AuthClient {
   logoutAll(): Promise<void>;
   /** `DELETE /api/me`: erases the account and its logbook (D38). `invalid-credentials` on a wrong password. */
   deleteAccount(request: DeleteAccountRequest): Promise<void>;
-}
-
-/** An expected refusal of an auth call, one variant per API code (docs/plans/auth.md §3). */
-export type AuthFailure =
-  /** No (or no longer a) session. */
-  | { code: 'unauthenticated' }
-  /** Wrong email or password, always the same answer (no account enumeration). */
-  | { code: 'invalid-credentials' }
-  /** Throttled (D35); `retryAfterS` from `Retry-After`, `null` when the API did not say. */
-  | { code: 'too-many-attempts'; retryAfterS: number | null }
-  /** Closed beta (D39). */
-  | { code: 'registration-closed' }
-  | { code: 'email-taken' }
-  /** `/me/onboarding` called twice. */
-  | { code: 'onboarding-complete' }
-  /** Per-field codes (`fieldErrors.password`: `too-short`, `compromised`…). */
-  | { code: 'validation-failed'; fieldErrors: ApiFieldErrorCodes };
-
-export type AuthFailureCode = AuthFailure['code'];
-
-/** Typed failure of an `AuthClient` call. Anything else (network, timeout, 5xx) is an `ApiError`. */
-export class AuthError extends Error {
-  override readonly name = 'AuthError';
-  readonly failure: AuthFailure;
-
-  constructor(failure: AuthFailure, options: { cause?: unknown } = {}) {
-    super(`Authentication refused: ${failure.code}.`, { cause: options.cause });
-    this.failure = failure;
-  }
-}
-
-/** `error` is an `AuthError` of `code`, its failure narrowed to that variant. */
-export function isAuthFailure<C extends AuthFailureCode>(
-  error: unknown,
-  code: C,
-): error is AuthError & { failure: Extract<AuthFailure, { code: C }> } {
-  return error instanceof AuthError && error.failure.code === code;
 }

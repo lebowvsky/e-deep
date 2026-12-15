@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { sessionKeys } from '@/shared/session/api/meApi';
-import { isAuthFailure } from '@/shared/session/authClient';
+import { isAuthFailure } from '@e-deep/client/session';
 import { AuthServicesContext, type AuthServices } from '@/shared/session/authServices';
 import { createFakeAuthClient, FAKE_CREDENTIALS } from '@/shared/session/mocks/fakeAuthClient';
 import { ME_FIXTURE, NEW_ACCOUNT_FIXTURE } from '@/shared/session/mocks/me';

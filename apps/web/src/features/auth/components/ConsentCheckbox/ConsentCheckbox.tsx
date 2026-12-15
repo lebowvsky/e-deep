@@ -1,7 +1,8 @@
 import type { HealthPolicyVersion } from '@e-deep/shared';
 import { useId, type Ref } from 'react';
 import { Link } from 'react-router';
-import { HEALTH_CONSENT_TEXT } from '@/shared/config/consent';
+import { healthConsentText } from '@e-deep/client/consent';
+import { APP_NAME } from '@/shared/config/app';
 import { Checkbox } from '@/shared/ui/Checkbox';
 import { Icon } from '@/shared/ui/Icon';
 import styles from './ConsentCheckbox.module.scss';
@@ -38,7 +39,7 @@ export function ConsentCheckbox({
         ref={ref}
         name="healthDataConsent"
         className={styles.row}
-        label={HEALTH_CONSENT_TEXT[policyVersion]}
+        label={healthConsentText(policyVersion, APP_NAME)}
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
         disabled={disabled}

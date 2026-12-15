@@ -4,8 +4,13 @@ import { FormField } from '@/shared/ui/FormField';
 import { TextInput } from '@/shared/ui/TextInput';
 import { textOf, useAuthAction } from '../../hooks/useAuthAction';
 import { useSignup } from '../../hooks/useSignup';
-import { bannerMessage, serverFieldError } from '../../lib/authErrors';
-import { emailError, firstNameError, newPasswordError } from '../../lib/authValidation';
+import {
+  bannerMessage,
+  emailError,
+  firstNameError,
+  newPasswordError,
+  serverFieldError,
+} from '@e-deep/client/session';
 import { AuthSubmitButton } from '../AuthSubmitButton';
 import { FormBanner } from '../FormBanner';
 import { PasswordField } from '../PasswordField';

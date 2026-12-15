@@ -30,7 +30,6 @@ const PUBLIC_MODULES = [
   /^src\/features\/auth\/types\.ts$/,
   /^src\/features\/auth\/components\/(AuthCard|AuthScreen|AuthSubmitButton|AuthTabs|FormBanner|LoginForm|PasswordField|PasswordStrength|SignupForm)\//,
   /^src\/features\/auth\/hooks\/(useAuthAction|useCountdown|useDelayedValue|useLogin|useSessionMutation|useSignup)\.ts$/,
-  /^src\/features\/auth\/lib\/(authErrors|authValidation|passwordRules)\.ts$/,
   /^src\/features\/home\/content\.ts$/,
   /^src\/features\/home\/components\/(FeaturesSection|FinalCta|HeroSection|LandingNotice|ProductPreview|PublicFooter|PublicHeader|SectionHeading|StepsSection)\//,
   // The dependency-free purge of the dive drafts, run at sign-out (D41).
@@ -41,8 +40,11 @@ const PUBLIC_MODULES = [
   /^src\/shared\/hooks\/useMediaQuery\.ts$/,
   /^src\/shared\/lib\/(apiBaseUrl|apiClientContext|browserApiClient|classNames|env|format|queryClient)\.ts$/,
   /^src\/shared\/ui\/(Brand|Button|Card|Checkbox|FormField|Icon|IconButton|Overline|ResponsiveText|TextInput|Toast)\//,
-  // The HTTP transport and response guards of the workspace package (D47).
-  /^packages\/client\/src\/(http|guards)\//,
+  // Of the workspace package (D47): the HTTP transport, the response guards, the session and auth
+  // rules of the sign-in and sign-up forms, their formatting, and the runtime access they share.
+  // Not `consent`: the consent box is on the onboarding screens only (`/welcome`, `/consent`).
+  /^packages\/client\/src\/(http|guards|session|format)\//,
+  /^packages\/client\/src\/platform\.ts$/,
 ];
 
 /** Dependencies the public pages must not load either. */

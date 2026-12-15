@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { sessionKeys } from '@/shared/session/api/meApi';
-import { AuthError } from '@/shared/session/authClient';
-import { sessionEventOf } from '@/shared/session/lib/sessionErrors';
+import { AuthError, sessionEventOf } from '@e-deep/client/session';
 import { ME_FIXTURE } from '@/shared/session/mocks/me';
 import { ApiError } from '@e-deep/client/http';
 import { createQueryClient, shouldRetry } from './queryClient';

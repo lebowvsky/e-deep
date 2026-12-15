@@ -4,10 +4,17 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { formatDiverLevel } from '@/shared/lib/format';
 import { meQueryOptions } from '@/shared/session/api/meApi';
-import { isAuthFailure } from '@/shared/session/authClient';
+import {
+  bannerMessage,
+  certificationLevelError,
+  healthConsentError,
+  isAuthFailure,
+  lastNameError,
+  safeNext,
+  serverFieldError,
+} from '@e-deep/client/session';
 import { useAuthServices } from '@/shared/session/hooks/useAuthServices';
-import { safeNext } from '@/shared/session/lib/safeNext';
-import { onboardingPath } from '@/shared/session/lib/sessionPaths';
+import { onboardingPath, NEXT_POLICY } from '@/shared/session/lib/sessionPaths';
 import { Button } from '@/shared/ui/Button';
 import { FormField } from '@/shared/ui/FormField';
 import { Select, type SelectOption } from '@/shared/ui/Select';
@@ -16,12 +23,6 @@ import { textOf, useAuthAction } from '../../hooks/useAuthAction';
 import { useCertificationLevels } from '../../hooks/useCertificationLevels';
 import { useCompleteOnboarding } from '../../hooks/useCompleteOnboarding';
 import { firstRefusedField, useFocusAfterRefusal } from '../../hooks/useFocusAfterRefusal';
-import { bannerMessage, serverFieldError } from '../../lib/authErrors';
-import {
-  certificationLevelError,
-  healthConsentError,
-  lastNameError,
-} from '../../lib/authValidation';
 import { AuthSubmitButton } from '../AuthSubmitButton';
 import { ConsentCheckbox } from '../ConsentCheckbox';
 import { FormBanner } from '../FormBanner';
@@ -71,7 +72,7 @@ export function OnboardingForm({ policyVersion }: OnboardingFormProps) {
     lastName: lastNameRef,
     healthDataConsent: consentRef,
   };
-  const next = safeNext(searchParams.get('next'));
+  const next = safeNext(searchParams.get('next'), NEXT_POLICY);
 
   const { attempt, submit, isPending, retryLeft } = useAuthAction({
     read: (data) => ({
