@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMatch } from 'react-router';
 import { PublicLayout } from '@/app/layout/PublicLayout';
-import { breakpoint } from '@/design/tokens';
+import { breakpoint } from '@e-deep/design-tokens';
 import { AuthCard } from '@/features/auth/components/AuthCard';
 import type { AuthTab } from '@/features/auth/types';
 import { FeaturesSection } from '@/features/home/components/FeaturesSection';

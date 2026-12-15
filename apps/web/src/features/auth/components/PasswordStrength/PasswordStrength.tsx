@@ -1,4 +1,4 @@
-import { motion } from '@/design/tokens';
+import { motion } from '@e-deep/design-tokens';
 import { cx } from '@/shared/lib/classNames';
 import { Icon } from '@/shared/ui/Icon';
 import { useDelayedValue } from '../../hooks/useDelayedValue';

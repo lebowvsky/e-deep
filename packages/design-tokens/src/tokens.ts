@@ -1,10 +1,10 @@
-// DiveLog — Design tokens · SOURCE OF TRUTH
+// DiveLog — Design tokens · SOURCE OF TRUTH, shared by the web and the mobile (D50)
 // ------------------------------------------------------------
 // Edit values HERE only. Then run `pnpm --filter web run tokens` to regenerate:
-//   - src/styles/tokens/_tokens.scss   (SCSS variables)
-//   - src/styles/tokens/_vars.scss     (:root CSS custom properties)
+//   - apps/web/src/styles/tokens/_tokens.scss   (SCSS variables)
+//   - apps/web/src/styles/tokens/_vars.scss     (:root CSS custom properties)
 // Never hardcode a hex / px value in a component: go through the tokens.
-// Reference: design/mockups/tokens.jsx · design/screenshots/00-visual-direction.png
+// Reference: apps/web/design/mockups/tokens.jsx · apps/web/design/screenshots/00-visual-direction.png
 
 export const color = {
   // Surfaces — deepest → elevated (navy stratification, never neutral grey)
@@ -223,16 +223,23 @@ export const gradient = {
   invite: 'radial-gradient(900px 600px at 50% 0%, rgba(79, 214, 201, 0.07), transparent 60%)',
 } as const;
 
+// Control points of a cubic Bézier easing curve: what CSS `cubic-bezier()` and React Native's
+// `Easing.bezier` both take (D50).
+export type CubicBezier = readonly [x1: number, y1: number, x2: number, y2: number];
+
 export const motion = {
   ease: {
-    out: 'cubic-bezier(.2, .7, .3, 1)',
-    in: 'cubic-bezier(.5, 0, .75, 0)',
-    std: 'cubic-bezier(.4, 0, .2, 1)',
+    out: [0.2, 0.7, 0.3, 1],
+    in: [0.5, 0, 0.75, 0],
+    std: [0.4, 0, 0.2, 1],
   },
   // ms (toast: time on screen; announce: quiet time before a live region speaks, e.g. the
   // password criteria, so that a screen reader is not interrupted at every keystroke)
   dur: { fast: 120, base: 180, slow: 280, toast: 4000, announce: 1000 },
-} as const;
+} as const satisfies {
+  ease: Record<string, CubicBezier>;
+  dur: Record<string, number>;
+};
 
 // Content dimmed while a refresh is in flight.
 export const opacity = {

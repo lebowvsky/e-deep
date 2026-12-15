@@ -120,7 +120,6 @@ e-deep/
 │   │   └── src/
 │   │       ├── app/              App, providers, router + routes.tsx, routes/ (pages), layout/ (AppShell,
 │   │       │                     PublicLayout…), logoutRoute.ts (action /logout)
-│   │       ├── design/tokens.ts  source unique des design tokens
 │   │       ├── features/<domaine>/{api,hooks,components,lib} (+ types.ts, mocks/ si besoin)
 │   │       │                     api/ : appels, mapping vers le modèle de vue, queryKeys.ts (guards,
 │   │       │                     requêtes et clés du carnet, des sites et du dashboard : @e-deep/client) ;
@@ -175,6 +174,9 @@ e-deep/
 │   │                             sites, commandes sur le port SitesRepository), ./ids (uuidv7, aléa
 │   │                             injecté : crypto.getRandomValues dans le web), ./testing (faux client,
 │   │                             fixtures du carnet et des sites)
+│   ├── design-tokens/            @e-deep/design-tokens : source unique des design tokens
+│   │                             (src/tokens.ts, D50), lue par le générateur SCSS du web et par le
+│   │                             mobile ; source TS sans build ni dépendance
 │   └── tsconfig/                 @e-deep/tsconfig : base.json, react.json, nest.json
 ├── deploy/                       prod (§12) : docker-compose.prod.yml (caddy + api + db), Caddyfile,
 │                                 caddy/Dockerfile (build de web et admin servis par Caddy), .env.prod.example
@@ -288,13 +290,14 @@ documentées dans `apps/api/.env.example`. Une erreur ne cite que le **nom** de 
 - Un fichier `Composant.module.scss` par composant. Pas de Tailwind, pas de CSS-in-JS, pas de
   classes utilitaires. Les noms de classes sont en camelCase (le scoping des modules remplace BEM).
   Les classes se combinent avec `cx` (`shared/lib/classNames.ts`).
-- **Tokens** : source unique `src/design/tokens.ts` (couleurs, typo, espacements base 4px, rayons,
-  ombres, motion, opacités, breakpoints, layout). `pnpm --filter web run tokens` génère
+- **Tokens** : source unique `packages/design-tokens/src/tokens.ts` (paquet `@e-deep/design-tokens`,
+  partagé avec le mobile, D50 : couleurs, typo, espacements base 4px, rayons, ombres, motion,
+  opacités, breakpoints, layout). `pnpm --filter web run tokens` génère
   `src/styles/tokens/_tokens.scss` (variables Sass `$color-…`) et `_vars.scss` (custom properties
   `--dl-…` sur `:root`). Les fichiers générés ne s'éditent jamais à la main et sont exclus de
-  Prettier. Les valeurs calculées en JS (graphes, SVG) importent `@/design/tokens`. Les tokens
-  « TS seulement » (tableaux comme `avatarPalette`) ne sont pas générés en SCSS : une couleur qui
-  vient d'une donnée (avatar d'un binôme) passe en style inline, choisie dans la palette.
+  Prettier. Les valeurs calculées en JS (graphes, SVG) importent `@e-deep/design-tokens`. Les
+  tokens « TS seulement » (tableaux comme `avatarPalette`) ne sont pas générés en SCSS : une couleur
+  qui vient d'une donnée (avatar d'un binôme) passe en style inline, choisie dans la palette.
 - `src/styles/` contient :
   - `tokens/_index.scss` : point d'entrée des modules, `@use '@/styles/tokens' as *;` donne accès
     aux tokens et aux mixins ;
@@ -314,7 +317,7 @@ documentées dans `apps/api/.env.example`. Une erreur ne cite que le **nom** de 
   drawer, et l'entrée publique (carte d'authentification dans l'accueil à partir de 1024 px, écrans
   dédiés `/login` et `/signup` en dessous ; `apps/web/CLAUDE.md`).
 - **Aucune valeur en dur hors tokens** (seules exceptions : `0`, `1px` des bordures fines, `100%`).
-  Une valeur manquante s'ajoute dans `tokens.ts`.
+  Une valeur manquante s'ajoute dans `packages/design-tokens/src/tokens.ts`.
 - Maquettes de référence dans `apps/web/design/` ; vérification visuelle avec
   `pnpm --filter web run screenshot <route> [largeur]` (sortie `apps/web/.screenshots/`, ignorée).
 
@@ -400,9 +403,10 @@ documentées dans `apps/api/.env.example`. Une erreur ne cite que le **nom** de 
   `shared/lib/newId.ts`). Restent dans le
   web : les `queryOptions`, la lecture et l'écriture de la sélection dans l'URL
   (`features/dives/lib/divesSearchParams.ts`), les conversions vers le modèle de vue du carnet, du
-  détail et du dashboard et le catalogue des sites (couleur d'avatar tirée des tokens, lot 1e),
-  l'adaptateur HTTP des sites. `promiseCache`, `ErrorBoundary`, `useHealth` et les autres copies
-  entre web et admin suivent aux lots 1d et 1e.
+  détail et du dashboard et le catalogue des sites (la couleur d'avatar reste dans le web :
+  `avatarColorOf` lit `avatarPalette` dans `@e-deep/design-tokens`), l'adaptateur HTTP des sites.
+  `promiseCache`, `ErrorBoundary`, `useHealth` et les autres copies entre web et admin ne sont
+  dans aucun des lots 1a à 1e : leur factorisation reste à planifier.
 
 ## 7. Base de données et migrations
 
@@ -1165,9 +1169,9 @@ Issus de l'authentification (lots 0 à 8, PR #22 à #31, 2026-11-20 → 2026-11-
   `check:public-bundle` accepte encore tout `shared/session/(api|lib|hooks)` : à resserrer par nom
   de module.
 - **Admin** : le shell (layout, titres) reste en partie en anglais. Code dupliqué entre web et admin
-  (réaction au 401, `formatCountdown`…) : factorisation dans `@e-deep/client` (§6, lots 1c à 1e du
-  plan fondations mobile) ; le client API, les guards, `safeNext` et `formatRetryDelay` y sont
-  déjà (lots 1a et 1b).
+  (réaction au 401, `promiseCache`, `ErrorBoundary`…) : factorisation dans `@e-deep/client` (§6) ;
+  le client API, les guards, `safeNext` et `formatRetryDelay` y sont déjà (lots 1a et 1b),
+  `formatCountdown` depuis le lot 1c ; le reste est à planifier.
 - ~~**CI** : les jobs ne sont pas encore des contrôles requis~~ : `main` est protégée depuis le
   2026-12-01 (§12).
 - **Partage** (D43, amendée par D76) : par proposition pré-remplie entre connexions, livré

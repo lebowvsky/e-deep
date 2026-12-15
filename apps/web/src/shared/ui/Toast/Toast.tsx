@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { motion } from '@/design/tokens';
+import { motion } from '@e-deep/design-tokens';
 import styles from './Toast.module.scss';
 import { ToastContext } from './toastContext';
 

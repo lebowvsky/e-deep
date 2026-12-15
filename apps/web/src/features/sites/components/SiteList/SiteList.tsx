@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { layout } from '@/design/tokens';
+import { layout } from '@e-deep/design-tokens';
 import { cx } from '@/shared/lib/classNames';
 import { SITE_TYPES, type SiteEntry, type SiteType } from '@e-deep/client/model';
 import { SITE_TYPE_LABELS } from '@e-deep/client/sites';

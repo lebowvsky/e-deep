@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { iconStroke } from '@/design/tokens';
+import { iconStroke } from '@e-deep/design-tokens';
 import { APP_NAME } from '@/shared/config/app';
 import { cx } from '@/shared/lib/classNames';
 import styles from './Brand.module.scss';

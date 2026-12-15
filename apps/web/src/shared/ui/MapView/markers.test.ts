@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layout } from '@/design/tokens';
+import { layout } from '@e-deep/design-tokens';
 import {
   applyMarkerContent,
   arrowStep,

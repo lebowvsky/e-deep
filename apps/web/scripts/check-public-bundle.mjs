@@ -23,7 +23,6 @@ const PUBLIC_MODULES = [
   /^src\/app\/layout\/PublicLayout\//,
   /^src\/app\/routes\/(Home|Login|Signup|ForgotPassword|LegalPlaceholder|Placeholder|RouteError)Page\.tsx$/,
   /^src\/app\/routes\/SessionPending\.tsx$/,
-  /^src\/design\/tokens\.ts$/,
   // What `/`, `/login` and `/signup` show, by name: an account screen of the auth feature
   // (`/welcome`, `/consent`, `/settings`: OnboardingForm, ConsentForm, PasswordChangeForm,
   // AccountSummary, DeleteAccountDialog…) imported statically from a public page fails here.
@@ -45,6 +44,8 @@ const PUBLIC_MODULES = [
   // Not `consent`: the consent box is on the onboarding screens only (`/welcome`, `/consent`).
   /^packages\/client\/src\/(http|guards|session|format)\//,
   /^packages\/client\/src\/platform\.ts$/,
+  // The design tokens (D50): breakpoints, motion and icon sizes of the public pages.
+  /^packages\/design-tokens\/src\/tokens\.ts$/,
 ];
 
 /** Dependencies the public pages must not load either. */

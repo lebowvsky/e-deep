@@ -1,6 +1,6 @@
 import type { DiveDetail, DiveSummary } from '@e-deep/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { avatarPalette } from '@/design/tokens';
+import { avatarPalette } from '@e-deep/design-tokens';
 import {
   fetchDiveLog,
   isDiveLogResponse,

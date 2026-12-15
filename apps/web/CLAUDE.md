@@ -18,8 +18,10 @@ CSS-in-JS, pas de lib de composants UI.
 ## Règles du design system (non négociables)
 
 - **Jamais de valeur en dur** (hex, rgba, px, ms) dans un composant : `$tokens` SCSS,
-  `var(--dl-…)` ou `@/design/tokens`. Seules exceptions : `0`, `1px` des bordures fines, `100%`.
-- Tokens : **éditer uniquement `src/design/tokens.ts`**, puis `pnpm --filter web run tokens`. Ne
+  `var(--dl-…)` ou `@e-deep/design-tokens`. Seules exceptions : `0`, `1px` des bordures fines,
+  `100%`.
+- Tokens : **éditer uniquement `packages/design-tokens/src/tokens.ts`** (paquet
+  `@e-deep/design-tokens`, partagé avec le mobile, D50), puis `pnpm --filter web run tokens`. Ne
   jamais modifier `src/styles/tokens/_tokens.scss` ou `_vars.scss` à la main (fichiers générés).
   Si une valeur n'a pas de token, ajouter le token dans `tokens.ts` (ou le signaler), ne pas
   l'inventer en dur.
@@ -88,6 +90,7 @@ Après avoir implémenté ou modifié un écran :
 ## Commandes (depuis la racine)
 
 - `pnpm dev:web` — serveur Vite (5173)
-- `pnpm --filter web run tokens` — régénère les tokens SCSS/CSS depuis `src/design/tokens.ts`
+- `pnpm --filter web run tokens` — régénère les tokens SCSS/CSS depuis
+  `packages/design-tokens/src/tokens.ts`
 - `pnpm --filter web run screenshot <route> [largeur]` — capture Playwright (Chromium)
 - `pnpm lint && pnpm typecheck && pnpm test && pnpm build` — avant chaque commit

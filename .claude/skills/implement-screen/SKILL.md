@@ -13,7 +13,7 @@ et `ARCHITECTURE.md` : s'arrêter et signaler.
 2. **Relever la spec** dans `apps/web/design/mockups/*.jsx` (la fonction listée dans le mapping) :
    dimensions, paddings, gaps, tailles de police, couleurs, textes exacts. Traduis chaque valeur
    en token (`$space-*`, `$type-*`, `$color-*`, `$radius-*`). Si une valeur n'a pas de token
-   proche, **signale-le** (ou ajoute-le dans `src/design/tokens.ts` puis
+   proche, **signale-le** (ou ajoute-le dans `packages/design-tokens/src/tokens.ts` puis
    `pnpm --filter web run tokens`) au lieu d'inventer une valeur en dur.
 3. **Lister les composants** à créer ou réutiliser (commencer par `src/shared/ui/` s'ils
    manquent), puis annoncer le plan en quelques lignes.

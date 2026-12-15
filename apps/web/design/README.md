@@ -13,7 +13,7 @@ Produit : carnet de plongée numérique pour plongeurs loisir FFESSM/CMAS (N1–
 |---|---|---|
 | `screenshots/*.png` | **Rendu de référence** de chaque artboard (@2x) | Source de vérité visuelle |
 | `mockups/*.jsx` | Code des maquettes (React + styles inline + `window` globals) | **Lecture seule.** Spec : mesures, textes, couleurs. Ne pas copier tel quel. |
-| `mockups/tokens.jsx` | Tokens d'origine | Remplacé par `src/design/tokens.ts` |
+| `mockups/tokens.jsx` | Tokens d'origine | Remplacé par `packages/design-tokens/src/tokens.ts` |
 | `README.md` | Ce document | — |
 
 ### Écrans
@@ -31,7 +31,7 @@ Produit : carnet de plongée numérique pour plongeurs loisir FFESSM/CMAS (N1–
 
 ## 2. Design tokens
 
-**Source unique : `src/design/tokens.ts`.** Le script `pnpm --filter web run tokens` génère :
+**Source unique : `packages/design-tokens/src/tokens.ts`** (paquet `@e-deep/design-tokens`, partagé avec le mobile, D50). Le script `pnpm --filter web run tokens` génère :
 
 | Fichier généré | Usage |
 |---|---|
@@ -44,7 +44,7 @@ Dans un composant : `@use '@/styles/tokens' as *;` donne accès à tout.
 
 **Quand utiliser quoi**
 - SCSS (`$token`) : par défaut, dans tous les `*.module.scss`.
-- TS (`import { color } from '@/design/tokens'`) : valeurs calculées en JS (graphes, SVG dynamique, styles inline inévitables).
+- TS (`import { color } from '@e-deep/design-tokens'`) : valeurs calculées en JS (graphes, SVG dynamique, styles inline inévitables).
 - CSS vars (`var(--dl-…)`) : attributs SVG, styles inline ponctuels, theming futur.
 
 ### Palette
@@ -84,7 +84,6 @@ apps/web/
 ├─ design/                              # ce dossier (README, captures, maquettes)
 ├─ scripts/ generate-tokens.ts · screenshot.mjs
 └─ src/
-   ├─ design/tokens.ts                  # SOURCE des tokens
    ├─ styles/
    │  ├─ global.scss                    # reset, body, focus, keyframes (importé 1× dans main.tsx)
    │  └─ tokens/ _index · _tokens (gen) · _vars (gen) · _mixins
@@ -159,7 +158,7 @@ type DashboardState =
 3. **Carte.** Placeholder dans les maquettes. Cible prod : **MapLibre GL** (`maplibre-gl`, sans clé API) avec tuiles sombres (CartoDB Dark Matter ou Stadia Alidade Smooth Dark), eau → `surface0`, terre → `surface1`, labels → `textLow` mono. Markers HTML : pastille + anneau `accentLine` + compteur mono ; site actif en `accent`. Popover = `card(2)`. En V1, un placeholder stylé fidèle à la maquette suffit.
 4. **Tablette (768–1023).** Non maquetté. Sidebar 240px par défaut ; option : rail d'icônes 72px.
 5. **Filtres de période de la carte** (1A / 1M / 3M / 1Y / Tout) : libellés incohérents dans la maquette (« 1A » et « 1Y »). À trancher (proposition : 1M / 3M / 1A / Tout).
-6. **Graphiques.** Histogramme fait main (flex/SVG) en V1. Si une page Statistiques arrive : Visx ou ECharts, couleurs toujours via `tokens.ts`.
+6. **Graphiques.** Histogramme fait main (flex/SVG) en V1. Si une page Statistiques arrive : Visx ou ECharts, couleurs toujours via `@e-deep/design-tokens`.
 7. **Auth / API** : hors scope. `useDashboard()` garde la même signature quand on branche l'API.
 
 ---

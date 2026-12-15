@@ -14,7 +14,7 @@ import {
   toCompleteCount,
   type SiteListQuery,
 } from '@/features/sites/lib/siteList';
-import { breakpoint } from '@/design/tokens';
+import { breakpoint } from '@e-deep/design-tokens';
 import { pageTitle } from '@/shared/config/app';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import type { GeoPoint, Site, SiteDraft, SiteEntry, SiteZone } from '@e-deep/client/model';

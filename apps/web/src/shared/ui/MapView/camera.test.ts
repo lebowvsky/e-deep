@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { space } from '@/design/tokens';
+import { space } from '@e-deep/design-tokens';
 import { cameraFor } from './camera';
 
 const calvi = { latitude: 42.583, longitude: 8.725 };

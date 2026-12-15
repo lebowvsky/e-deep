@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { breakpoint } from '@/design/tokens';
+import { breakpoint } from '@e-deep/design-tokens';
 import { useLeaveConfirmation } from '@/shared/hooks/useLeaveConfirmation';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { useSubmitShortcut } from '@/shared/hooks/useSubmitShortcut';
