@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
-import { formatDiveDayMonthYear, formatMeasure } from '@/shared/lib/format';
-import type { SiteDive } from '@/shared/model/site';
+import { formatDiveDayMonthYear, formatMeasure } from '@e-deep/client/format';
+import type { SiteDive } from '@e-deep/client/model';
 import { Avatar } from '@/shared/ui/Avatar';
 import { Icon } from '@/shared/ui/Icon';
 import { ResponsiveText } from '@/shared/ui/ResponsiveText';

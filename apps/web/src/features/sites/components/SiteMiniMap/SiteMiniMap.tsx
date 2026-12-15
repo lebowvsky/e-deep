@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { Site, SiteEntry } from '@/shared/model/site';
+import type { Site, SiteEntry } from '@e-deep/client/model';
 import { ButtonLink } from '@/shared/ui/Button';
 import { Icon } from '@/shared/ui/Icon';
 import { MapView } from '@/shared/ui/MapView';

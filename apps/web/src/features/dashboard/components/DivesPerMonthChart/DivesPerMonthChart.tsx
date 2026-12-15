@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { cx } from '@/shared/lib/classNames';
-import { formatDiveCount, formatMonthInitial } from '@/shared/lib/format';
+import { formatDiveCount, formatMonthInitial } from '@e-deep/client/format';
 import { Overline } from '@/shared/ui/Overline';
 import type { DashboardStats } from '../../types';
 import { ResponsiveText } from '@/shared/ui/ResponsiveText';

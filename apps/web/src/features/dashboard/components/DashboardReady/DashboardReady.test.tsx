@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { formatUtcOffset } from '@/shared/lib/format';
+import { formatUtcOffset } from '@e-deep/client/format';
 import type { ApiClient } from '@e-deep/client/http';
 import type { MapViewProps } from '@/shared/ui/MapView';
 import { answerWith, createFakeApiClient } from '@e-deep/client/testing';

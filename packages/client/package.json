@@ -2,7 +2,7 @@
   "name": "@e-deep/client",
   "version": "0.0.0",
   "private": true,
-  "description": "Runtime code shared by the fronts (web, admin, mobile): HTTP transport, response guards, session and auth rules, consent text. TS sources, no build, no React, no DOM (D47, D48).",
+  "description": "Runtime code shared by the fronts (web, admin, mobile): HTTP transport, response guards, session and auth rules, consent text, formatting, domain model, API contracts, dive log and sites rules. TS sources, no build, no React, no DOM (D47, D48).",
   "type": "module",
   "exports": {
     "./http": {
@@ -24,6 +24,22 @@
     "./format": {
       "types": "./src/format/index.ts",
       "default": "./src/format/index.ts"
+    },
+    "./model": {
+      "types": "./src/model/index.ts",
+      "default": "./src/model/index.ts"
+    },
+    "./contracts": {
+      "types": "./src/contracts/index.ts",
+      "default": "./src/contracts/index.ts"
+    },
+    "./dives": {
+      "types": "./src/dives/index.ts",
+      "default": "./src/dives/index.ts"
+    },
+    "./sites": {
+      "types": "./src/sites/index.ts",
+      "default": "./src/sites/index.ts"
     },
     "./testing": {
       "types": "./src/testing/index.ts",

@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
-import { formatDiveDayMonth, formatMeasure } from '@/shared/lib/format';
-import type { SiteEntry } from '@/shared/model/site';
-import { SITE_TYPE_LABELS } from '@/shared/sites/lib/labels';
+import { formatDiveDayMonth, formatMeasure } from '@e-deep/client/format';
+import type { SiteEntry } from '@e-deep/client/model';
+import { SITE_TYPE_LABELS } from '@e-deep/client/sites';
 import { siteHrefOf } from '@/shared/sites/lib/siteHref';
 import { Icon } from '@/shared/ui/Icon';
 import styles from './SitePreviewPopover.module.scss';

@@ -38,7 +38,7 @@ const PUBLIC_MODULES = [
   /^src\/shared\/session\/(api|lib|hooks)\//,
   /^src\/shared\/session\/(authClient|authServices)\.ts$/,
   /^src\/shared\/hooks\/useMediaQuery\.ts$/,
-  /^src\/shared\/lib\/(apiBaseUrl|apiClientContext|browserApiClient|classNames|env|format|queryClient)\.ts$/,
+  /^src\/shared\/lib\/(apiBaseUrl|apiClientContext|browserApiClient|classNames|env|queryClient)\.ts$/,
   /^src\/shared\/ui\/(Brand|Button|Card|Checkbox|FormField|Icon|IconButton|Overline|ResponsiveText|TextInput|Toast)\//,
   // Of the workspace package (D47): the HTTP transport, the response guards, the session and auth
   // rules of the sign-in and sign-up forms, their formatting, and the runtime access they share.

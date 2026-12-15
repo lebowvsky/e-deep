@@ -1,5 +1,5 @@
 import { useState, type ClipboardEvent } from 'react';
-import type { GeoPoint } from '@/shared/model/geo';
+import type { GeoPoint } from '@e-deep/client/model';
 import { FormField } from '@/shared/ui/FormField';
 import { TextInput } from '@/shared/ui/TextInput';
 import {

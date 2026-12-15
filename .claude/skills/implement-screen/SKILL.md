@@ -19,7 +19,7 @@ et `ARCHITECTURE.md` : s'arrêter et signaler.
    manquent), puis annoncer le plan en quelques lignes.
 4. **Implémenter** selon `apps/web/CLAUDE.md` : un dossier par composant (`shared/ui`,
    `app/layout`, `features/dashboard/components`), SCSS Module mobile-first, données depuis
-   `@/features/dashboard/mocks/dashboard`, formatage via `@/shared/lib/format`, accessibilité selon
+   `@/features/dashboard/mocks/dashboard`, formatage via `@e-deep/client/format`, accessibilité selon
    `design/README.md` § 6.
 5. **Vérifier** : `pnpm typecheck`, `pnpm lint`, `pnpm test`, puis avec `pnpm dev:web` lancé :
    `pnpm --filter web run screenshot "<route>?state=<état>"` (1440 et 375). Compare

@@ -2,7 +2,7 @@
 // id targeted by the error summary, the label, the messages, the « * » and the lock of the shared
 // event. Also the comparison that lets a section skip the renders caused by other sections.
 import type { ChangeEvent, ReactNode } from 'react';
-import { capitalize } from '@/shared/lib/format';
+import { capitalize } from '@e-deep/client/format';
 import type { DiveForm } from '../../form/useDiveForm';
 import {
   DIVE_FORM_FIELDS,

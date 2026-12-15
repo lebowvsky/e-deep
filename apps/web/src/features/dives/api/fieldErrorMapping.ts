@@ -5,7 +5,7 @@
 // still refuses is a rare mismatch. Its message is the one the form gives for that field (same
 // words, same bounds), or the one of the specific rule the code names.
 import type { ApiFieldErrors } from '@e-deep/shared';
-import { formatCharacterCount, formatMeasure } from '@/shared/lib/format';
+import { formatCharacterCount, formatMeasure } from '@e-deep/client/format';
 import type { DiveFormField } from '../form/model';
 import { BOUNDS, ONE_DECIMAL_MESSAGE } from '../form/validation';
 

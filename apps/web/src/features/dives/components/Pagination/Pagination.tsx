@@ -2,7 +2,7 @@ import { cx } from '@/shared/lib/classNames';
 import { Icon, type IconName } from '@/shared/ui/Icon';
 import { Select } from '@/shared/ui/Select';
 import { pageItems } from '../../lib/pagination';
-import { PAGE_SIZES, type PageSize } from '../../types';
+import { PAGE_SIZES, type PageSize } from '@e-deep/client/dives';
 import styles from './Pagination.module.scss';
 
 export interface PaginationProps {

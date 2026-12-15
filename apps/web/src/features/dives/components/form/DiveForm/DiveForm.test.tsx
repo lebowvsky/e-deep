@@ -7,8 +7,7 @@ import { EMPTY_SECTION_SUMMARY } from '../../../form/derived';
 import type { DiveFormValues } from '../../../form/model';
 import { duplicateDiveValues, editDiveValues, editTarget } from '../../../form/prefill';
 import { CONTEXT, filledDive, formSourcesOf, validValues } from '../../../mocks/diveFormFixture';
-import { mockDives } from '../../../mocks/dives';
-import { mockSites } from '@/shared/sites/mocks/sites';
+import { mockDives, mockSites } from '@e-deep/client/testing';
 import { LOCKED_EVENT_HINT } from '../fieldBinding';
 import { DiveForm, type DiveFormProps } from './DiveForm';
 

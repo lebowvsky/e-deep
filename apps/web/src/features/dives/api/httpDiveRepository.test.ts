@@ -13,7 +13,7 @@ import {
   TEAM_NOT_FOUND,
   toDiveWriteRequest,
 } from './httpDiveRepository';
-import { divesKeys } from './queryKeys';
+import { divesKeys } from '@e-deep/client/contracts';
 import type { SaveDiveInput } from './saveDive';
 
 const IDS = { eventId: 'new-event', newSiteId: 'new-site' };

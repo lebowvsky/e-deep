@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { cx } from '@/shared/lib/classNames';
-import { MISSING_LABELS, type MissingLabel } from '../../../lib/labels';
+import { MISSING_LABELS, type MissingLabel } from '@e-deep/client/dives';
 import styles from './FactList.module.scss';
 
 export interface Fact {

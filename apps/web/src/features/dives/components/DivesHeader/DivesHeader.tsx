@@ -4,11 +4,11 @@ import {
   formatDiverCount,
   formatDiverLevel,
   formatMonthYear,
-} from '@/shared/lib/format';
+} from '@e-deep/client/format';
 import { Button, ButtonLink } from '@/shared/ui/Button';
 import { Overline } from '@/shared/ui/Overline';
-import { yearMonthOf } from '../../lib/selectDives';
-import type { DiveLogOverview } from '../../types';
+import { yearMonthOf } from '@e-deep/client/dives';
+import type { DiveLogOverview } from '@e-deep/client/dives';
 import styles from './DivesHeader.module.scss';
 
 export interface DivesHeaderProps {

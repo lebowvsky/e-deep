@@ -1,5 +1,5 @@
-import type { Site } from '@/shared/model/site';
-import { SITE_TYPE_LABELS } from '@/shared/sites/lib/labels';
+import type { Site } from '@e-deep/client/model';
+import { SITE_TYPE_LABELS } from '@e-deep/client/sites';
 
 /** Id of the row of a site in the list: target of the focus and of the scroll. */
 export const siteItemId = (id: string) => `site-item-${id}`;

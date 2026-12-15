@@ -17,8 +17,7 @@ import {
 import { breakpoint } from '@/design/tokens';
 import { pageTitle } from '@/shared/config/app';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
-import type { GeoPoint } from '@/shared/model/geo';
-import type { Site, SiteDraft, SiteEntry, SiteZone } from '@/shared/model/site';
+import type { GeoPoint, Site, SiteDraft, SiteEntry, SiteZone } from '@e-deep/client/model';
 import { useSiteCommands } from '@/shared/sites/hooks/useSiteCommands';
 import type { SitesState } from '@/shared/sites/hooks/useSites';
 import { Button } from '@/shared/ui/Button';

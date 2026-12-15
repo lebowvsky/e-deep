@@ -1,9 +1,8 @@
 import { memo, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { formatDiveCount } from '@/shared/lib/format';
-import { isSameText } from '@/shared/lib/textMatch';
-import type { SiteDraft } from '@/shared/model/site';
-import { searchSites } from '@/shared/sites/lib/searchSites';
+import { formatDiveCount, isSameText } from '@e-deep/client/format';
+import type { SiteDraft } from '@e-deep/client/model';
+import { searchSites } from '@e-deep/client/sites';
 import { Combobox, type ComboboxOption } from '@/shared/ui/Combobox';
 import { DateInput } from '@/shared/ui/DateInput';
 import { FormField } from '@/shared/ui/FormField';

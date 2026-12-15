@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { Card } from '@/shared/ui/Card';
-import { describeFilter, type FilterNames } from '../../lib/labels';
-import { withoutFilter, withoutFilters } from '../../lib/query';
-import type { DivesQuery, DivesState } from '../../types';
+import {
+  describeFilter,
+  type FilterNames,
+  withoutFilter,
+  withoutFilters,
+} from '@e-deep/client/dives';
+import type { DivesQuery, DivesState } from '@e-deep/client/dives';
 import { ActiveFilters } from '../ActiveFilters';
 import { DiveCardList } from '../DiveCardList';
 import { DivesNoResults } from '../DivesNoResults';

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { elise, lucas, makeDive, thao } from '../mocks/diveFixture';
-import { MOCK_SITES } from '@/shared/sites/mocks/sites';
+import { elise, lucas, makeDive, thao, MOCK_SITES, SELF } from '@e-deep/client/testing';
 import { formSourcesOf } from '../mocks/diveFormFixture';
-import { SELF } from '../mocks/roster';
 import { proposeSurfaceInterval, diveNumberFor, proposeSurfaceIntervalFor } from './sources';
 
 const bibliotheque = {

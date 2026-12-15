@@ -1,5 +1,5 @@
 import type { ConnectionView } from '@e-deep/shared';
-import { formatDayMonth } from '@/shared/lib/format';
+import { formatDayMonth } from '@e-deep/client/format';
 import { Button } from '@/shared/ui/Button';
 import { rowId } from '../../lib/rowIds';
 import { DiverRow } from '../DiverRow';

@@ -10,7 +10,7 @@ import {
   toDiveFormFieldErrors,
   type DiveFormFieldErrors,
 } from './fieldErrorMapping';
-import { divesKeys } from './queryKeys';
+import { divesKeys } from '@e-deep/client/contracts';
 import type { SaveDive, SaveDiveInput, SaveDiveResult } from './saveDive';
 
 export interface HttpDiveRepositoryDeps {

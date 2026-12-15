@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { formatCountdown } from '@/shared/lib/format';
+import { formatCountdown } from '@e-deep/client/format';
 import { bannerMessage, isAuthFailure, serverFieldError } from '@e-deep/client/session';
 import { useEndSession } from '@/shared/session/hooks/useEndSession';
 import { ACCOUNT_DELETED_STATE } from '@/shared/session/lib/landingNotice';

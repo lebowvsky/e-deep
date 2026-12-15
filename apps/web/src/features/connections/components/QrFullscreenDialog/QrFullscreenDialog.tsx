@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useId, useRef } from 'react';
 import { useBodyScrollLock } from '@/shared/hooks/useBodyScrollLock';
 import { useFocusTrap } from '@/shared/hooks/useFocusTrap';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
-import { formatFullName, formatInitials } from '@/shared/lib/format';
+import { formatFullName, formatInitials } from '@e-deep/client/format';
 import { Avatar } from '@/shared/ui/Avatar';
 import { IconButton } from '@/shared/ui/IconButton';
 import { QrCode } from '@/shared/ui/QrCode';

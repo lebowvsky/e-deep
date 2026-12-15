@@ -1,6 +1,6 @@
 import type { MeResponse } from '@e-deep/shared';
 import { useState } from 'react';
-import { formatLongDate } from '@/shared/lib/format';
+import { formatLongDate } from '@e-deep/client/format';
 import { Button } from '@/shared/ui/Button';
 import { DeleteAccountDialog } from '../DeleteAccountDialog';
 import { SettingsSection } from '../SettingsSection';

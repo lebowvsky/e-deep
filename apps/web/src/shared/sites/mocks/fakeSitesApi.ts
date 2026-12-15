@@ -5,7 +5,7 @@
 import type { SiteCreateRequest, SiteResponse, SiteWriteRequest } from '@e-deep/shared';
 import { ApiError } from '@e-deep/client/http';
 import { isRecord, isString } from '@e-deep/client/guards';
-import type { Site } from '@/shared/model/site';
+import type { Site } from '@e-deep/client/model';
 import { completeSiteRecord, toSiteRecord } from './siteRecords';
 
 /** What the sites need to know of the dives. */

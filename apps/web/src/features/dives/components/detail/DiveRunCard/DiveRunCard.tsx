@@ -1,10 +1,16 @@
 import type { CSSProperties } from 'react';
 import { Badge } from '@/shared/ui/Badge';
 import { cx } from '@/shared/lib/classNames';
-import { safetyStopCaption, safetyStopFact, stopShare } from '../../../lib/diveFacts';
-import { formatExitTime, formatImmersionTime } from '../../../lib/diveTime';
-import { decompressionLabel, MISSING_LABELS, repetitiveLabel } from '../../../lib/labels';
-import type { DiveDetailView } from '../../../types';
+import {
+  safetyStopCaption,
+  safetyStopFact,
+  stopShare,
+  decompressionLabel,
+  MISSING_LABELS,
+  repetitiveLabel,
+} from '@e-deep/client/dives';
+import { formatExitTime, formatImmersionTime } from '@e-deep/client/format';
+import type { DiveDetailView } from '@e-deep/client/dives';
 import { Quantity } from '../../Quantity';
 import { DetailSection } from '../DetailSection';
 import { contentFact, FactList } from '../FactList';

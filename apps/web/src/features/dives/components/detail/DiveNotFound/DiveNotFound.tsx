@@ -1,7 +1,7 @@
 import { ButtonLink } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { Overline } from '@/shared/ui/Overline';
-import { DIVE_NOT_FOUND_MESSAGE } from '../../../lib/labels';
+import { DIVE_NOT_FOUND_MESSAGE } from '@e-deep/client/dives';
 import styles from './DiveNotFound.module.scss';
 
 export interface DiveNotFoundProps {

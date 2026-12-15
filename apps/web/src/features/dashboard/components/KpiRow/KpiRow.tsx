@@ -3,7 +3,7 @@ import {
   formatDiveDate,
   formatMonthShort,
   splitMinutes,
-} from '@/shared/lib/format';
+} from '@e-deep/client/format';
 import { cumulative } from '../../lib/sparkline';
 import type { DashboardStats, DiveSite } from '../../types';
 import { KpiCard } from '@/shared/ui/KpiCard';

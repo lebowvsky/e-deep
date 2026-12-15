@@ -1,8 +1,7 @@
 // DiveLog — dashboard view model. The API contract is `DashboardResponse` (@e-deep/shared);
 // `api/dashboardApi.ts` maps it to these types, which the components consume.
 import type { Federation, GasMix, UserLevel } from '@e-deep/shared';
-import type { DiveMember } from '@/shared/model/dive';
-import type { GeoPoint } from '@/shared/model/geo';
+import type { DiveMember, GeoPoint } from '@e-deep/client/model';
 
 export type { UserLevel };
 

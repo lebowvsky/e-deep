@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { sitesKeys } from '../api/queryKeys';
+import { sitesKeys } from '@e-deep/client/contracts';
 import { useSitesRepository } from '../repository/useSitesRepository';
 
 export interface UseSiteListOptions {

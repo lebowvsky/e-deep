@@ -3,12 +3,11 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import type { Site } from '@/shared/model/site';
-import { MOCK_SITES } from '@/shared/sites/mocks/sites';
+import type { Site } from '@e-deep/client/model';
+import { MOCK_SITES, createFakeApiClient } from '@e-deep/client/testing';
 import { createMemorySitesRepository } from '@/shared/sites/mocks/memorySitesRepository';
 import type { MapViewProps } from '@/shared/ui/MapView';
 import { ToastProvider } from '@/shared/ui/Toast';
-import { createFakeApiClient } from '@e-deep/client/testing';
 import { TestProviders } from '@/test/TestProviders';
 import { SiteDetailPage } from './SiteDetailPage';
 

@@ -1,7 +1,7 @@
 // Dive form — values of each mode: new, duplicated, edited, and « Reprendre » of the suggestion.
-import { formatNumberInputValue } from '@/shared/lib/format';
-import { othersInTeam } from '@/shared/model/dive';
-import type { DiveDetailView, LoggedDive } from '../types';
+import { formatNumberInputValue } from '@e-deep/client/format';
+import { othersInTeam } from '@e-deep/client/model';
+import type { DiveDetailView, LoggedDive } from '@e-deep/client/dives';
 import { fromGasMix, type DiveFormTarget } from './convert';
 import { emptyDiveFormValues, type DiveFormValues, type TeamMemberValue } from './model';
 import { exitFromDuration, splitLocalIso } from './timeLink';

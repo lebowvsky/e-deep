@@ -1,7 +1,7 @@
 import { cx } from '@/shared/lib/classNames';
-import { formatDiveDayMonth, formatWeekdayShort } from '@/shared/lib/format';
-import { gasMixShort, gasMixSpoken } from '../../lib/labels';
-import type { LoggedDive } from '../../types';
+import { formatDiveDayMonth, formatWeekdayShort } from '@e-deep/client/format';
+import { gasMixShort, gasMixSpoken } from '@e-deep/client/dives';
+import type { LoggedDive } from '@e-deep/client/dives';
 import { DiveLink } from '../DiveLink';
 import { Palanquee } from '../Palanquee';
 import styles from './DiveCard.module.scss';

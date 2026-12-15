@@ -5,7 +5,7 @@ import { diveLogQueryOptions } from '@/shared/diveLog/diveLogApi';
 import { useApiClient } from '@/shared/hooks/useApiClient';
 import { useSites } from '@/shared/sites/hooks/useSites';
 import { toDiveLog, type DiveLogOwner } from '../api/divesApi';
-import type { LoggedDive } from '../types';
+import type { LoggedDive } from '@e-deep/client/dives';
 import { buildDiveFormSources, type DiveFormSources } from './sources';
 
 export type DiveFormSourcesState =

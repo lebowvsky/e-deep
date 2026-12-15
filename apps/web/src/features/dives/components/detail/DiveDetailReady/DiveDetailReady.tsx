@@ -1,6 +1,6 @@
 import { ButtonLink } from '@/shared/ui/Button';
 import { IconLink } from '@/shared/ui/IconButton';
-import type { DiveDetailView, DiveLogInsights } from '../../../types';
+import type { DiveDetailView, DiveLogInsights } from '@e-deep/client/dives';
 import { DiveConditionsCard } from '../DiveConditionsCard';
 import { DiveDetailHeader } from '../DiveDetailHeader';
 import { DiveEquipmentCard } from '../DiveEquipmentCard';

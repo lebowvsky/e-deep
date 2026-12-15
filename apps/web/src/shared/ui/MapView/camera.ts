@@ -1,6 +1,6 @@
 // Where the camera looks for a viewport: plain numbers, computed without MapLibre (testable).
 import { space } from '@/design/tokens';
-import type { GeoPoint } from '@/shared/model/geo';
+import type { GeoPoint } from '@e-deep/client/model';
 
 /** Where to look: the camera frames `points` each time `key` changes. */
 export interface MapViewport {

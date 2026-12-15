@@ -3,9 +3,8 @@
 // Bounds: the spec where it sets one, the data model (H-10, H-17, RG-23 to RG-27) elsewhere, and
 // never more lenient than the API (its `CHECK`s and column types): what the form lets through, the
 // API stores. Every message says what to do, in the spec's « tu ».
-import { formatCharacterCount, formatMeasure } from '@/shared/lib/format';
+import { formatCharacterCount, formatMeasure, isSameText } from '@e-deep/client/format';
 import { parseNumberInput } from '@/shared/lib/numberInput';
-import { isSameText } from '@/shared/lib/textMatch';
 import { DIVE_FORM_FIELDS, type DiveFormField, type DiveFormValues } from './model';
 import { durationFromTimes, parseClock, parseDay, parseInterval } from './timeLink';
 

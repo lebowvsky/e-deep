@@ -1,7 +1,7 @@
 import type { DiveObservation } from '@e-deep/shared';
 import { cx } from '@/shared/lib/classNames';
 import { Badge } from '@/shared/ui/Badge';
-import { observationLabel, observationSpoken } from '../../../lib/labels';
+import { observationLabel, observationSpoken } from '@e-deep/client/dives';
 import styles from './ObservationTags.module.scss';
 
 export interface ObservationTagsProps {

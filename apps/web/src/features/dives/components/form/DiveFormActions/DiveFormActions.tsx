@@ -1,5 +1,5 @@
 import { cx } from '@/shared/lib/classNames';
-import { formatClock } from '@/shared/lib/format';
+import { formatClock } from '@e-deep/client/format';
 import { Button, ButtonLink } from '@/shared/ui/Button';
 import { Icon } from '@/shared/ui/Icon';
 import styles from './DiveFormActions.module.scss';

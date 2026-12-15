@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FocusEvent } from 'react';
 import { Link } from 'react-router';
 import type { CurrentDiver } from '@/shared/session/types';
-import { formatDiverLevel, formatFullName, formatInitials } from '@/shared/lib/format';
+import { formatDiverLevel, formatFullName, formatInitials } from '@e-deep/client/format';
 import { Avatar } from '@/shared/ui/Avatar';
 import { Icon } from '@/shared/ui/Icon';
 import { LogoutButton } from '../LogoutButton';

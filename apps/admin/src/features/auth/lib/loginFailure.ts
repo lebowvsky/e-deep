@@ -11,12 +11,6 @@ export type LoginFailure =
   /** An answer, but not an expected one (5xx, another 4xx, response off contract). */
   | { code: 'unexpected' };
 
-/** « 2:05 », « 0:09 ». */
-export function formatCountdown(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
-}
-
 /**
  * What a failed `POST /api/admin/auth/login` becomes on screen. Rethrows what is not an
  * `ApiError`: a bug, for the error element, never swallowed here.

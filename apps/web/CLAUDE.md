@@ -47,12 +47,16 @@ CSS-in-JS, pas de lib de composants UI.
 - Classes CSS Modules en camelCase (`styles.kpiValue`) ; variantes via `data-*` ou classes
   modificatrices (`styles.primary`), combinées avec `cx` (`@/shared/lib/classNames`, pas de clsx).
 - Données : via TanStack Query (`QueryClientProvider` dans `app/providers.tsx`, client
-  `@/shared/lib/queryClient`, clés dans `features/<domaine>/api/queryKeys.ts`) ;
-  `GET /api/dashboard` (contrat `DashboardResponse`, validé et converti dans
-  `features/dashboard/api/dashboardApi.ts`) et `GET /api/dives` (contrat `DiveLogResponse`, dans
-  `features/dives/api/divesApi.ts`) ; types de vue dans `features/<domaine>/types.ts` ; mocks pour
-  `?state=` (dev) et les tests uniquement, jamais importés par le code des dives hors tests ;
-  formatage via `@/shared/lib/format` (jamais de formatage inline).
+  `@/shared/lib/queryClient`). Clés du carnet, des sites et du dashboard dans
+  `@e-deep/client/contracts` (`divesKeys`, `sitesKeys`, `dashboardKeys`), enveloppées dans les
+  `queryOptions` de l'app (`@/shared/diveLog/diveLogApi`, `@/shared/dashboard/dashboardApi`) ; les
+  autres dans `features/<domaine>/api/queryKeys.ts`. Contrats validés par
+  `@e-deep/client/contracts` (`GET /api/dashboard`, `GET /api/dives`, `GET /api/dives/:id`,
+  `/api/sites`), convertis vers le modèle de vue dans `features/<domaine>/api/` ; types de domaine
+  dans `@e-deep/client/model`, types de vue du carnet dans `@e-deep/client/dives`, des autres
+  domaines dans `features/<domaine>/types.ts` ; mocks pour `?state=` (dev) et les tests
+  uniquement (fixtures du carnet et des sites dans `@e-deep/client/testing`), jamais importés par le
+  code des dives hors tests ; formatage via `@e-deep/client/format` (jamais de formatage inline).
 - Un seul composant par écran pour desktop et mobile : le responsive passe par le SCSS, pas par
   des composants `Mobile*` ni par `window.innerWidth`. Deux exceptions, via le hook
   `useMediaQuery` de `src/shared/hooks/`, là où le DOM diffère vraiment : le passage sidebar ↔

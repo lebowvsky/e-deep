@@ -1,15 +1,13 @@
 // Dive form values for the unit tests.
 import { toDiveDetailView } from '../api/divesApi';
 import { mockFilledDiveDetail } from './diveDetailResponse';
-import { SELF } from './roster';
-import type { DiveDetailView } from '../types';
+import { SELF, mockSites } from '@e-deep/client/testing';
+import type { DiveDetailView, LoggedDive } from '@e-deep/client/dives';
 import { emptyDiveFormValues, type DiveFormValues } from '../form/model';
 import type { ValidationContext } from '../form/validation';
 import { buildDiveFormSources, type DiveFormSources } from '../form/sources';
-import type { Site } from '@/shared/model/site';
+import type { Site } from '@e-deep/client/model';
 import { buildSiteCatalogue } from '@/shared/sites/lib/siteCatalogue';
-import { mockSites } from '@/shared/sites/mocks/sites';
-import type { LoggedDive } from '../types';
 import { toDiveLogResponse } from './diveLogResponse';
 
 /** « L'essentiel » filled with valid values, nothing else. */

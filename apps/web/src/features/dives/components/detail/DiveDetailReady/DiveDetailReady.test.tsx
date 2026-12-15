@@ -6,7 +6,7 @@ import type { MapViewProps } from '@/shared/ui/MapView';
 import { toDiveDetailView, toSelfMember } from '../../../api/divesApi';
 import { mockDiveDetail, mockFilledDiveDetail } from '../../../mocks/diveDetailResponse';
 import { mockOwner } from '../../../mocks/diveLogResponse';
-import type { DiveDetailView } from '../../../types';
+import type { DiveDetailView } from '@e-deep/client/dives';
 import { DiveDetailReady } from './DiveDetailReady';
 
 // No WebGL in jsdom: the map is a labelled picture.

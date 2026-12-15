@@ -1,6 +1,6 @@
 import { cx } from '@/shared/lib/classNames';
-import { formatFullName } from '@/shared/lib/format';
-import { selfFirst, type DiveMember } from '@/shared/model/dive';
+import { formatFullName } from '@e-deep/client/format';
+import { selfFirst, type DiveMember } from '@e-deep/client/model';
 import { Avatar } from '@/shared/ui/Avatar';
 import styles from './Palanquee.module.scss';
 

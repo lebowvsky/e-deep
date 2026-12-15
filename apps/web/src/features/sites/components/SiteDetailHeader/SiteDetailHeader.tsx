@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router';
-import type { Site } from '@/shared/model/site';
-import { SITE_TYPE_LABELS } from '@/shared/sites/lib/labels';
+import type { Site } from '@e-deep/client/model';
+import { SITE_TYPE_LABELS } from '@e-deep/client/sites';
 import { ButtonLink } from '@/shared/ui/Button';
 import { Icon } from '@/shared/ui/Icon';
 import { Overline } from '@/shared/ui/Overline';

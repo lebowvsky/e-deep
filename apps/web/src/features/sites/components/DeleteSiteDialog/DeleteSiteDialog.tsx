@@ -1,7 +1,7 @@
 import { useState, useTransition } from 'react';
-import { formatDiveCount } from '@/shared/lib/format';
-import type { SiteEntry } from '@/shared/model/site';
-import type { DeleteSiteResult } from '@/shared/sites/lib/siteCommands';
+import { formatDiveCount } from '@e-deep/client/format';
+import type { SiteEntry } from '@e-deep/client/model';
+import type { DeleteSiteResult } from '@e-deep/client/sites';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import styles from './DeleteSiteDialog.module.scss';
 

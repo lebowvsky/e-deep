@@ -1,7 +1,7 @@
 import type { DiverSearchResult } from '@e-deep/shared';
 import type { RefObject } from 'react';
 import { avatarColorOf } from '@/shared/lib/avatarColor';
-import { formatInitials } from '@/shared/lib/format';
+import { formatInitials } from '@e-deep/client/format';
 import { Avatar } from '@/shared/ui/Avatar';
 import { Button } from '@/shared/ui/Button';
 import { FormField } from '@/shared/ui/FormField';

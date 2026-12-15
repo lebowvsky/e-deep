@@ -1,9 +1,9 @@
 // The user's sites (`GET /api/sites`), each with its dives (`GET /dives`) and statistics.
 import type { DiveSummary } from '@e-deep/shared';
 import { avatarColorOf } from '@/shared/lib/avatarColor';
-import { formatInitials } from '@/shared/lib/format';
-import type { Site, SiteDive, SiteEntry } from '@/shared/model/site';
-import { byLatest, computeSiteStats } from './siteStats';
+import { formatInitials } from '@e-deep/client/format';
+import type { Site, SiteDive, SiteEntry } from '@e-deep/client/model';
+import { byLatest, computeSiteStats } from '@e-deep/client/sites';
 
 export interface SiteCatalogueSources {
   sites: readonly Site[];

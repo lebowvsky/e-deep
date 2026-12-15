@@ -1,15 +1,9 @@
 // Dive form — what the page derives from the values: bar used, state and summary of each section,
 // live preview. Computed on every render, never stored.
-import { formatMeasure, formatSpeciesCount } from '@/shared/lib/format';
+import { formatMeasure, formatSpeciesCount, formatDiveLongDate } from '@e-deep/client/format';
 import { parseNumberInput } from '@/shared/lib/numberInput';
-import { consumedBar } from '../lib/diveFacts';
-import { formatDiveLongDate } from '../lib/diveTime';
-import {
-  CURRENT_STRENGTH_LABELS,
-  ENTRY_TYPE_LABELS,
-  gasMixSpoken,
-  SEA_STATE_LABELS,
-} from '../lib/labels';
+import { consumedBar, CURRENT_STRENGTH_LABELS, gasMixSpoken } from '@e-deep/client/dives';
+import { ENTRY_TYPE_LABELS, SEA_STATE_LABELS } from '@e-deep/client/model';
 import { toGasMix } from './convert';
 import {
   FIELD_LABELS,

@@ -1,7 +1,7 @@
-import { formatDiveDayMonth, formatWeekdayShort } from '@/shared/lib/format';
+import { formatDiveDayMonth, formatWeekdayShort } from '@e-deep/client/format';
 import { Icon } from '@/shared/ui/Icon';
-import { gasMixShort, gasMixSpoken } from '../../lib/labels';
-import type { LoggedDive } from '../../types';
+import { gasMixShort, gasMixSpoken } from '@e-deep/client/dives';
+import type { LoggedDive } from '@e-deep/client/dives';
 import { DepthBar } from '../DepthBar';
 import { DiveLink } from '../DiveLink';
 import { Palanquee } from '../Palanquee';

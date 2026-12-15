@@ -1,7 +1,7 @@
 import type { BuddyListItem, DiverCard } from '@e-deep/shared';
 import { useState } from 'react';
 import { avatarColorOf } from '@/shared/lib/avatarColor';
-import { formatFullName, formatInitials } from '@/shared/lib/format';
+import { formatFullName, formatInitials } from '@e-deep/client/format';
 import { Avatar } from '@/shared/ui/Avatar';
 import { Badge } from '@/shared/ui/Badge';
 import { Button, ButtonLink } from '@/shared/ui/Button';

@@ -12,7 +12,7 @@ import { createAuthBroadcast } from '@/shared/session/lib/authBroadcast';
 import { createFakeAuthClient } from '@/shared/session/mocks/fakeAuthClient';
 import { ME_FIXTURE } from '@/shared/session/mocks/me';
 import { createMemorySitesRepository } from '@/shared/sites/mocks/memorySitesRepository';
-import type { SitesRepository } from '@/shared/sites/repository/sitesRepository';
+import type { SitesRepository } from '@e-deep/client/sites';
 import { SitesRepositoryContext } from '@/shared/sites/repository/sitesRepositoryContext';
 import { createTestQueryClient } from './queryClient';
 

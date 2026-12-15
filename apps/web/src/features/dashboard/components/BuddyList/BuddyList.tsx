@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { formatDiveCount, formatInitials, formatShortName } from '@/shared/lib/format';
+import { formatDiveCount, formatInitials, formatShortName } from '@e-deep/client/format';
 import { Avatar } from '@/shared/ui/Avatar';
 import { Overline } from '@/shared/ui/Overline';
 import { TextLink } from '@/shared/ui/TextLink';

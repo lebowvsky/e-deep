@@ -1,8 +1,7 @@
 import { useId } from 'react';
 import { RemovableChip } from '@/shared/ui/Chip';
-import { describeFilter, type FilterNames } from '../../lib/labels';
-import { activeFilterKeys } from '../../lib/query';
-import type { DivesFilterKey, DivesQuery } from '../../types';
+import { describeFilter, type FilterNames, activeFilterKeys } from '@e-deep/client/dives';
+import type { DivesFilterKey, DivesQuery } from '@e-deep/client/dives';
 import styles from './ActiveFilters.module.scss';
 
 export interface ActiveFiltersProps {

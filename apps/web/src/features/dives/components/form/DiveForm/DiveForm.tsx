@@ -35,7 +35,7 @@ import {
 } from '../../../form/sources';
 import { useDiveForm } from '../../../form/useDiveForm';
 import type { ValidationContext } from '../../../form/validation';
-import type { DiveDetailView, LoggedDive } from '../../../types';
+import type { DiveDetailView, LoggedDive } from '@e-deep/client/dives';
 import { ConditionsSection } from '../ConditionsSection';
 import { DiveFormActions } from '../DiveFormActions';
 import { DiveFormHeader } from '../DiveFormHeader';

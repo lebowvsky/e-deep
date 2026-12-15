@@ -13,11 +13,11 @@ import type {
 } from '@e-deep/shared';
 import { ApiError, type ApiClient, type TypeGuard } from '@e-deep/client/http';
 import { isRecord } from '@e-deep/client/guards';
-import type { Site } from '@/shared/model/site';
+import type { Site } from '@e-deep/client/model';
 import { createFakeSitesApi } from '@/shared/sites/mocks/fakeSitesApi';
 import { toDiveSiteRef } from '@/shared/sites/mocks/siteRecords';
-import { mockSites } from '@/shared/sites/mocks/sites';
-import { toCertificationLevelRef } from '../lib/levels';
+import { mockSites } from '@e-deep/client/testing';
+import { toCertificationLevelRef } from '@e-deep/client/dives';
 import { mockFilledDiveDetail } from './diveDetailResponse';
 import { mockDiveLogResponse } from './diveLogResponse';
 

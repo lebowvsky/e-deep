@@ -1,9 +1,7 @@
 // The mocked log as the API serves it (`GET /dives`), for the tests that go through the client.
 import type { DiveLogResponse, DiveSummary } from '@e-deep/shared';
-import type { LoggedDive } from '../types';
-import { mockDives } from './dives';
-import { SELF } from './roster';
-import { SITES } from './sites';
+import type { LoggedDive } from '@e-deep/client/dives';
+import { mockDives, SELF, SITES } from '@e-deep/client/testing';
 
 const SITES_BY_ID = new Map(Object.values(SITES).map((site) => [site.id, site]));
 

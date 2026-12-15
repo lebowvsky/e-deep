@@ -1,8 +1,8 @@
 // Site entries for the tests of the map page: the mocked sites with a few dives each.
 // Tests only: never imported by the application code.
-import type { Site, SiteDive, SiteEntry } from '@/shared/model/site';
-import { computeSiteStats } from '@/shared/sites/lib/siteStats';
-import { mockSites } from '@/shared/sites/mocks/sites';
+import type { Site, SiteDive, SiteEntry } from '@e-deep/client/model';
+import { computeSiteStats } from '@e-deep/client/sites';
+import { mockSites } from '@e-deep/client/testing';
 
 /** Dive counts of the list mockup (sites.jsx · SITES); the other sites have 1 dive. */
 const DIVE_COUNTS: Readonly<Record<string, number>> = {

@@ -3,7 +3,7 @@ import { toDiveDetailView } from '../api/divesApi';
 import { toDiveWriteRequest } from '../api/httpDiveRepository';
 import { buildDiveDetail } from '../mocks/fakeDiveApi';
 import { filledDive, validValues } from '../mocks/diveFormFixture';
-import { SELF } from '../mocks/roster';
+import { SELF } from '@e-deep/client/testing';
 import { effectiveO2Percent, fromGasMix, startedAtOf, toGasMix, toSaveDiveInput } from './convert';
 import type { DiveFormValues } from './model';
 import { editDiveValues, editTarget } from './prefill';

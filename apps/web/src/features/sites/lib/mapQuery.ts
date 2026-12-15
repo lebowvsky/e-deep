@@ -1,5 +1,5 @@
 // State of the map page kept in the URL: selected site, zone, open panel (shareable, kept on back).
-import { SITE_ZONES, type SiteZone } from '@/shared/model/site';
+import { SITE_ZONES, type SiteZone } from '@e-deep/client/model';
 
 export type MapPanel = { kind: 'new' } | { kind: 'place' | 'edit'; id: string };
 

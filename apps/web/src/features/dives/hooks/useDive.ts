@@ -3,17 +3,10 @@ import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { diveLogQueryOptions } from '@/shared/diveLog/diveLogApi';
 import { useApiClient } from '@/shared/hooks/useApiClient';
-import {
-  fetchDive,
-  isDiveNotFound,
-  toDiveDetailView,
-  toDiveLog,
-  toSelfMember,
-  type DiveLogOwner,
-} from '../api/divesApi';
-import { divesKeys } from '../api/queryKeys';
-import { describeDiveInLog } from '../lib/diveInsights';
-import type { DiveDetailState } from '../types';
+import { fetchDive, isDiveNotFound, divesKeys } from '@e-deep/client/contracts';
+import { toDiveDetailView, toDiveLog, toSelfMember, type DiveLogOwner } from '../api/divesApi';
+import { describeDiveInLog } from '@e-deep/client/dives';
+import type { DiveDetailState } from '@e-deep/client/dives';
 
 const FORCED_STATES = ['loading', 'not-found', 'error'] as const;
 type ForcedState = (typeof FORCED_STATES)[number];

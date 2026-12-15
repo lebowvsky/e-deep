@@ -1,6 +1,6 @@
 import type { ShareSummary } from '@e-deep/shared';
 import { useEffect, useState } from 'react';
-import { formatInitials } from '@/shared/lib/format';
+import { formatInitials } from '@e-deep/client/format';
 import { useCurrentDiver } from '@/shared/session/hooks/useCurrentDiver';
 import { useToast } from '@/shared/ui/Toast';
 import { useDeclineShare } from '../../hooks/useDeclineShare';

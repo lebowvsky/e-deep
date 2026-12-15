@@ -1,8 +1,7 @@
 // The contact of the dive team (`buddies`) a connection is linked to: the one shown on its row,
 // the one suggested, the ones offered to link.
 import type { BuddyListItem, ConnectionView, DiverCard } from '@e-deep/shared';
-import { formatDiveCount, formatFullName } from '@/shared/lib/format';
-import { foldText } from '@/shared/lib/textMatch';
+import { formatDiveCount, formatFullName, foldText } from '@e-deep/client/format';
 import type { ComboboxOption } from '@/shared/ui/Combobox';
 
 export const diverName = (diver: Pick<DiverCard, 'firstName' | 'lastName'>) =>

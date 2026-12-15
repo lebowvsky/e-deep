@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { cx } from '@/shared/lib/classNames';
-import { foldText, isSameText, matchesText } from '@/shared/lib/textMatch';
+import { foldText, isSameText, matchesText } from '@e-deep/client/format';
 import { fieldBoxState, fieldControlProps, useFormField } from '@/shared/ui/FormField';
 import { Chip, RemovableChip } from '@/shared/ui/Chip';
 import { Icon } from '@/shared/ui/Icon';

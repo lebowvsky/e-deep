@@ -18,9 +18,14 @@ import {
   isRecord,
   isString,
 } from '@e-deep/client/guards';
-import { CURRENT_STRENGTHS, SEA_STATES, TIMES_OF_DAY, WEATHERS } from '@/shared/model/conditions';
-import { ENTRY_TYPES } from '@/shared/model/entryType';
-import { SITE_TYPES } from '@/shared/model/site';
+import {
+  CURRENT_STRENGTHS,
+  SEA_STATES,
+  TIMES_OF_DAY,
+  WEATHERS,
+  ENTRY_TYPES,
+  SITE_TYPES,
+} from '@e-deep/client/model';
 
 // ── Guards ─────────────────────────────────────────────────────────────────────────────────────
 

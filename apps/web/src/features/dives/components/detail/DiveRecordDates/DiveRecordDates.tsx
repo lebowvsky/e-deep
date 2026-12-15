@@ -1,5 +1,5 @@
 import { cx } from '@/shared/lib/classNames';
-import { formatRecordDates } from '../../../lib/diveTime';
+import { formatRecordDates } from '@e-deep/client/dives';
 import styles from './DiveRecordDates.module.scss';
 
 export interface DiveRecordDatesProps {
