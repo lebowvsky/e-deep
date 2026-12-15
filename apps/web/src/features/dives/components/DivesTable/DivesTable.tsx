@@ -3,11 +3,11 @@ import {
   formatDiveCount,
   formatHoursMinutes,
   formatMonthYear,
-} from '@/shared/lib/format';
+} from '@e-deep/client/format';
 import { cx } from '@/shared/lib/classNames';
 import { Icon } from '@/shared/ui/Icon';
-import { groupByMonth, isGroupedByMonth } from '../../lib/groupByMonth';
-import type { DivesSort, DivesSummary, LoggedDive } from '../../types';
+import { groupByMonth, isGroupedByMonth } from '@e-deep/client/dives';
+import type { DivesSort, DivesSummary, LoggedDive } from '@e-deep/client/dives';
 import { DiveRow } from '../DiveRow';
 import styles from './DivesTable.module.scss';
 

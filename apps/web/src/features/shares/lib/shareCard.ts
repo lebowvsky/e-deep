@@ -10,10 +10,9 @@ import {
   formatTeamWithYou,
   formatTimeAgo,
   placeLabel,
-} from '@/shared/lib/format';
-import { ENTRY_TYPE_LABELS, seaStateLabel } from '@/shared/model/conditions';
-import { toGeoPoint } from '@/shared/model/geo';
-import { findMatchingSite, type MatchableSite } from '@/shared/sites/lib/findMatchingSite';
+} from '@e-deep/client/format';
+import { ENTRY_TYPE_LABELS, seaStateLabel, toGeoPoint } from '@e-deep/client/model';
+import { findMatchingSite, type MatchableSite } from '@e-deep/client/sites';
 
 export interface ShareCardMember {
   key: string;

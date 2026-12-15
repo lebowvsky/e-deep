@@ -12,8 +12,8 @@ import {
   DIVE_LOAD_ERROR_HINT,
   DIVE_LOAD_ERROR_MESSAGE,
   diveDetailAnnouncement,
-} from '@/features/dives/lib/labels';
-import type { DiveDetailState, DiveNeighbours } from '@/features/dives/types';
+} from '@e-deep/client/dives';
+import type { DiveDetailState, DiveNeighbours } from '@e-deep/client/dives';
 import { pageTitle } from '@/shared/config/app';
 import { useCurrentDiver } from '@/shared/session/hooks/useCurrentDiver';
 import styles from './DiveDetailPage.module.scss';

@@ -1,9 +1,9 @@
-import { formatDiverLevel, formatFullName } from '@/shared/lib/format';
-import { selfFirst } from '@/shared/model/dive';
+import { formatDiverLevel, formatFullName } from '@e-deep/client/format';
+import { selfFirst } from '@e-deep/client/model';
 import { Avatar } from '@/shared/ui/Avatar';
 import { Badge } from '@/shared/ui/Badge';
-import { sharedDivesLabel, teamSizeLabel } from '../../../lib/labels';
-import type { DiveDetailMember } from '../../../types';
+import { sharedDivesLabel, teamSizeLabel } from '@e-deep/client/dives';
+import type { DiveDetailMember } from '@e-deep/client/dives';
 import { DetailSection } from '../DetailSection';
 import styles from './DiveTeamCard.module.scss';
 

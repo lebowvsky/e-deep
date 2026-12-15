@@ -1,8 +1,8 @@
 import type { EntryType } from '@e-deep/shared';
 import { Link } from 'react-router';
-import { formatMeasure } from '@/shared/lib/format';
-import type { Site, SiteStats } from '@/shared/model/site';
-import { SITE_TYPE_LABELS } from '@/shared/sites/lib/labels';
+import { formatMeasure } from '@e-deep/client/format';
+import type { Site, SiteStats } from '@e-deep/client/model';
+import { SITE_TYPE_LABELS } from '@e-deep/client/sites';
 import { editHrefOf } from '../../lib/labels';
 import styles from './SiteInfoCard.module.scss';
 

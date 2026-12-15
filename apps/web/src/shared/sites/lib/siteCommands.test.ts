@@ -1,11 +1,16 @@
 import type { DiveSummary } from '@e-deep/shared';
 import { describe, expect, it } from 'vitest';
-import type { Site, SiteDraft, SiteEntry } from '@/shared/model/site';
+import type { Site, SiteDraft, SiteEntry } from '@e-deep/client/model';
 import { createMemorySitesRepository, type MemoryDiveLog } from '../mocks/memorySitesRepository';
-import { MOCK_SITES } from '../mocks/sites';
+import { MOCK_SITES } from '@e-deep/client/testing';
 import { buildSiteCatalogue } from './siteCatalogue';
-import { createSite, deleteSite, mergeSites, updateSite } from './siteCommands';
-import { computeSiteStats } from './siteStats';
+import {
+  createSite,
+  deleteSite,
+  mergeSites,
+  updateSite,
+  computeSiteStats,
+} from '@e-deep/client/sites';
 
 const NOW = new Date('2026-11-19T10:00:00.000Z');
 

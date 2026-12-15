@@ -1,5 +1,5 @@
 import { Skeleton } from '@/shared/ui/Skeleton';
-import type { LoggedDive } from '../../../types';
+import type { LoggedDive } from '@e-deep/client/dives';
 import { DiveDetailHeader } from '../DiveDetailHeader';
 import styles from './DiveDetailSkeleton.module.scss';
 

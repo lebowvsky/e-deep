@@ -1,13 +1,12 @@
 import type { BuddyListItem, ConnectionView } from '@e-deep/shared';
 import { useId, useState } from 'react';
 import { isApiHttpError } from '@e-deep/client/http';
-import { matchesText, foldText } from '@/shared/lib/textMatch';
+import { matchesText, foldText, formatFullName } from '@e-deep/client/format';
 import { Combobox } from '@/shared/ui/Combobox';
 import { FormField } from '@/shared/ui/FormField';
 import { Icon } from '@/shared/ui/Icon';
 import { Sheet } from '@/shared/ui/Sheet';
 import { TextInput } from '@/shared/ui/TextInput';
-import { formatFullName } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button';
 import { useCreateLinkedContact, useLinkContact } from '../../hooks/useConnectionActions';
 import { contactChoices, contactName, diverName, type ContactChoice } from '../../lib/contacts';

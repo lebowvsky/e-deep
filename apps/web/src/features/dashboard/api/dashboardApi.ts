@@ -6,9 +6,9 @@ import type {
   DashboardSite,
   DashboardUser,
 } from '@e-deep/shared';
-import { formatInitials, formatMonthLabel } from '@/shared/lib/format';
-import type { DiveMember } from '@/shared/model/dive';
-import { toGeoPoint } from '@/shared/model/geo';
+import { formatInitials, formatMonthLabel } from '@e-deep/client/format';
+import type { DiveMember } from '@e-deep/client/model';
+import { toGeoPoint } from '@e-deep/client/model';
 import type { Buddy, DashboardState, Dive, DiveSite, User } from '../types';
 
 function toUser(user: DashboardUser): User {

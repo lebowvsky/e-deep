@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import type { SaveDive, SaveDiveResult } from '../api/saveDive';
-import type { DiveDetailView } from '../types';
+import type { DiveDetailView } from '@e-deep/client/dives';
 import { toSaveDiveInput, type DiveFormIds, type DiveFormTarget } from './convert';
 import {
   changeAction,

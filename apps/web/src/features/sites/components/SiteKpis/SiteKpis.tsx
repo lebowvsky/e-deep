@@ -4,8 +4,8 @@ import {
   formatMeasure,
   formatMonthYear,
   splitMinutes,
-} from '@/shared/lib/format';
-import type { SiteStats } from '@/shared/model/site';
+} from '@e-deep/client/format';
+import type { SiteStats } from '@e-deep/client/model';
 import { KpiCard } from '@/shared/ui/KpiCard';
 import styles from './SiteKpis.module.scss';
 

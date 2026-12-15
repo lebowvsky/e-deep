@@ -1,6 +1,6 @@
 // Dive form — values ↔ the input of `saveDive` (and the gas mix in both directions).
 import type { DiveWriteBuddy, DiveWriteSite, GasMix } from '@e-deep/shared';
-import { formatNumberInputValue } from '@/shared/lib/format';
+import { formatNumberInputValue } from '@e-deep/client/format';
 import { parseNumberInput } from '@/shared/lib/numberInput';
 import type { SaveDiveInput } from '../api/saveDive';
 import { AIR_O2_PERCENT, type DiveFormValues, type GasChoice } from './model';

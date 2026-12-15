@@ -1,16 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { DASHBOARD_QUERY_KEY } from '@/shared/dashboard/dashboardApi';
-import { DIVES_QUERY_KEY } from '@/shared/diveLog/diveLogApi';
-import type { Site, SiteDraft, SiteEntry, SiteOrigin } from '@/shared/model/site';
-import { sitesKeys } from '../api/queryKeys';
+import { dashboardKeys, divesKeys, sitesKeys } from '@e-deep/client/contracts';
+import type { Site, SiteDraft, SiteEntry, SiteOrigin } from '@e-deep/client/model';
 import {
   createSite,
   deleteSite,
   mergeSites,
   updateSite,
   type DeleteSiteResult,
-} from '../lib/siteCommands';
+} from '@e-deep/client/sites';
 import { useSitesRepository } from '../repository/useSitesRepository';
 
 export interface SiteCommands {
@@ -27,7 +25,7 @@ const CREATION_KEYS = [sitesKeys.all];
  * A site renamed, completed, merged or deleted changes the dives that name it (log and details)
  * and the dashboard (sites, last dive).
  */
-const WRITE_KEYS = [sitesKeys.all, DIVES_QUERY_KEY, DASHBOARD_QUERY_KEY];
+const WRITE_KEYS = [sitesKeys.all, divesKeys.all, dashboardKeys.all];
 
 /**
  * The writes on the sites, through the injected repository; each one refreshes what it changes,

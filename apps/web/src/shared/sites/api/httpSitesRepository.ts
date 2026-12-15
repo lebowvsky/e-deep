@@ -6,8 +6,13 @@
 // of this one; it rejects like any other failure.
 import type { SiteCreateRequest, SiteMergeRequest } from '@e-deep/shared';
 import { ApiError, type ApiClient } from '@e-deep/client/http';
-import type { SitesRepository } from '../repository/sitesRepository';
-import { isSiteListResponse, isSiteResponse, toSite, toSiteWriteRequest } from './siteContract';
+import type { SitesRepository } from '@e-deep/client/sites';
+import {
+  isSiteListResponse,
+  isSiteResponse,
+  toSite,
+  toSiteWriteRequest,
+} from '@e-deep/client/contracts';
 
 const SITES_PATH = 'sites';
 const sitePath = (id: string) => `${SITES_PATH}/${encodeURIComponent(id)}`;

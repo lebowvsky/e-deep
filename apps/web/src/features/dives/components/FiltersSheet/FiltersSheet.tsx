@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatDiveCount } from '@/shared/lib/format';
+import { formatDiveCount } from '@e-deep/client/format';
 import { Button } from '@/shared/ui/Button';
 import { Sheet } from '@/shared/ui/Sheet';
-import { withoutFilters } from '../../lib/query';
-import type { DivesFacets, DivesQuery } from '../../types';
+import { withoutFilters } from '@e-deep/client/dives';
+import type { DivesFacets, DivesQuery } from '@e-deep/client/dives';
 import { FilterSection, type FilterSectionKey } from '../FilterSection';
 import styles from './FiltersSheet.module.scss';
 

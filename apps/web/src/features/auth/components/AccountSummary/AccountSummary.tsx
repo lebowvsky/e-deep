@@ -1,5 +1,5 @@
 import type { MeResponse } from '@e-deep/shared';
-import { formatDiverLevel, formatFullName } from '@/shared/lib/format';
+import { formatDiverLevel, formatFullName } from '@e-deep/client/format';
 import { SettingsSection } from '../SettingsSection';
 import styles from './AccountSummary.module.scss';
 

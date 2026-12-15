@@ -1,9 +1,9 @@
 // Dive form — the values of a dive proposed by a connection (`/dives/new?share=`, D80): the event
 // and the dive team of the sender, the diver's own measures left to enter.
 import type { BuddyListItem, SharePrefill } from '@e-deep/shared';
-import { formatNumberInputValue } from '@/shared/lib/format';
-import { toGeoPoint } from '@/shared/model/geo';
-import { findMatchingSite, type MatchableSite } from '@/shared/sites/lib/findMatchingSite';
+import { formatNumberInputValue } from '@e-deep/client/format';
+import { toGeoPoint } from '@e-deep/client/model';
+import { findMatchingSite, type MatchableSite } from '@e-deep/client/sites';
 import {
   emptyDiveFormValues,
   type DiveFormValues,

@@ -4,8 +4,15 @@ import { Avatar } from '@/shared/ui/Avatar';
 import { Chip } from '@/shared/ui/Chip';
 import { Overline } from '@/shared/ui/Overline';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
-import { depthRangeLabel, GAS_FAMILY_LABELS, periodOptions } from '../../lib/labels';
-import { DEPTH_SCALE_MAX, GAS_FAMILIES, type DivesFacets, type DivesQuery } from '../../types';
+import {
+  depthRangeLabel,
+  GAS_FAMILY_LABELS,
+  periodOptions,
+  DEPTH_SCALE_MAX,
+  GAS_FAMILIES,
+  type DivesFacets,
+  type DivesQuery,
+} from '@e-deep/client/dives';
 import styles from './FilterSection.module.scss';
 
 export type FilterSectionKey = 'period' | 'regions' | 'depth' | 'gases' | 'with';

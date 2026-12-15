@@ -1,12 +1,16 @@
 import { memo } from 'react';
-import { formatMeasure } from '@/shared/lib/format';
+import { formatMeasure } from '@e-deep/client/format';
 import { FormField } from '@/shared/ui/FormField';
 import { NumberInput } from '@/shared/ui/NumberInput';
 import { SegmentedControl, type SegmentedOption } from '@/shared/ui/SegmentedControl';
 import { consumedBarOf } from '../../../form/derived';
 import { AIR_O2_PERCENT, type GasChoice } from '../../../form/model';
-import { SUIT_TYPE_LABELS, TANK_MATERIAL_LABELS } from '../../../lib/labels';
-import { SUIT_TYPES, TANK_MATERIALS } from '../../../lib/unions';
+import {
+  SUIT_TYPE_LABELS,
+  TANK_MATERIAL_LABELS,
+  SUIT_TYPES,
+  TANK_MATERIALS,
+} from '@e-deep/client/dives';
 import {
   choiceOptions,
   fieldBinder,

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { layout } from '@/design/tokens';
 import { cx } from '@/shared/lib/classNames';
-import { SITE_TYPES, type SiteEntry, type SiteType } from '@/shared/model/site';
-import { SITE_TYPE_LABELS } from '@/shared/sites/lib/labels';
+import { SITE_TYPES, type SiteEntry, type SiteType } from '@e-deep/client/model';
+import { SITE_TYPE_LABELS } from '@e-deep/client/sites';
 import { Select, type SelectOption } from '@/shared/ui/Select';
 import { TextInput } from '@/shared/ui/TextInput';
 import {

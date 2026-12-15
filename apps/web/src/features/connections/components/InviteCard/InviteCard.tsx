@@ -2,7 +2,7 @@ import type { BuddyListItem, DiverCard } from '@e-deep/shared';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { avatarColorOf } from '@/shared/lib/avatarColor';
 import { cx } from '@/shared/lib/classNames';
-import { formatFullName, formatInitials, formatInstantMonthYear } from '@/shared/lib/format';
+import { formatFullName, formatInitials, formatInstantMonthYear } from '@e-deep/client/format';
 import { Avatar } from '@/shared/ui/Avatar';
 import { Button, ButtonLink } from '@/shared/ui/Button';
 import { Icon, type IconName } from '@/shared/ui/Icon';

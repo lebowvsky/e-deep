@@ -4,7 +4,7 @@ import {
   formatHeaderDate,
   formatUtcOffset,
   formatSinceLastDive,
-} from '@/shared/lib/format';
+} from '@e-deep/client/format';
 import { NotificationsBell } from '@/shared/notifications/components/NotificationsBell';
 import { ButtonLink } from '@/shared/ui/Button';
 import { IconLink } from '@/shared/ui/IconButton';

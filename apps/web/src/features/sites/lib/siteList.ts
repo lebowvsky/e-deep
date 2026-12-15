@@ -1,8 +1,8 @@
 // The list of the map page: search, filters, sort, and the counters of the header and chips.
-import type { SiteEntry, SiteType, SiteZone } from '@/shared/model/site';
+import type { SiteEntry, SiteType, SiteZone } from '@e-deep/client/model';
 import type { MapSite } from '@/shared/ui/MapView';
-import { SITE_ZONES } from '@/shared/model/site';
-import { searchSites } from '@/shared/sites/lib/searchSites';
+import { SITE_ZONES } from '@e-deep/client/model';
+import { searchSites } from '@e-deep/client/sites';
 
 export const SITE_SORTS = ['dives', 'name', 'last', 'depth'] as const;
 export type SiteSort = (typeof SITE_SORTS)[number];

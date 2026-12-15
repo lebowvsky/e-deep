@@ -2,7 +2,7 @@ import type { CertificationLevelOption, HealthPolicyVersion } from '@e-deep/shar
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { formatDiverLevel } from '@/shared/lib/format';
+import { formatDiverLevel } from '@e-deep/client/format';
 import { meQueryOptions } from '@/shared/session/api/meApi';
 import {
   bannerMessage,

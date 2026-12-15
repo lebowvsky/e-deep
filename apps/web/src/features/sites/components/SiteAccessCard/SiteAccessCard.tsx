@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import type { Site } from '@/shared/model/site';
+import type { Site } from '@e-deep/client/model';
 import { editHrefOf } from '../../lib/labels';
 import styles from './SiteAccessCard.module.scss';
 

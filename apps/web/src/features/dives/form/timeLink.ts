@@ -3,7 +3,7 @@
 // Changing the exit recomputes the duration; changing the duration recomputes the exit. Going past
 // midnight is only allowed for a night dive: otherwise the link refuses (returns `null`) and the
 // validation reports the exit.
-import { formatClockValue } from '@/shared/lib/format';
+import { formatClockValue } from '@e-deep/client/format';
 
 const MINUTES_PER_DAY = 1440;
 const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/;

@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, type ComponentProps } from 'react';
 import { cx } from '@/shared/lib/classNames';
-import { formatCharacterCount } from '@/shared/lib/format';
+import { formatCharacterCount } from '@e-deep/client/format';
 import { fieldBoxState, fieldControlProps, useFormField } from '@/shared/ui/FormField';
 import styles from './Textarea.module.scss';
 

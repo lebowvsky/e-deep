@@ -1,5 +1,5 @@
 import type { BuddyListItem, ConnectionView } from '@e-deep/shared';
-import { formatDiveCount, formatInstantMonthYear } from '@/shared/lib/format';
+import { formatDiveCount, formatInstantMonthYear } from '@e-deep/client/format';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Icon } from '@/shared/ui/Icon';

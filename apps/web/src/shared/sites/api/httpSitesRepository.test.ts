@@ -2,9 +2,9 @@ import type { SiteResponse } from '@e-deep/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@e-deep/client/http';
 import { createBrowserApiClient } from '@/shared/lib/browserApiClient';
-import type { SiteDraft } from '@/shared/model/site';
+import type { SiteDraft } from '@e-deep/client/model';
 import { createHttpSitesRepository } from './httpSitesRepository';
-import { isSiteResponse, splitPlaceLabel, toSite } from './siteContract';
+import { isSiteResponse, splitPlaceLabel, toSite } from '@e-deep/client/contracts';
 
 const RESPONSE: SiteResponse = {
   id: 's01',

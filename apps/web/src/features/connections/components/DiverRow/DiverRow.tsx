@@ -2,7 +2,7 @@ import type { DiverCard } from '@e-deep/shared';
 import type { ReactNode } from 'react';
 import { avatarColorOf } from '@/shared/lib/avatarColor';
 import { cx } from '@/shared/lib/classNames';
-import { formatInitials } from '@/shared/lib/format';
+import { formatInitials } from '@e-deep/client/format';
 import { Avatar } from '@/shared/ui/Avatar';
 import { diverName } from '../../lib/contacts';
 import styles from './DiverRow.module.scss';

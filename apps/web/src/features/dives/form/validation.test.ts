@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCharacterCount } from '@/shared/lib/format';
+import { formatCharacterCount } from '@e-deep/client/format';
 import { CONTEXT, validValues } from '../mocks/diveFormFixture';
 import type { DiveFormField, DiveFormValues } from './model';
 import {

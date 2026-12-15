@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { formatCountdown } from '@/shared/lib/format';
+import { formatCountdown } from '@e-deep/client/format';
 import { Button } from '@/shared/ui/Button';
 import styles from './AuthSubmitButton.module.scss';
 

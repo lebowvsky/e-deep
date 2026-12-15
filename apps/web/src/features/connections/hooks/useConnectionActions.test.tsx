@@ -4,7 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { BUDDIES_QUERY_KEY } from '@/shared/buddies/api/buddiesApi';
-import { DIVE_LOG_QUERY_KEY } from '@/shared/diveLog/diveLogApi';
+import { divesKeys } from '@e-deep/client/contracts';
 import type { ApiClient } from '@e-deep/client/http';
 import { ApiClientContext } from '@/shared/lib/apiClientContext';
 import { NOTIFICATIONS_COUNT_QUERY_KEY } from '@/shared/notifications/queryKeys';
@@ -30,7 +30,7 @@ function setup(client: ApiClient) {
   queryClient.setQueryData(connectionsKeys.blocks(), { blocked: MOCK_BLOCKED });
   queryClient.setQueryData(NOTIFICATIONS_COUNT_QUERY_KEY, { proposals: 0, connectionRequests: 1 });
   queryClient.setQueryData(BUDDIES_QUERY_KEY, { buddies: MOCK_BUDDIES });
-  queryClient.setQueryData(DIVE_LOG_QUERY_KEY, { dives: [] });
+  queryClient.setQueryData(divesKeys.log(), { dives: [] });
   queryClient.setQueryData(sessionKeys.me(), ME_FIXTURE);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <ApiClientContext value={client}>
@@ -72,7 +72,7 @@ describe('useConnectionActions', () => {
       connectionsKeys.list(),
       NOTIFICATIONS_COUNT_QUERY_KEY,
       BUDDIES_QUERY_KEY,
-      DIVE_LOG_QUERY_KEY,
+      divesKeys.log(),
     ]) {
       expect(isStale(key)).toBe(true);
     }
@@ -89,7 +89,7 @@ describe('useConnectionActions', () => {
     expect(postNoContent).toHaveBeenCalledWith('blocks', { diverId: 'd-em' });
     expect(isStale(connectionsKeys.blocks())).toBe(true);
     expect(isStale(NOTIFICATIONS_COUNT_QUERY_KEY)).toBe(true);
-    expect(isStale(DIVE_LOG_QUERY_KEY)).toBe(true);
+    expect(isStale(divesKeys.log())).toBe(true);
   });
 
   it('refreshes the contacts and the dive log after a link, not the bell', async () => {
@@ -105,7 +105,7 @@ describe('useConnectionActions', () => {
       expect.any(Function),
     );
     expect(isStale(BUDDIES_QUERY_KEY)).toBe(true);
-    expect(isStale(DIVE_LOG_QUERY_KEY)).toBe(true);
+    expect(isStale(divesKeys.log())).toBe(true);
     expect(isStale(connectionsKeys.list())).toBe(true);
     expect(isStale(NOTIFICATIONS_COUNT_QUERY_KEY)).toBe(false);
   });

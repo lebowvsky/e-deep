@@ -3,9 +3,9 @@
 // the site. Tests only: never imported by the application code.
 import type { DiveSummary, SiteResponse } from '@e-deep/shared';
 import { ApiError } from '@e-deep/client/http';
-import type { Site } from '@/shared/model/site';
-import { toSite, toSiteWriteRequest } from '../api/siteContract';
-import type { SitesRepository } from '../repository/sitesRepository';
+import type { Site } from '@e-deep/client/model';
+import { toSite, toSiteWriteRequest } from '@e-deep/client/contracts';
+import type { SitesRepository } from '@e-deep/client/sites';
 import { completeSiteRecord, toDiveSiteRef, toSiteRecord } from './siteRecords';
 
 /**

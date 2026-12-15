@@ -1,6 +1,6 @@
-import { capitalize, formatHoursMinutes, formatMonthYear } from '@/shared/lib/format';
-import { groupByMonth, isGroupedByMonth } from '../../lib/groupByMonth';
-import type { DivesSort, DivesSummary, LoggedDive } from '../../types';
+import { capitalize, formatHoursMinutes, formatMonthYear } from '@e-deep/client/format';
+import { groupByMonth, isGroupedByMonth } from '@e-deep/client/dives';
+import type { DivesSort, DivesSummary, LoggedDive } from '@e-deep/client/dives';
 import { DiveCard } from '../DiveCard';
 import styles from './DiveCardList.module.scss';
 

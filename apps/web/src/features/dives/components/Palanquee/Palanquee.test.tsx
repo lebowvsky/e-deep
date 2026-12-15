@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { BUDDIES, SELF } from '../../mocks/roster';
+import { BUDDIES, SELF } from '@e-deep/client/testing';
 import { Palanquee } from './Palanquee';
 
 const { LB, TN, EM, RP, CL } = BUDDIES;

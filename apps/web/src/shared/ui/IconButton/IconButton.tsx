@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { Link, type LinkProps } from 'react-router';
 import { cx } from '@/shared/lib/classNames';
-import { formatBadgeCount } from '@/shared/lib/format';
+import { formatBadgeCount } from '@e-deep/client/format';
 import { Icon, type IconName, type IconSize } from '@/shared/ui/Icon';
 import styles from './IconButton.module.scss';
 

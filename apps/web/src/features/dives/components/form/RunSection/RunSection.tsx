@@ -1,5 +1,5 @@
 import { memo, useId, useRef } from 'react';
-import { formatInterval } from '@/shared/lib/format';
+import { formatInterval } from '@e-deep/client/format';
 import { Button } from '@/shared/ui/Button';
 import { FormField } from '@/shared/ui/FormField';
 import { Icon } from '@/shared/ui/Icon';

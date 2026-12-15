@@ -4,8 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dashboardKeys } from '@/features/dashboard/api/queryKeys';
-import { divesKeys } from '@/features/dives/api/queryKeys';
+import { dashboardKeys, divesKeys } from '@e-deep/client/contracts';
 import { mockFilledDiveDetail } from '@/features/dives/mocks/diveDetailResponse';
 import { mockDiveLogResponse } from '@/features/dives/mocks/diveLogResponse';
 import { createFakeDiveApi, type FakeDiveApiRequest } from '@/features/dives/mocks/fakeDiveApi';

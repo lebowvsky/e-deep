@@ -1,5 +1,5 @@
 import { avatarPalette } from '@/design/tokens';
-import { hashOf } from '@/shared/lib/hash';
+import { hashOf } from '@e-deep/client/format';
 
 /**
  * Buddy colours are not stored: one is derived from the id, among the avatar palette (a stable

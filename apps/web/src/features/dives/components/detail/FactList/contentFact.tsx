@@ -1,5 +1,4 @@
-import type { FactContent } from '../../../lib/diveFacts';
-import type { MissingLabel } from '../../../lib/labels';
+import type { FactContent, MissingLabel } from '@e-deep/client/dives';
 import { Quantity } from '../../Quantity';
 import type { Fact } from './FactList';
 

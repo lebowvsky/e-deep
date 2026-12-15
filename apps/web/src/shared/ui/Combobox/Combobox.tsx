@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cx } from '@/shared/lib/classNames';
-import { findTextMatch, foldText, isSameText, matchesText } from '@/shared/lib/textMatch';
+import { findTextMatch, foldText, isSameText, matchesText } from '@e-deep/client/format';
 import { useFormField } from '@/shared/ui/FormField';
 import { Icon, type IconName } from '@/shared/ui/Icon';
 import { TextInput } from '@/shared/ui/TextInput';

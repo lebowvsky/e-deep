@@ -1,5 +1,5 @@
 import type { ShareSummary } from '@e-deep/shared';
-import { formatFullName } from '@/shared/lib/format';
+import { formatFullName } from '@e-deep/client/format';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { ignoreDescription } from '../../lib/shareCard';
 

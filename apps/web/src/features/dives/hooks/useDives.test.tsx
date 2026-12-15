@@ -7,10 +7,10 @@ import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { ApiClientContext } from '@/shared/lib/apiClientContext';
 import { createQueryClient } from '@/shared/lib/queryClient';
 import { TestProviders } from '@/test/TestProviders';
-import { divesKeys } from '../api/queryKeys';
-import { DEFAULT_QUERY } from '../lib/query';
+import { divesKeys } from '@e-deep/client/contracts';
+import { DEFAULT_QUERY } from '@e-deep/client/dives';
 import { mockDiveLogResponse, mockOwner } from '../mocks/diveLogResponse';
-import type { DivesQuery, DivesState } from '../types';
+import type { DivesQuery, DivesState } from '@e-deep/client/dives';
 import { useDives } from './useDives';
 import { createFakeApiClient } from '@e-deep/client/testing';
 

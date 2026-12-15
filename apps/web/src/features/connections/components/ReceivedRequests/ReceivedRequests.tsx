@@ -1,5 +1,5 @@
 import type { ConnectionView } from '@e-deep/shared';
-import { formatDaysAgo } from '@/shared/lib/format';
+import { formatDaysAgo } from '@e-deep/client/format';
 import { Button } from '@/shared/ui/Button';
 import { DiverRow } from '../DiverRow';
 import { SectionCard } from '../SectionCard';

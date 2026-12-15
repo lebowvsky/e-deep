@@ -6,10 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOCK_SHARES } from '@/features/shares/mocks/shares';
 import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { createMemorySitesRepository } from '@/shared/sites/mocks/memorySitesRepository';
-import { MOCK_SITES } from '@/shared/sites/mocks/sites';
+import { MOCK_SITES, answerWith, createFakeApiClient } from '@e-deep/client/testing';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { createTestAppRouter } from '@/test/appRouter';
-import { answerWith, createFakeApiClient } from '@e-deep/client/testing';
 import { TestProviders } from '@/test/TestProviders';
 
 /**

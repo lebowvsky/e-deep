@@ -1,5 +1,5 @@
 import { use } from 'react';
-import type { SitesRepository } from './sitesRepository';
+import type { SitesRepository } from '@e-deep/client/sites';
 import { SitesRepositoryContext } from './sitesRepositoryContext';
 
 export function useSitesRepository(): SitesRepository {

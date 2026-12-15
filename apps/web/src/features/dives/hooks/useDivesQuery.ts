@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import { parseDivesQuery, serializeDivesQuery, updateDivesQuery } from '../lib/query';
-import type { DivesQuery } from '../types';
+import { parseDivesQuery, serializeDivesQuery } from '../lib/divesSearchParams';
+import { updateDivesQuery } from '@e-deep/client/dives';
+import type { DivesQuery } from '@e-deep/client/dives';
 
 export interface UpdateOptions {
   /**

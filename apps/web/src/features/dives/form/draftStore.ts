@@ -18,16 +18,15 @@ import {
   isRecord,
   isString,
 } from '@e-deep/client/guards';
-import { SITE_TYPES } from '@/shared/model/site';
 import {
+  SITE_TYPES,
   CURRENT_STRENGTHS,
   ENTRY_TYPES,
   SEA_STATES,
-  SUIT_TYPES,
-  TANK_MATERIALS,
   TIMES_OF_DAY,
   WEATHERS,
-} from '../lib/unions';
+} from '@e-deep/client/model';
+import { SUIT_TYPES, TANK_MATERIALS } from '@e-deep/client/dives';
 import type { DiveFormIds } from './convert';
 import { draftStorageKeys, KEY_PREFIX, readEpoch, safeLocalStorage } from './draftPurge';
 import type { DiveFormValues } from './model';

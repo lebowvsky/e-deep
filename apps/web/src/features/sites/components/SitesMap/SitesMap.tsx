@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { cx } from '@/shared/lib/classNames';
-import type { SiteEntry, SiteZone } from '@/shared/model/site';
+import type { SiteEntry, SiteZone } from '@e-deep/client/model';
 import { Button } from '@/shared/ui/Button';
 import { MapView, type MapPick, type MapViewHandle, type MapViewport } from '@/shared/ui/MapView';
 import { useToast } from '@/shared/ui/Toast';

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { cx } from '@/shared/lib/classNames';
-import { DEPTH_SCALE_MAX } from '../../types';
+import { DEPTH_SCALE_MAX } from '@e-deep/client/dives';
 import styles from './DepthBar.module.scss';
 
 export interface DepthBarProps {

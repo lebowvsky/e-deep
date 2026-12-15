@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { Icon } from '@/shared/ui/Icon';
 import type { DiveDetailLinkState } from '../../../lib/backLink';
-import type { DiveLogInsights } from '../../../types';
+import type { DiveLogInsights } from '@e-deep/client/dives';
 import { DivePager } from '../DivePager';
 import styles from './DiveDetailNav.module.scss';
 

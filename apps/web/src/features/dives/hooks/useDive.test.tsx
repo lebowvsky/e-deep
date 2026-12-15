@@ -9,7 +9,7 @@ import { createQueryClient } from '@/shared/lib/queryClient';
 import { TestProviders } from '@/test/TestProviders';
 import { mockDiveDetail } from '../mocks/diveDetailResponse';
 import { mockDiveLogResponse, mockOwner } from '../mocks/diveLogResponse';
-import type { DiveDetailState } from '../types';
+import type { DiveDetailState } from '@e-deep/client/dives';
 import { useDive } from './useDive';
 import { createFakeApiClient } from '@e-deep/client/testing';
 

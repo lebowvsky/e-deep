@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { cx } from '@/shared/lib/classNames';
 import { Icon } from '@/shared/ui/Icon';
 import { diveDetailPath, type DiveDetailLinkState } from '../../../lib/backLink';
-import type { DiveNeighbour } from '../../../types';
+import type { DiveNeighbour } from '@e-deep/client/dives';
 import styles from './DivePager.module.scss';
 
 export interface DivePagerProps {

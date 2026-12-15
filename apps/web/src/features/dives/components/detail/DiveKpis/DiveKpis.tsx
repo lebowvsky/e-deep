@@ -1,8 +1,7 @@
-import { formatMeasure } from '@/shared/lib/format';
+import { formatMeasure, formatExitTime } from '@e-deep/client/format';
 import { KpiCard } from '@/shared/ui/KpiCard';
-import { surfaceCaption } from '../../../lib/diveFacts';
-import { formatExitTime } from '../../../lib/diveTime';
-import type { DiveDetailView } from '../../../types';
+import { surfaceCaption } from '@e-deep/client/dives';
+import type { DiveDetailView } from '@e-deep/client/dives';
 import styles from './DiveKpis.module.scss';
 
 export interface DiveKpisProps {

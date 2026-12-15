@@ -1,6 +1,6 @@
 import { cx } from '@/shared/lib/classNames';
-import { formatDiveDayMonth, formatMeasure } from '@/shared/lib/format';
-import type { SiteEntry } from '@/shared/model/site';
+import { formatDiveDayMonth, formatMeasure } from '@e-deep/client/format';
+import type { SiteEntry } from '@e-deep/client/model';
 import { siteHrefOf } from '@/shared/sites/lib/siteHref';
 import { Button } from '@/shared/ui/Button';
 import { IconLink } from '@/shared/ui/IconButton';

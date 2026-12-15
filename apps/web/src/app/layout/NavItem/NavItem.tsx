@@ -1,6 +1,6 @@
 import { Link, matchPath, useLocation } from 'react-router';
 import { cx } from '@/shared/lib/classNames';
-import { formatBadgeCount } from '@/shared/lib/format';
+import { formatBadgeCount } from '@e-deep/client/format';
 import { Icon } from '@/shared/ui/Icon';
 import type { NavEntry } from '../navigation';
 import styles from './NavItem.module.scss';

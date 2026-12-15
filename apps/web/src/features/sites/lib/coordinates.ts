@@ -1,6 +1,6 @@
 // Coordinates typed or pasted in the site panel: decimal degrees (4 decimals shown), or a pasted
 // pair, decimal (« 42.5794, 8.7262 ») or in degrees and minutes (« 42°34.76'N 8°43.57'E »).
-import type { GeoPoint } from '@/shared/model/geo';
+import type { GeoPoint } from '@e-deep/client/model';
 
 export type CoordinateAxis = 'latitude' | 'longitude';
 

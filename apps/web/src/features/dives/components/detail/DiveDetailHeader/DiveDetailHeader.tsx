@@ -1,11 +1,16 @@
 import type { EntryType } from '@e-deep/shared';
 import type { ReactNode } from 'react';
-import { formatFullName, placeLabel } from '@/shared/lib/format';
+import {
+  formatFullName,
+  placeLabel,
+  formatDiveLongDate,
+  formatImmersionTime,
+} from '@e-deep/client/format';
 import { Badge } from '@/shared/ui/Badge';
 import { Icon } from '@/shared/ui/Icon';
-import { formatDiveLongDate, formatImmersionTime } from '../../../lib/diveTime';
-import { ENTRY_TYPE_LABELS, gasMixShort } from '../../../lib/labels';
-import type { DiveSharedBy, LoggedDive } from '../../../types';
+import { ENTRY_TYPE_LABELS } from '@e-deep/client/model';
+import { gasMixShort } from '@e-deep/client/dives';
+import type { DiveSharedBy, LoggedDive } from '@e-deep/client/dives';
 import styles from './DiveDetailHeader.module.scss';
 
 export interface DiveDetailHeaderProps {

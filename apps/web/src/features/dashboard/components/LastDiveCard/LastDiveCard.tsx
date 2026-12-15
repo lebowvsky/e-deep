@@ -4,8 +4,8 @@ import {
   formatDiveDate,
   formatNameList,
   formatShortName,
-} from '@/shared/lib/format';
-import { othersInTeam } from '@/shared/model/dive';
+} from '@e-deep/client/format';
+import { othersInTeam } from '@e-deep/client/model';
 import { Avatar } from '@/shared/ui/Avatar';
 import { Badge } from '@/shared/ui/Badge';
 import { Overline } from '@/shared/ui/Overline';

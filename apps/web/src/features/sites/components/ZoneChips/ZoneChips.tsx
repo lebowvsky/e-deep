@@ -1,6 +1,6 @@
 import { useRef, type KeyboardEvent } from 'react';
 import { cx } from '@/shared/lib/classNames';
-import type { SiteZone } from '@/shared/model/site';
+import type { SiteZone } from '@e-deep/client/model';
 import { ZONE_LABELS } from '../../lib/siteList';
 import styles from './ZoneChips.module.scss';
 

@@ -2,7 +2,7 @@
 // server of the round trips): the rules of the API on its records, in one place.
 // Tests only: never imported by the application code.
 import type { DiveSiteRef, SiteResponse } from '@e-deep/shared';
-import type { Site } from '@/shared/model/site';
+import type { Site } from '@e-deep/client/model';
 
 /** The record of `site`, as `GET /api/sites` would serve it. */
 export function toSiteRecord(site: Site): SiteResponse {

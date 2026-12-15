@@ -2,10 +2,9 @@
 //
 // The log summary carries sites, dive teams, numbers and times; it has neither the dive centres nor
 // the species (detail-only fields): those suggestion lists stay empty until the API serves them.
-import type { DiveMember } from '@/shared/model/dive';
-import type { SiteEntry } from '@/shared/model/site';
-import { computeFacets } from '../lib/selectDives';
-import type { LoggedDive } from '../types';
+import type { DiveMember, SiteEntry } from '@e-deep/client/model';
+import { computeFacets } from '@e-deep/client/dives';
+import type { LoggedDive } from '@e-deep/client/dives';
 import { startedAtOf, type DiveFormTarget } from './convert';
 import type { DiveFormValues } from './model';
 import { parseClock } from './timeLink';

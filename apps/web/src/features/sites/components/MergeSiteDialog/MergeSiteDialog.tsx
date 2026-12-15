@@ -1,7 +1,7 @@
 import { useState, useTransition } from 'react';
-import { formatDiveCount } from '@/shared/lib/format';
-import type { Site, SiteEntry } from '@/shared/model/site';
-import { searchSites } from '@/shared/sites/lib/searchSites';
+import { formatDiveCount } from '@e-deep/client/format';
+import type { Site, SiteEntry } from '@e-deep/client/model';
+import { searchSites } from '@e-deep/client/sites';
 import { Combobox, type ComboboxOption } from '@/shared/ui/Combobox';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { FormField } from '@/shared/ui/FormField';

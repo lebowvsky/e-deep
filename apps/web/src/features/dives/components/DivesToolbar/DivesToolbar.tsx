@@ -1,11 +1,10 @@
-import { formatHoursMinutes } from '@/shared/lib/format';
+import { formatHoursMinutes } from '@e-deep/client/format';
 import { Chip } from '@/shared/ui/Chip';
 import { Icon } from '@/shared/ui/Icon';
 import { Popover } from '@/shared/ui/Popover';
 import { Select } from '@/shared/ui/Select';
-import { activeFilterKeys } from '../../lib/query';
-import { FILTER_TITLES, SORT_OPTIONS } from '../../lib/labels';
-import type { DivesFacets, DivesQuery, DivesSummary } from '../../types';
+import { activeFilterKeys, FILTER_TITLES, SORT_OPTIONS } from '@e-deep/client/dives';
+import type { DivesFacets, DivesQuery, DivesSummary } from '@e-deep/client/dives';
 import { FilterButton } from '../FilterButton';
 import { FilterSection, type FilterChange, type FilterSectionKey } from '../FilterSection';
 import { SearchField } from '../SearchField';

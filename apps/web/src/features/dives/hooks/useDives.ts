@@ -4,8 +4,8 @@ import { useSearchParams } from 'react-router';
 import { diveLogQueryOptions } from '@/shared/diveLog/diveLogApi';
 import { useApiClient } from '@/shared/hooks/useApiClient';
 import { toDiveLog, type DiveLogOwner } from '../api/divesApi';
-import { computeFacets, describeLog, filterDives, selectDives } from '../lib/selectDives';
-import type { DivesQuery, DivesState } from '../types';
+import { computeFacets, describeLog, filterDives, selectDives } from '@e-deep/client/dives';
+import type { DivesQuery, DivesState } from '@e-deep/client/dives';
 
 const FORCED_STATES = ['loading', 'empty', 'error'] as const;
 type ForcedState = (typeof FORCED_STATES)[number];

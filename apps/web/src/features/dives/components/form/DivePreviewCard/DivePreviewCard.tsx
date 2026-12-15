@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { formatMeasure } from '@/shared/lib/format';
+import { formatMeasure } from '@e-deep/client/format';
 import { Card } from '@/shared/ui/Card';
 import { Measure } from '@/shared/ui/Measure';
 import { Overline } from '@/shared/ui/Overline';

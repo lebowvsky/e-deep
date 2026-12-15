@@ -1,7 +1,13 @@
 import type { GasMix } from '@e-deep/shared';
-import { gasFact, pressureFact, suitFact, tankFact, weightFact } from '../../../lib/diveFacts';
-import { MISSING_LABELS } from '../../../lib/labels';
-import type { DiveEquipment } from '../../../types';
+import {
+  gasFact,
+  pressureFact,
+  suitFact,
+  tankFact,
+  weightFact,
+  MISSING_LABELS,
+} from '@e-deep/client/dives';
+import type { DiveEquipment } from '@e-deep/client/dives';
 import { DetailSection } from '../DetailSection';
 import { contentFact, FactList } from '../FactList';
 

@@ -2,15 +2,13 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_QUERY } from '@/features/dives/lib/query';
-import { selectDives } from '@/features/dives/lib/selectDives';
+import { DEFAULT_QUERY, selectDives } from '@e-deep/client/dives';
 import { mockDiveLogResponse } from '@/features/dives/mocks/diveLogResponse';
-import { mockDives } from '@/features/dives/mocks/dives';
+import { mockDives, createFakeApiClient } from '@e-deep/client/testing';
 import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { TestProviders } from '@/test/TestProviders';
 import { DivesPage } from './DivesPage';
-import { createFakeApiClient } from '@e-deep/client/testing';
 
 function Location() {
   const { search } = useLocation();

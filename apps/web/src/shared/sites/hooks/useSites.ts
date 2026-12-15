@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { diveLogQueryOptions } from '@/shared/diveLog/diveLogApi';
 import { useApiClient } from '@/shared/hooks/useApiClient';
-import type { SiteEntry } from '@/shared/model/site';
+import type { SiteEntry } from '@e-deep/client/model';
 import { buildSiteCatalogue } from '../lib/siteCatalogue';
 import { useSiteList } from './useSiteList';
 

@@ -1,10 +1,9 @@
 import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from 'react';
 import { breakpoint } from '@/design/tokens';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
-import { formatDiveCount } from '@/shared/lib/format';
-import type { SiteDraft, SiteType } from '@/shared/model/site';
-import { SITE_TYPE_LABELS } from '@/shared/sites/lib/labels';
-import { searchSites } from '@/shared/sites/lib/searchSites';
+import { formatDiveCount } from '@e-deep/client/format';
+import type { SiteDraft, SiteType } from '@e-deep/client/model';
+import { SITE_TYPE_LABELS, searchSites } from '@e-deep/client/sites';
 import { Button } from '@/shared/ui/Button';
 import { Chip } from '@/shared/ui/Chip';
 import { Combobox, type ComboboxOption } from '@/shared/ui/Combobox';

@@ -1,7 +1,7 @@
 // DiveLog — Mock dashboard data (mirrors the mockups 1:1).
 // Same shape as the future GET /api/dashboard: swap the data source, keep the types.
 import type { Buddy, DashboardPayload, DashboardState, User } from '@/features/dashboard/types';
-import type { DiveMember } from '@/shared/model/dive';
+import type { DiveMember } from '@e-deep/client/model';
 
 export const mockUser: User = {
   id: 'u1',

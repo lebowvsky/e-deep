@@ -1,8 +1,8 @@
 import { Link } from 'react-router';
-import { formatDiveCount, formatMeasure } from '@/shared/lib/format';
+import { formatDiveCount, formatMeasure } from '@e-deep/client/format';
 import { siteHrefOf } from '@/shared/sites/lib/siteHref';
 import { ButtonLink } from '@/shared/ui/Button';
-import type { DiveDetailView, DiveLogInsights } from '../../../types';
+import type { DiveDetailView, DiveLogInsights } from '@e-deep/client/dives';
 import { Quantity } from '../../Quantity';
 import { DetailSection } from '../DetailSection';
 import { FactList } from '../FactList';

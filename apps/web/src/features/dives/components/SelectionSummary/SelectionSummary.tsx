@@ -1,6 +1,6 @@
-import { formatOneDecimal, splitMinutes } from '@/shared/lib/format';
+import { formatOneDecimal, splitMinutes } from '@e-deep/client/format';
 import { Overline } from '@/shared/ui/Overline';
-import type { DivesSummary } from '../../types';
+import type { DivesSummary } from '@e-deep/client/dives';
 import { Quantity } from '../Quantity';
 import styles from './SelectionSummary.module.scss';
 

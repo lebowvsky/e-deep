@@ -1,5 +1,5 @@
 import type { ShareSummary } from '@e-deep/shared';
-import type { MatchableSite } from '@/shared/sites/lib/findMatchingSite';
+import type { MatchableSite } from '@e-deep/client/sites';
 
 export interface NotificationsData {
   /** Pending proposals, newest first. */

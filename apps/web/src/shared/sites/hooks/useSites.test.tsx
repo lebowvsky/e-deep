@@ -3,16 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { DASHBOARD_QUERY_KEY } from '@/shared/dashboard/dashboardApi';
-import { DIVE_LOG_QUERY_KEY } from '@/shared/diveLog/diveLogApi';
+import { dashboardKeys, divesKeys, sitesKeys } from '@e-deep/client/contracts';
 import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { ApiClientContext } from '@/shared/lib/apiClientContext';
-import { createFakeApiClient } from '@e-deep/client/testing';
+import { createFakeApiClient, MOCK_SITES } from '@e-deep/client/testing';
 import { TestProviders } from '@/test/TestProviders';
-import { sitesKeys } from '../api/queryKeys';
 import { createMemorySitesRepository } from '../mocks/memorySitesRepository';
-import { MOCK_SITES } from '../mocks/sites';
-import type { SitesRepository } from '../repository/sitesRepository';
+import type { SitesRepository } from '@e-deep/client/sites';
 import { SitesRepositoryContext } from '../repository/sitesRepositoryContext';
 import { useSiteCommands } from './useSiteCommands';
 import { useSites, type SitesState } from './useSites';
@@ -120,8 +117,8 @@ describe('useSites', () => {
 describe('useSiteCommands', () => {
   function renderCommands() {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    queryClient.setQueryData(DASHBOARD_QUERY_KEY, { cached: true });
-    queryClient.setQueryData(DIVE_LOG_QUERY_KEY, LOG);
+    queryClient.setQueryData(dashboardKeys.all, { cached: true });
+    queryClient.setQueryData(divesKeys.log(), LOG);
     queryClient.setQueryData(sitesKeys.list(), []);
     const repository = createMemorySitesRepository({ sites: SITES, log: { dives: LOG.dives } });
     const { result } = renderHook(() => useSiteCommands(), {
@@ -158,8 +155,8 @@ describe('useSiteCommands', () => {
 
     expect(created).toMatchObject({ createdVia: 'quick', zone: 'mediterranee' });
     expect(isStale(sitesKeys.list())).toBe(true);
-    expect(isStale(DIVE_LOG_QUERY_KEY)).toBe(false);
-    expect(isStale(DASHBOARD_QUERY_KEY)).toBe(false);
+    expect(isStale(divesKeys.log())).toBe(false);
+    expect(isStale(dashboardKeys.all)).toBe(false);
   });
 
   it('refreshes the sites, the dives and the dashboard after an edit or a merge', async () => {
@@ -168,7 +165,7 @@ describe('useSiteCommands', () => {
     await act(() => commands.merge(MOCK_SITES.grotteAuxCorbs, MOCK_SITES.revellata));
 
     expect(isStale(sitesKeys.list())).toBe(true);
-    expect(isStale(DIVE_LOG_QUERY_KEY)).toBe(true);
-    expect(isStale(DASHBOARD_QUERY_KEY)).toBe(true);
+    expect(isStale(divesKeys.log())).toBe(true);
+    expect(isStale(dashboardKeys.all)).toBe(true);
   });
 });

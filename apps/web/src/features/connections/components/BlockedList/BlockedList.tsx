@@ -1,5 +1,5 @@
 import type { BlockedDiver } from '@e-deep/shared';
-import { formatDiveDate } from '@/shared/lib/format';
+import { formatDiveDate } from '@e-deep/client/format';
 import { Button } from '@/shared/ui/Button';
 import { Disclosure } from '@/shared/ui/Disclosure';
 import { rowId } from '../../lib/rowIds';

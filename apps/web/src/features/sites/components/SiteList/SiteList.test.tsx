@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { mockSites } from '@/shared/sites/mocks/sites';
+import { mockSites } from '@e-deep/client/testing';
 import { DEFAULT_SITE_LIST_QUERY } from '../../lib/siteList';
 import { siteEntry } from '../../mocks/siteEntries';
 import { SiteList, VIRTUALIZE_FROM } from './SiteList';

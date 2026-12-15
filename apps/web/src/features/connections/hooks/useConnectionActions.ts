@@ -12,7 +12,7 @@ import type {
 } from '@e-deep/shared';
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { BUDDIES_QUERY_KEY } from '@/shared/buddies/api/buddiesApi';
-import { DIVE_LOG_QUERY_KEY } from '@/shared/diveLog/diveLogApi';
+import { divesKeys } from '@e-deep/client/contracts';
 import { useApiClient } from '@/shared/hooks/useApiClient';
 import { NOTIFICATIONS_COUNT_QUERY_KEY } from '@/shared/notifications/queryKeys';
 import { sessionKeys } from '@/shared/session/api/meApi';
@@ -32,7 +32,7 @@ import { connectionsKeys } from '../api/queryKeys';
 type Key = readonly unknown[];
 
 const LISTS: readonly Key[] = [connectionsKeys.list(), NOTIFICATIONS_COUNT_QUERY_KEY];
-const CONTACTS: readonly Key[] = [BUDDIES_QUERY_KEY, DIVE_LOG_QUERY_KEY];
+const CONTACTS: readonly Key[] = [BUDDIES_QUERY_KEY, divesKeys.log()];
 
 function invalidate(queryClient: QueryClient, keys: readonly Key[]): Promise<void> {
   return Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey }))).then(

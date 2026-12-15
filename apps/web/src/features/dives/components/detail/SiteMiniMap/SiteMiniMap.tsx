@@ -1,7 +1,7 @@
 import { cx } from '@/shared/lib/classNames';
-import type { GeoPoint } from '@/shared/model/geo';
+import type { GeoPoint } from '@e-deep/client/model';
 import { MapView } from '@/shared/ui/MapView';
-import { formatCoordinates, spokenCoordinates } from '../../../lib/geo';
+import { formatCoordinates, spokenCoordinates } from '@e-deep/client/dives';
 import styles from './SiteMiniMap.module.scss';
 
 /** The site is drawn by the centred marker below, not by the map. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isDashboardResponse } from '@/shared/dashboard/dashboardApi';
+import { isDashboardResponse } from '@e-deep/client/contracts';
 import { toDashboardState } from './dashboardApi';
 import { dashboardResponse } from './dashboardResponse.fixture';
 

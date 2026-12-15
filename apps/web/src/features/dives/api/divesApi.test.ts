@@ -1,21 +1,20 @@
 import type { DiveDetail, DiveSummary } from '@e-deep/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { avatarPalette } from '@/design/tokens';
-import { fetchDiveLog, isDiveLogResponse, isDiveSummary } from '@/shared/diveLog/diveLogApi';
+import {
+  fetchDiveLog,
+  isDiveLogResponse,
+  isDiveSummary,
+  fetchDive,
+  isDiveDetail,
+  isDiveNotFound,
+} from '@e-deep/client/contracts';
 import { ApiError } from '@e-deep/client/http';
 import { createBrowserApiClient } from '@/shared/lib/browserApiClient';
 import { avatarColorOf } from '@/shared/lib/avatarColor';
 import { MOCKUP_DETAIL_FIELDS } from '../mocks/diveDetailResponse';
 import { mockDiveLogResponse, mockOwner } from '../mocks/diveLogResponse';
-import {
-  fetchDive,
-  isDiveDetail,
-  isDiveNotFound,
-  toDiveDetailView,
-  toDiveLog,
-  toLoggedDive,
-  toSelfMember,
-} from './divesApi';
+import { toDiveDetailView, toDiveLog, toLoggedDive, toSelfMember } from './divesApi';
 import { createFakeApiClient } from '@e-deep/client/testing';
 
 function summary(overrides: Partial<DiveSummary> = {}): DiveSummary {

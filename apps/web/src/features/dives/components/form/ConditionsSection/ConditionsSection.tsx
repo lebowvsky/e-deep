@@ -5,20 +5,16 @@ import { NumberInput } from '@/shared/ui/NumberInput';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { Select, type SelectOption } from '@/shared/ui/Select';
 import { TextInput } from '@/shared/ui/TextInput';
+import { CURRENT_STRENGTH_LABELS, TIME_OF_DAY_LABELS, WEATHER_LABELS } from '@e-deep/client/dives';
 import {
-  CURRENT_STRENGTH_LABELS,
   ENTRY_TYPE_LABELS,
   SEA_STATE_LABELS,
-  TIME_OF_DAY_LABELS,
-  WEATHER_LABELS,
-} from '../../../lib/labels';
-import {
   CURRENT_STRENGTHS,
   ENTRY_TYPES,
   SEA_STATES,
   TIMES_OF_DAY,
   WEATHERS,
-} from '../../../lib/unions';
+} from '@e-deep/client/model';
 import {
   choiceOptions,
   fieldBinder,

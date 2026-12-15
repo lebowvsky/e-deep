@@ -1,6 +1,12 @@
-import { entryFact, waterFact, weatherFact } from '../../../lib/diveFacts';
-import { CURRENT_STRENGTH_LABELS, MISSING_LABELS, SEA_STATE_LABELS } from '../../../lib/labels';
-import type { DiveConditions } from '../../../types';
+import {
+  entryFact,
+  waterFact,
+  weatherFact,
+  CURRENT_STRENGTH_LABELS,
+  MISSING_LABELS,
+} from '@e-deep/client/dives';
+import { SEA_STATE_LABELS } from '@e-deep/client/model';
+import type { DiveConditions } from '@e-deep/client/dives';
 import { DetailSection } from '../DetailSection';
 import { contentFact, FactList, isAllMissing, type Fact } from '../FactList';
 

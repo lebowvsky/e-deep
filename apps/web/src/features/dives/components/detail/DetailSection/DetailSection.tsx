@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { cx } from '@/shared/lib/classNames';
 import { Icon, type IconName } from '@/shared/ui/Icon';
-import { NOTHING_ENTERED } from '../../../lib/labels';
+import { NOTHING_ENTERED } from '@e-deep/client/dives';
 import styles from './DetailSection.module.scss';
 
 export interface DetailSectionProps {

@@ -8,7 +8,7 @@ import { createLocalDraftStore, storageKeyOf } from '@/features/dives/form/draft
 import { validValues } from '@/features/dives/mocks/diveFormFixture';
 import { createFakeDiveApi } from '@/features/dives/mocks/fakeDiveApi';
 import { mockDiveLogResponse } from '@/features/dives/mocks/diveLogResponse';
-import { DIVE_LOG_QUERY_KEY } from '@/shared/diveLog/diveLogApi';
+import { divesKeys } from '@e-deep/client/contracts';
 import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { sessionKeys } from '@/shared/session/api/meApi';
 import type { AuthClient } from '@/shared/session/authClient';
@@ -211,7 +211,7 @@ describe('session lost while a page holding the diver is mounted', () => {
     // The session expires server-side, then the mounted form reads the log again.
     api.expire();
     await authClient.logout();
-    await queryClient.invalidateQueries({ queryKey: DIVE_LOG_QUERY_KEY });
+    await queryClient.invalidateQueries({ queryKey: divesKeys.log() });
 
     await waitFor(() => expect(locationOf(router)).toBe('/login?next=%2Fdives%2Fnew'));
     expect(
@@ -466,7 +466,7 @@ describe('a visit, from the sign-in to the sign-out (fake server)', () => {
     expect(locationOf(router)).toBe('/');
     expect(authClient.session).toBeNull();
     expect(queryClient.getQueryData(sessionKeys.me())).toBeUndefined();
-    expect(queryClient.getQueryCache().find({ queryKey: DIVE_LOG_QUERY_KEY })).toBeUndefined();
+    expect(queryClient.getQueryCache().find({ queryKey: divesKeys.log() })).toBeUndefined();
     expect(localStorage.getItem(storageKeyOf(ME_FIXTURE.diver.id, 'new'))).toBeNull();
     expect(told).toHaveBeenCalledOnce();
   });
