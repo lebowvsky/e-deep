@@ -22,6 +22,7 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { Audiences } from '../../common/auth/audiences.decorator';
 import { CurrentDiverId } from '../../common/auth/current-diver-id.decorator';
 import type { DiverId } from '../../common/auth/diver-id';
 import { routeIdPipe } from '../../common/validation/route-id-pipe';
@@ -38,8 +39,9 @@ import {
 import { HandlesService } from './handles.service';
 import { InviteCodesService } from './invite-codes.service';
 
-// Connections between divers (D77, docs/plans/buddy-connections.md §4). Every route needs a web
-// session with a complete profile and the current consent (global guards). The diver always comes
+// Connections between divers (D77, docs/plans/buddy-connections.md §4). Every route needs a
+// complete profile and the current consent (global guards); the reads serve a web or mobile
+// session, every write the web only (`@Audiences('web')`, plan mobile-foundations §2.2). The diver always comes
 // from `@CurrentDiverId()`. Nothing is logged: no token, no pseudo, no id. ⏱ = `DiverActionThrottle`.
 
 /** My pseudo and my invitation code. */
@@ -58,6 +60,7 @@ export class MeConnectionsController {
 
   /** `POST /api/me/invite-code/rotate`: a new code; the previous QR code stops working. */
   @Post('invite-code/rotate')
+  @Audiences('web')
   @HttpCode(HttpStatus.OK)
   rotateInviteCode(@CurrentDiverId() diverId: DiverId): Promise<InviteCodeResponse> {
     return this.inviteCodes.rotate(diverId);
@@ -65,6 +68,7 @@ export class MeConnectionsController {
 
   /** `PUT /api/me/handle`: my pseudo and whether the search finds me. */
   @Put('handle')
+  @Audiences('web')
   updateHandle(
     @CurrentDiverId() diverId: DiverId,
     @Body() request: HandleUpdateRequestDto,
@@ -93,6 +97,7 @@ export class InvitesController {
 
   /** ⏱ `POST /api/invites/:token/accept`: the connection, accepted at once (RG-46). */
   @Post(':token/accept')
+  @Audiences('web')
   @HttpCode(HttpStatus.OK)
   accept(
     @CurrentDiverId() diverId: DiverId,
@@ -135,6 +140,7 @@ export class ConnectionsController {
 
   /** `POST /api/connections/requests`: 201 for a new request, 200 for an existing state. */
   @Post('requests')
+  @Audiences('web')
   async request(
     @CurrentDiverId() diverId: DiverId,
     @Body() request: DiverReferenceDto,
@@ -147,6 +153,7 @@ export class ConnectionsController {
 
   /** `POST /api/connections/:diverId/accept`. */
   @Post(':diverId/accept')
+  @Audiences('web')
   @HttpCode(HttpStatus.OK)
   accept(
     @CurrentDiverId() diverId: DiverId,
@@ -157,6 +164,7 @@ export class ConnectionsController {
 
   /** `DELETE /api/connections/:diverId`: refuse, cancel or break (RG-47). */
   @Delete(':diverId')
+  @Audiences('web')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @CurrentDiverId() diverId: DiverId,
@@ -167,6 +175,7 @@ export class ConnectionsController {
 
   /** `POST /api/connections/:diverId/contact`: 201 for a new linked contact, 200 for the existing one. */
   @Post(':diverId/contact')
+  @Audiences('web')
   async createContact(
     @CurrentDiverId() diverId: DiverId,
     @Param('diverId', routeIdPipe()) otherId: string,
@@ -192,6 +201,7 @@ export class BlocksController {
 
   /** `POST /api/blocks`: 204, idempotent. */
   @Post()
+  @Audiences('web')
   @HttpCode(HttpStatus.NO_CONTENT)
   async block(
     @CurrentDiverId() diverId: DiverId,
@@ -202,6 +212,7 @@ export class BlocksController {
 
   /** `DELETE /api/blocks/:diverId`: 204, idempotent. */
   @Delete(':diverId')
+  @Audiences('web')
   @HttpCode(HttpStatus.NO_CONTENT)
   async unblock(
     @CurrentDiverId() diverId: DiverId,
@@ -218,6 +229,7 @@ export class BuddyLinksController {
 
   /** `PUT /api/buddies/:id/link`. */
   @Put(':id/link')
+  @Audiences('web')
   link(
     @CurrentDiverId() diverId: DiverId,
     @Param('id', routeIdPipe()) buddyId: string,

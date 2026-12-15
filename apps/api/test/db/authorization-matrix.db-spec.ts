@@ -1,5 +1,5 @@
 // First: the environment of `AppModule` (see the file).
-import { restoreEnvironment } from './support/app-environment';
+import { resetDatabaseBeforeBoot, restoreEnvironment } from './support/app-environment';
 import { randomUUID } from 'node:crypto';
 import type {
   CertificationLevelListResponse,
@@ -15,8 +15,12 @@ import request, { type Response } from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../../src/app.module';
 import { createStaffAccountCommand } from '../../src/cli/create-staff-account';
+import { SAFE_METHODS } from '../../src/common/auth/origin.guard';
 import { configureApp } from '../../src/configure-app';
 import { AccountProvisioningService } from '../../src/modules/accounts/account-provisioning.service';
+import { Account } from '../../src/modules/accounts/account.entity';
+import type { SessionAudience } from '../../src/modules/auth/session-audiences';
+import { SessionService } from '../../src/modules/auth/session.service';
 import { authenticatorCode, otpauthUriIn } from '../support/authenticator';
 import { diveWriteRequest } from '../support/dive-write-request';
 import {
@@ -25,6 +29,7 @@ import {
   inventoryRoutes,
   type RouteMethod,
 } from '../support/route-inventory';
+import { routeAudienceOf } from '../support/route-audiences';
 import { siteCreateRequest } from '../support/site-request';
 import { selectRows } from './support/sql';
 import { resetDatabase } from './support/test-database';
@@ -43,12 +48,18 @@ const EMAILS = {
   a: 'alpha@example.test',
   b: 'bravo@example.test',
   c: 'charlie@example.test',
+  d: 'delta@example.test',
   s: 'sierra@example.test',
 };
 const B_SITE_NAME = 'Bravo private reef';
 const B_BUDDY_LAST_NAME = 'Bravobuddy';
 
-type RouteKind = 'public' | 'logbook' | 'account' | 'admin';
+/**
+ * `mobile`: the routes of the mobile audience only (D52). The kind says what a route needs
+ * (onboarding or not, a staff role…); which credential reaches it is `ROUTE_AUDIENCES`', checked
+ * below for every route × credential (`credentials × routes`).
+ */
+type RouteKind = 'public' | 'logbook' | 'account' | 'admin' | 'mobile';
 
 /** Ids the matrix paths are built from (B's resources, or A's own site). */
 interface Ids {
@@ -71,6 +82,60 @@ interface MatrixEntry {
 
 const fixed = (path: string) => (): string => path;
 
+/**
+ * The credentials of the route × credential matrix (plan mobile-foundations §3, lot 2). Every
+ * session one stands for is a live one, of D (diver, onboarded) or S (staff).
+ */
+const CREDENTIALS = [
+  'none',
+  'web cookie',
+  'mobile Bearer',
+  'admin cookie',
+  'web cookie + Bearer',
+  'malformed Bearer',
+  'staff Bearer',
+] as const;
+type CredentialKind = (typeof CREDENTIALS)[number];
+
+/** The audience a credential authenticates as, when it is a single well-formed one. */
+const AUDIENCE_OF: Readonly<Partial<Record<CredentialKind, SessionAudience>>> = {
+  'web cookie': 'web',
+  'mobile Bearer': 'mobile',
+  'admin cookie': 'admin',
+};
+
+/**
+ * What the public routes answer to the matrix's bodies (`{}`), whatever the credential but the
+ * malformed Bearer (see `MALFORMED_BEARER_REFUSED`): they read none (`@Public()`), and those
+ * credentials get past the `OriginGuard` (a same-origin page, or a well-formed Bearer without
+ * session cookie). The sign-outs answer 204 even when the cookie is another audience's or absent
+ * (idempotent); the rest refuse the empty body (400).
+ */
+const PUBLIC_STATUSES: Readonly<Record<string, number>> = {
+  'GET /api/health': 200,
+  'GET /api/certification-levels': 200,
+  'GET /api/auth/registration': 200,
+  'POST /api/auth/register': 400,
+  'POST /api/auth/login': 400,
+  'POST /api/auth/logout': 204,
+  'POST /api/admin/auth/login': 400,
+  'POST /api/admin/auth/logout': 204,
+  'POST /api/mobile/auth/login': 400,
+};
+
+/**
+ * The only route a malformed Bearer still reaches with an unsafe method: the `@NativeClient()`
+ * one. Elsewhere, an unsafe method without `Origin` nor `Sec-Fetch-Site` passes the `OriginGuard`
+ * on a well-formed Bearer only (D52): any other `Authorization` (HTTP Basic is ambient, replayed by
+ * a browser cross-site) proves nothing, so it is `403 forbidden` before any session is read.
+ */
+const NATIVE_CLIENT_ROUTES: ReadonlySet<string> = new Set(['POST /api/mobile/auth/login']);
+
+/** True when the malformed Bearer of the matrix is refused by the `OriginGuard` on `key`. */
+function malformedBearerRefused(key: string): boolean {
+  return !SAFE_METHODS.has(methodOf(key)) && !NATIVE_CLIENT_ROUTES.has(key);
+}
+
 /** Every route of the application, by kind. Must match the inventory exactly. */
 const MATRIX: Readonly<Record<string, MatrixEntry>> = {
   'GET /api/health': { kind: 'public', path: fixed('/api/health') },
@@ -81,6 +146,8 @@ const MATRIX: Readonly<Record<string, MatrixEntry>> = {
   'POST /api/auth/logout': { kind: 'public', path: fixed('/api/auth/logout') },
   'POST /api/admin/auth/login': { kind: 'public', path: fixed('/api/admin/auth/login') },
   'POST /api/admin/auth/logout': { kind: 'public', path: fixed('/api/admin/auth/logout') },
+  'POST /api/mobile/auth/login': { kind: 'public', path: fixed('/api/mobile/auth/login') },
+  'POST /api/mobile/auth/logout': { kind: 'mobile', path: fixed('/api/mobile/auth/logout') },
   'GET /api/admin/me': { kind: 'admin', path: fixed('/api/admin/me') },
   'GET /api/me': { kind: 'account', path: fixed('/api/me') },
   'POST /api/me/onboarding': { kind: 'account', path: fixed('/api/me/onboarding') },
@@ -260,6 +327,7 @@ describe('authorization matrix (db)', () => {
   }
 
   beforeAll(async () => {
+    await resetDatabaseBeforeBoot();
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule, DiscoveryModule],
     }).compile();
@@ -331,7 +399,7 @@ describe('authorization matrix (db)', () => {
   });
 
   describe('without a cookie', () => {
-    it.each(routesOf('logbook', 'account', 'admin'))('%s: 401', async (key) => {
+    it.each(routesOf('logbook', 'account', 'admin', 'mobile'))('%s: 401', async (key) => {
       const response = await callRoute(key, undefined).expect(401);
 
       expect(hasErrorCode(response.body, 'unauthenticated')).toBe(true);
@@ -340,8 +408,15 @@ describe('authorization matrix (db)', () => {
   });
 
   describe('wrong audience', () => {
-    it.each(routesOf('logbook', 'account'))('S (admin cookie) on %s: 401', async (key) => {
-      await callRoute(key, cookies.s).expect(401);
+    it.each(routesOf('logbook', 'account', 'mobile'))(
+      'S (admin cookie) on %s: 401',
+      async (key) => {
+        await callRoute(key, cookies.s).expect(401);
+      },
+    );
+
+    it.each(routesOf('mobile'))('A (web cookie) on %s: 401', async (key) => {
+      await callRoute(key, cookies.a).expect(401);
     });
 
     it.each(routesOf('admin'))('A (web cookie) on %s: 401', async (key) => {
@@ -352,6 +427,114 @@ describe('authorization matrix (db)', () => {
 
     it('S on its own audience: 200', async () => {
       await callRoute('GET /api/admin/me', cookies.s).expect(200);
+    });
+  });
+
+  describe('every route × every credential (ROUTE_AUDIENCES, D52)', () => {
+    let accountD = '';
+    let accountS = '';
+
+    beforeAll(async () => {
+      // D: a diver of its own, onboarded, so that an accepted credential meets no onboarding 403.
+      await onboard(await register('Delta', EMAILS.d), 'Dalton');
+      accountD = (await dataSource.manager.findOneByOrFail(Account, { email: EMAILS.d })).id;
+      accountS = (await dataSource.manager.findOneByOrFail(Account, { email: EMAILS.s })).id;
+    });
+
+    /**
+     * A live session token of `accountId` for `audience`, opened directly: a fresh one per
+     * request, so that a sign-out of the matrix (`logout-all`, the mobile logout, the public
+     * sign-outs with their cookie) never leaves the next request without a session. The sign-in
+     * routes themselves are covered by `mobile-auth.db-spec.ts` and the admin/web login specs.
+     */
+    const tokenOf = async (accountId: string, audience: SessionAudience): Promise<string> =>
+      (await app.get(SessionService).create(accountId, audience, { rememberMe: true })).token;
+
+    /**
+     * The headers of `kind`. A cookie travels in a same-origin page request (as the browser
+     * sends it); a Bearer alone in a native request (neither `Origin` nor `Sec-Fetch-Site`,
+     * accepted by the `OriginGuard` when well-formed and without session cookie). The cookie + Bearer
+     * pair comes from a same-origin page so that the `OriginGuard` lets it through and the
+     * `SessionGuard` is the one refusing it (without that header, it is a 403 on the unsafe
+     * methods, `origin.guard.e2e-spec.ts`).
+     */
+    async function headersOf(kind: CredentialKind): Promise<Record<string, string>> {
+      const page = { 'Sec-Fetch-Site': 'same-origin' };
+      switch (kind) {
+        case 'none':
+          return page;
+        case 'web cookie':
+          return { ...page, Cookie: `edeep_sid=${await tokenOf(accountD, 'web')}` };
+        case 'mobile Bearer':
+          return { Authorization: `Bearer edm_${await tokenOf(accountD, 'mobile')}` };
+        case 'admin cookie':
+          return { ...page, Cookie: `edeep_admin_sid=${await tokenOf(accountS, 'admin')}` };
+        case 'web cookie + Bearer':
+          return {
+            ...page,
+            Cookie: `edeep_sid=${await tokenOf(accountD, 'web')}`,
+            Authorization: `Bearer edm_${await tokenOf(accountD, 'mobile')}`,
+          };
+        case 'malformed Bearer':
+          // A live mobile token without its `edm_` prefix: the strict pattern refuses it, the
+          // `SessionGuard` with a 401 on the safe methods, the `OriginGuard` already with a 403 on
+          // the unsafe ones (`malformedBearerRefused`).
+          return { Authorization: `Bearer ${await tokenOf(accountD, 'mobile')}` };
+        case 'staff Bearer':
+          // A live staff (admin audience) token presented as a mobile one: no mobile session can
+          // belong to a staff account, so this is how one would try.
+          return { Authorization: `Bearer edm_${await tokenOf(accountS, 'admin')}` };
+      }
+    }
+
+    /** `'passes'` (neither 401 nor 403: 2xx or a business 4xx), or the refusal it got. */
+    function outcomeOf(response: Response): string {
+      if (response.status !== 401 && response.status !== 403) {
+        return 'passes';
+      }
+      const { code } = response.body as { code?: unknown };
+      return `${String(response.status)} ${String(code)}`;
+    }
+
+    function expectedOutcome(key: string, kind: CredentialKind): string {
+      const audiences = routeAudienceOf(key);
+      if (kind === 'malformed Bearer' && malformedBearerRefused(key)) {
+        return audiences === 'public' ? '403' : '403 forbidden';
+      }
+      if (audiences === 'public') {
+        return String(PUBLIC_STATUSES[key]);
+      }
+      const audience = AUDIENCE_OF[kind];
+      return audience !== undefined && audiences.includes(audience)
+        ? 'passes'
+        : '401 unauthenticated';
+    }
+
+    it.each(CREDENTIALS)('%s: the outcome ROUTE_AUDIENCES gives, on every route', async (kind) => {
+      const expected: Record<string, string> = {};
+      const actual: Record<string, string> = {};
+      for (const key of Object.keys(MATRIX)) {
+        const entry = MATRIX[key];
+        if (entry === undefined) {
+          throw new Error(`No matrix entry for ${key}`);
+        }
+        const agent = server();
+        const response = await agent[SUPERTEST_METHODS[methodOf(key)]](entry.path(ids))
+          .set(await headersOf(kind))
+          .send({});
+        expected[key] = expectedOutcome(key, kind);
+        actual[key] =
+          routeAudienceOf(key) === 'public' ? String(response.status) : outcomeOf(response);
+      }
+
+      // One diff for the whole credential: every route whose outcome differs, under its key.
+      expect(actual).toEqual(expected);
+    });
+
+    it('covers every route of the matrix with an expected public status or audiences', () => {
+      const publicKeys = Object.keys(MATRIX).filter((key) => routeAudienceOf(key) === 'public');
+
+      expect(publicKeys.sort()).toEqual(Object.keys(PUBLIC_STATUSES).sort());
     });
   });
 

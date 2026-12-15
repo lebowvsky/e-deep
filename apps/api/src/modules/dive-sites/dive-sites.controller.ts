@@ -13,6 +13,7 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { Audiences } from '../../common/auth/audiences.decorator';
 import { CurrentDiverId } from '../../common/auth/current-diver-id.decorator';
 import type { DiverId } from '../../common/auth/diver-id';
 import { isSameUuid } from '../../common/ids/uuid';
@@ -26,7 +27,9 @@ import {
 } from './dto/site-write-request.dto';
 
 /**
- * Dive sites of the current diver (D-33): web session, complete profile (global `SessionGuard`).
+ * Dive sites of the current diver (D-33): complete profile (global `SessionGuard`); read by a web
+ * or mobile session, written from the web only (`@Audiences('web')`: the app writes through the sync
+ * alone, plan mobile-foundations §2.2).
  * The owner always comes from `@CurrentDiverId()`, never from the request; a site that is not a
  * live one of the diver answers the same 404.
  */
@@ -51,6 +54,7 @@ export class DiveSitesController {
 
   /** `POST /api/sites`: 201, or 200 when the same creation is received again. */
   @Post()
+  @Audiences('web')
   async create(
     @CurrentDiverId() diverId: DiverId,
     @Body() request: SiteCreateRequestDto,
@@ -63,6 +67,7 @@ export class DiveSitesController {
 
   /** `PUT /api/sites/:id`: replaces a live site as a whole. */
   @Put(':id')
+  @Audiences('web')
   replace(
     @CurrentDiverId() diverId: DiverId,
     @Param('id', routeIdPipe()) id: string,
@@ -74,8 +79,12 @@ export class DiveSitesController {
     return this.sites.replace(diverId, request);
   }
 
-  /** `POST /api/sites/:id/merge`: merges the site into `targetId`, answers the target. */
+  /**
+   * `POST /api/sites/:id/merge`: merges the site into `targetId`, answers the target. Web only:
+   * the fine management of the sites stays on the web (D52, D59).
+   */
   @Post(':id/merge')
+  @Audiences('web')
   @HttpCode(HttpStatus.OK)
   merge(
     @CurrentDiverId() diverId: DiverId,
@@ -87,6 +96,7 @@ export class DiveSitesController {
 
   /** `DELETE /api/sites/:id`: 204; 409 `site-in-use` while a live dive uses it. */
   @Delete(':id')
+  @Audiences('web')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @CurrentDiverId() diverId: DiverId,

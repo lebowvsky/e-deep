@@ -1,6 +1,7 @@
 import type { DataSource } from 'typeorm';
 import type { Clock } from '../../common/time/clock';
 import type { Account } from '../accounts/account.entity';
+import type { SessionAudience } from './session-audiences';
 import type { Session } from './session.entity';
 import { SessionService } from './session.service';
 
@@ -59,10 +60,11 @@ describe('SessionService', () => {
       expect(JSON.stringify(rows[0])).not.toContain(issued.token);
     });
 
-    it.each<[string, 'web' | 'admin', boolean, number, boolean]>([
+    it.each<[string, SessionAudience, boolean, number, boolean]>([
       ['web with « Rester connecté »', 'web', true, 180 * DAY, true],
       ['web without « Rester connecté »', 'web', false, 24 * HOUR, false],
       ['admin, whatever the option', 'admin', true, 8 * HOUR, false],
+      ['mobile, whatever the option', 'mobile', false, 180 * DAY, false],
     ])(
       '%s: absolute expiry and cookie persistence',
       async (_label, audience, rememberMe, lifetime, persistent) => {

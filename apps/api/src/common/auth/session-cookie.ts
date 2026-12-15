@@ -2,20 +2,22 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CookieOptions, Request, Response } from 'express';
 import type { AppConfigService } from '../../config/app-config.service';
-import type { SessionAudience } from '../../modules/auth/session-audiences';
+import type { CookieAudience } from '../../modules/auth/session-audiences';
 import type { IssuedSession } from '../../modules/auth/session.service';
 import { CLOCK, type Clock } from '../time/clock';
+import type { SessionCookieNames } from './session-credential';
 
 /**
- * Cookie names per audience (D34). With `SESSION_COOKIE_SECURE` (production), the `__Host-` prefix
- * makes the browser require `Secure`, `Path=/` and no `Domain`. Without it (local http), the
- * prefix is dropped (a browser refuses a `__Host-` cookie without `Secure`); the web and admin
- * names stay distinct because localhost shares cookies across ports.
+ * Cookie names per audience (D34); the mobile audience has none (D51, Bearer token). With
+ * `SESSION_COOKIE_SECURE` (production), the `__Host-` prefix makes the browser require `Secure`,
+ * `Path=/` and no `Domain`. Without it (local http), the prefix is dropped (a browser refuses a
+ * `__Host-` cookie without `Secure`); the web and admin names stay distinct because localhost
+ * shares cookies across ports.
  */
 export const SESSION_COOKIE_NAMES = {
   secure: { web: '__Host-edeep_sid', admin: '__Host-edeep_admin_sid' },
   insecure: { web: 'edeep_sid', admin: 'edeep_admin_sid' },
-} as const satisfies Record<'secure' | 'insecure', Record<SessionAudience, string>>;
+} as const satisfies Record<'secure' | 'insecure', Record<CookieAudience, string>>;
 
 /**
  * Most distinct session tokens taken from one request (logout, login rotation): each costs a
@@ -23,7 +25,7 @@ export const SESSION_COOKIE_NAMES = {
  */
 export const MAX_PRESENTED_SESSION_TOKENS = 4;
 
-export function sessionCookieName(audience: SessionAudience, secure: boolean): string {
+export function sessionCookieName(audience: CookieAudience, secure: boolean): string {
   return SESSION_COOKIE_NAMES[secure ? 'secure' : 'insecure'][audience];
 }
 
@@ -78,22 +80,18 @@ export class SessionCookies {
     this.secure = config.get('SESSION_COOKIE_SECURE', { infer: true });
   }
 
-  /**
-   * The session token of `audience` presented by the request; `null` when there is none, or when
-   * several different ones are presented: an ambiguous identity is no identity.
-   */
-  token(request: Request, audience: SessionAudience): string | null {
-    const tokens = this.presentedTokens(request, audience);
-    return tokens.length === 1 ? (tokens[0] ?? null) : null;
+  /** The session cookie names in use, to read a request's credential (`readSessionCredential`). */
+  names(): SessionCookieNames {
+    return SESSION_COOKIE_NAMES[this.secure ? 'secure' : 'insecure'];
   }
 
   /** Every distinct token of `audience` presented (bounded), to end them all (logout, rotation). */
-  presentedTokens(request: Request, audience: SessionAudience): string[] {
+  presentedTokens(request: Request, audience: CookieAudience): string[] {
     const values = readCookieValues(request.headers.cookie, this.nameOf(audience));
     return distinctTokens(values, MAX_PRESENTED_SESSION_TOKENS);
   }
 
-  write(response: Response, audience: SessionAudience, session: IssuedSession): void {
+  write(response: Response, audience: CookieAudience, session: IssuedSession): void {
     const options = this.baseOptions();
     if (session.persistent) {
       const seconds = Math.floor((session.expiresAt.getTime() - this.clock.now().getTime()) / 1000);
@@ -104,11 +102,11 @@ export class SessionCookies {
   }
 
   /** Same name and attributes as `write`, so the browser replaces the cookie it holds. */
-  clear(response: Response, audience: SessionAudience): void {
+  clear(response: Response, audience: CookieAudience): void {
     response.clearCookie(this.nameOf(audience), this.baseOptions());
   }
 
-  private nameOf(audience: SessionAudience): string {
+  private nameOf(audience: CookieAudience): string {
     return sessionCookieName(audience, this.secure);
   }
 

@@ -4,7 +4,7 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-/** Expiry rules of a session audience (D33, D42). Configured in code, never stored. */
+/** Expiry rules of a session audience (D33, D42, D53). Configured in code, never stored. */
 export interface SessionLifetime {
   /** Without activity for this long (measured on `last_seen_at`), the session is over. */
   readonly idleMs: number;
@@ -19,6 +19,11 @@ export const SESSION_LIFETIMES = {
   web: { idleMs: 30 * DAY_MS, absoluteMs: 180 * DAY_MS, touchIntervalMs: HOUR_MS },
   // Staff: 30 minutes of inactivity, 8 hours at most.
   admin: { idleMs: 30 * MINUTE_MS, absoluteMs: 8 * HOUR_MS, touchIntervalMs: MINUTE_MS },
+  // Mobile app (D53): 90 days of inactivity, 180 days at most. An offline phone never touches its
+  // session, and 30 days would cut an expedition season short; 90 days is the sync purge horizon
+  // (`SYNC_PURGE_HORIZON_DAYS`), past which a full sync is required anyway. 180 days bound the
+  // exposure of a lost device.
+  mobile: { idleMs: 90 * DAY_MS, absoluteMs: 180 * DAY_MS, touchIntervalMs: HOUR_MS },
 } as const satisfies Record<SessionAudience, SessionLifetime>;
 
 /**
@@ -29,7 +34,10 @@ export const SESSION_LIFETIMES = {
  */
 export const WEB_SHORT_SESSION_ABSOLUTE_MS = DAY_MS;
 
-/** Absolute lifetime of a new session. `rememberMe` only matters on the web (no choice for staff). */
+/**
+ * Absolute lifetime of a new session. `rememberMe` only matters on the web: staff never choose
+ * (D42), and a mobile session always gets its full lifetime (D53).
+ */
 export function absoluteLifetimeMs(audience: SessionAudience, rememberMe: boolean): number {
   if (audience === 'web' && !rememberMe) {
     return WEB_SHORT_SESSION_ABSOLUTE_MS;
@@ -37,7 +45,10 @@ export function absoluteLifetimeMs(audience: SessionAudience, rememberMe: boolea
   return SESSION_LIFETIMES[audience].absoluteMs;
 }
 
-/** True when the cookie must be persistent (`Max-Age`): a long web session. */
+/**
+ * True when the cookie must be persistent (`Max-Age`): a long web session. Never for the admin
+ * (browser-session cookie) nor for the mobile app, which has no cookie at all (D51).
+ */
 export function isPersistentSession(
   audience: SessionAudience,
   createdAt: Date,

@@ -21,3 +21,14 @@ export function toAuthenticatedAccount({
 }: Account): AuthenticatedAccount {
   return { id, email, role, diverId };
 }
+
+/**
+ * The diver of a web or mobile sign-in, or of a sign-up: always a diver's account, the services
+ * refuse any other role. Unreachable otherwise, but never answer a staff account as a diver.
+ */
+export function diverIdOf(account: AuthenticatedAccount): string {
+  if (account.diverId === null) {
+    throw new Error('Diver session opened for an account without a diver');
+  }
+  return account.diverId;
+}

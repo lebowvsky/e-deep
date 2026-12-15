@@ -11,6 +11,7 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { Audiences } from '../../common/auth/audiences.decorator';
 import { CurrentDiverId } from '../../common/auth/current-diver-id.decorator';
 import type { DiverId } from '../../common/auth/diver-id';
 import { validationFailed } from '../../common/validation/field-errors';
@@ -21,7 +22,9 @@ import { DiveWriteRequestDto } from './dto/dive-write-request.dto';
 import { requestConsistencyErrors } from './dto/validators/request-consistency';
 
 /**
- * Dive log of the current diver: web session, complete profile (global `SessionGuard`). The owner
+ * Dive log of the current diver: complete profile (global `SessionGuard`); read by a web or
+ * mobile session, written from the web only (`@Audiences('web')`: the app writes through the sync
+ * alone, plan mobile-foundations §2.2). The owner
  * always comes from `@CurrentDiverId()`, never from the request.
  */
 @Controller('dives')
@@ -51,6 +54,7 @@ export class DivesController {
    * received again answers 200 with the same body (D-24).
    */
   @Post()
+  @Audiences('web')
   async create(
     @CurrentDiverId() diverId: DiverId,
     @Body() request: DiveWriteRequestDto,
@@ -64,6 +68,7 @@ export class DivesController {
 
   /** `PUT /api/dives/:id`: replaces a live dive of the current diver as a whole (404 otherwise). */
   @Put(':id')
+  @Audiences('web')
   replace(
     @CurrentDiverId() diverId: DiverId,
     @Param('id', routeIdPipe()) id: string,

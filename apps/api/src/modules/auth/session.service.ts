@@ -4,6 +4,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import { UnauthenticatedError } from '../../common/errors/domain-errors';
 import { CLOCK, type Clock } from '../../common/time/clock';
+import { roleMatchesAudience } from './audience-roles';
 import type { SessionAudience } from './session-audiences';
 import { Session } from './session.entity';
 import { SESSION_LIFETIMES, absoluteLifetimeMs, isPersistentSession } from './session-lifetimes';
@@ -36,7 +37,10 @@ export interface ResolvedSession {
 }
 
 export interface CreateSessionOptions {
-  /** « Rester connecté » (D33); ignored for the admin audience, always short (D42). */
+  /**
+   * « Rester connecté » (D33); ignored for the admin audience, always short (D42), and for the
+   * mobile one, always long (D53).
+   */
   readonly rememberMe: boolean;
 }
 
@@ -95,9 +99,9 @@ export class SessionService {
 
   /**
    * The live session of `token` for `audience`, with its account; `null` when the token is
-   * malformed or unknown, the session belongs to the other audience, its account's role does not
-   * match the audience (diver ↔ web, staff ↔ admin: defence in depth, the login already checks it),
-   * or it has expired (absolute or idle). Does not touch it (see `touch`).
+   * malformed or unknown, the session belongs to another audience, its account's role does not
+   * match the audience (diver ↔ web or mobile, staff ↔ admin: defence in depth, the login already
+   * checks it), or it has expired (absolute or idle). Does not touch it (see `touch`).
    */
   async resolve(token: string, audience: SessionAudience): Promise<ResolvedSession | null> {
     if (!TOKEN_PATTERN.test(token)) {
@@ -129,7 +133,7 @@ export class SessionService {
 
   /**
    * Records activity: writes `last_seen_at` at most once per touch interval of the audience
-   * (an hour on the web, a minute on the admin). Returns whether it was written.
+   * (an hour on the web and the mobile, a minute on the admin). Returns whether it was written.
    */
   async touch(session: ResolvedSession): Promise<boolean> {
     const now = this.clock.now();
@@ -179,6 +183,23 @@ export class SessionService {
       .returning('account_id')
       .execute();
     return deletedAccountId(result.raw);
+  }
+
+  /**
+   * Deletes the session `sessionId` of the account (mobile logout: the `SessionGuard` already
+   * resolved it from the Bearer, so the token is not read again). Bound to the account too, so a
+   * session id alone never ends someone else's session. Returns whether a row was deleted: of two
+   * concurrent logouts, only one does. The `logout` event is recorded by the caller
+   * (`AuthenticationService.signOutSession`).
+   */
+  async revokeById(accountId: string, sessionId: string): Promise<boolean> {
+    const result = await this.dataSource.manager
+      .createQueryBuilder()
+      .delete()
+      .from(Session)
+      .where('id = :sessionId AND account_id = :accountId', { sessionId, accountId })
+      .execute();
+    return (result.affected ?? 0) > 0;
   }
 
   /**
@@ -256,10 +277,6 @@ function deletedAccountId(raw: unknown): string | null {
     return null;
   }
   return typeof row.account_id === 'string' ? row.account_id : null;
-}
-
-function roleMatchesAudience(role: AccountRole, audience: SessionAudience): boolean {
-  return audience === 'web' ? role === 'diver' : role !== 'diver';
 }
 
 function isExpired(session: Session, now: Date): boolean {

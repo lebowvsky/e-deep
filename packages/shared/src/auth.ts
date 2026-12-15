@@ -1,5 +1,6 @@
 // Contract of the authentication, the account and the onboarding (D33 to D45, docs/plans/auth.md
-// §3). Session cookies are opaque and never read by JS: no token appears in these types.
+// §3). Session cookies are opaque and never read by JS: no token appears in these types, except in
+// `MobileLoginResponse`, the one answer of the mobile app's sign-in (D51).
 
 import type { CertificationLevelRef } from './dives.js';
 
@@ -55,6 +56,29 @@ export interface AdminLoginRequest {
   email: string;
   password: string;
   totpCode: string;
+}
+
+/**
+ * Body of `POST /api/mobile/auth/login` (D51). No `rememberMe`: mobile sessions are always long
+ * (D53); no TOTP: divers only.
+ */
+export interface MobileLoginRequest {
+  email: string;
+  password: string;
+}
+
+/**
+ * 200 of `POST /api/mobile/auth/login`: the only response that carries a session token (D51). The
+ * token is never set as a cookie: the app keeps it in the Keychain / Keystore and sends it back as
+ * `Authorization: Bearer <token>`. Signed out by `POST /api/mobile/auth/logout`.
+ */
+export interface MobileLoginResponse {
+  /** Opaque, `edm_` + 43 base64url characters. Never logged nor shown. */
+  token: string;
+  /** ISO 8601 instant (UTC): absolute expiry of the session (180 days, D53). */
+  expiresAt: string;
+  /** The same identity as `GET /api/me` and the web login. */
+  me: MeResponse;
 }
 
 /** Body of `POST /api/me/onboarding`, sent from `/welcome` (D38). */

@@ -15,6 +15,7 @@ import type { Request, Response } from 'express';
 import { clientIpKey } from '../../common/auth/client-ip';
 import { AllowIncompleteProfile } from '../../common/auth/allow-incomplete-profile.decorator';
 import type { AuthContext } from '../../common/auth/auth-context';
+import { Audiences } from '../../common/auth/audiences.decorator';
 import { CurrentAuth, CurrentDiverId } from '../../common/auth/current-diver-id.decorator';
 import type { DiverId } from '../../common/auth/diver-id';
 import { SessionCookies } from '../../common/auth/session-cookie';
@@ -29,9 +30,10 @@ import { OnboardingService } from './onboarding.service';
 
 /**
  * The signed-in diver's account (§3, D38, D41), reachable before `/welcome` (an incomplete profile
- * is the point of `onboarding`): web session, `@AllowIncompleteProfile()`. The diver always comes
- * from the session (`@CurrentDiverId()`), never from the request; every answer is `no-store` (set
- * by the `SessionGuard`, errors included).
+ * is the point of `onboarding`), `@AllowIncompleteProfile()`. Web or mobile session (D52, D59),
+ * except onboarding and the password change, web only. The diver always comes from the session
+ * (`@CurrentDiverId()`), never from the request; every answer is `no-store` (set by the
+ * `SessionGuard`, errors included).
  */
 @Controller('me')
 @AllowIncompleteProfile()
@@ -53,8 +55,12 @@ export class MeController {
     return this.me.describe(auth.accountId, diverId);
   }
 
-  /** `POST /api/me/onboarding`: 200, level, last name and consent in one transaction. */
+  /**
+   * `POST /api/me/onboarding`: 200, level, last name and consent in one transaction. Web only: the
+   * initial onboarding is out of the mobile V1 (D59), the app links to the web.
+   */
   @Post('onboarding')
+  @Audiences('web')
   @HttpCode(HttpStatus.OK)
   async completeOnboarding(
     @CurrentAuth() auth: AuthContext,
@@ -87,8 +93,13 @@ export class MeController {
     return this.me.describe(auth.accountId, diverId);
   }
 
-  /** `PUT /api/me/password`: 204, the other sessions revoked, this cookie rotated. */
+  /**
+   * `PUT /api/me/password`: 204, the other sessions revoked (mobile ones included), this cookie
+   * rotated. Web only: the mobile V1 has no password change (D59), and its rotated token would need
+   * a body, not a cookie (D51).
+   */
   @Put('password')
+  @Audiences('web')
   @HttpCode(HttpStatus.NO_CONTENT)
   async changePassword(
     @CurrentAuth() auth: AuthContext,
@@ -96,14 +107,23 @@ export class MeController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
+    // Checked before any change: `@Audiences('web')` makes it unreachable, but a rotated token must
+    // never be lost for want of a cookie to carry it.
+    if (auth.audience !== 'web') {
+      throw new Error('Password change reached by a non-web session');
+    }
     const rotated = await this.accounts.changePassword(callerOf(auth, request), {
       currentPassword: body.currentPassword,
       newPassword: body.newPassword,
     });
-    this.cookies.write(response, 'web', rotated);
+    this.cookies.write(response, auth.audience, rotated);
   }
 
-  /** `DELETE /api/me`: 204, the diver and everything it owns erased (art. 17), cookie cleared. */
+  /**
+   * `DELETE /api/me`: 204, the diver and everything it owns erased (art. 17), every session with
+   * it. Shared with the mobile app (D59, store rules); only a web caller has a cookie to clear, a
+   * mobile one gets no `Set-Cookie` (D51).
+   */
   @Delete()
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteAccount(
@@ -113,7 +133,9 @@ export class MeController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
     await this.accounts.deleteAccount(callerOf(auth, request), body.password);
-    this.cookies.clear(response, 'web');
+    if (auth.audience === 'web') {
+      this.cookies.clear(response, 'web');
+    }
   }
 }
 

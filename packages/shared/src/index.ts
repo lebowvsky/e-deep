@@ -11,6 +11,8 @@ export type {
   HealthPolicyVersion,
   LoginRequest,
   MeResponse,
+  MobileLoginRequest,
+  MobileLoginResponse,
   OnboardingRequest,
   OnboardingStatus,
   PasswordPolicyFailure,

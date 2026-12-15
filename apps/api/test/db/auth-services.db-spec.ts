@@ -77,6 +77,7 @@ describe('authentication and account services', () => {
     const throttle = new LoginThrottle({
       rules: {
         ip: { capacity: 1_000, refillIntervalMs: 1_000 },
+        nativeIp: { capacity: 1_000, refillIntervalMs: 1_000 },
         email: { capacity: 1_000, refillIntervalMs: 1_000 },
       },
     });
@@ -193,6 +194,7 @@ describe('authentication and account services', () => {
       const { session: first } = await register();
 
       const { session: second } = await authentication.loginDiver({
+        audience: 'web',
         email: 'lou@example.test',
         password: PASSWORD,
         rememberMe: false,
@@ -204,6 +206,7 @@ describe('authentication and account services', () => {
       expect(await dataSource.manager.count(Session)).toBe(2);
       await expect(
         authentication.loginDiver({
+          audience: 'web',
           email: 'lou@example.test',
           password: NEW_PASSWORD,
           rememberMe: true,
@@ -227,6 +230,7 @@ describe('authentication and account services', () => {
       );
 
       await service.loginDiver({
+        audience: 'web',
         email: account.email,
         password: PASSWORD,
         rememberMe: true,
@@ -244,6 +248,7 @@ describe('authentication and account services', () => {
       const { session: presented } = await register();
 
       const { session: fresh } = await authentication.loginDiver({
+        audience: 'web',
         email: 'lou@example.test',
         password: PASSWORD,
         rememberMe: true,
@@ -321,6 +326,7 @@ describe('authentication and account services', () => {
     it('signOutEverywhere ends every session and traces sessions_revoked', async () => {
       const { account } = await register();
       await authentication.loginDiver({
+        audience: 'web',
         email: account.email,
         password: PASSWORD,
         rememberMe: false,
@@ -525,6 +531,7 @@ describe('authentication and account services', () => {
     it('keeps a short session short when rotating it', async () => {
       const { account } = await register();
       const short = await authentication.loginDiver({
+        audience: 'web',
         email: account.email,
         password: PASSWORD,
         rememberMe: false,
@@ -549,6 +556,7 @@ describe('authentication and account services', () => {
         new LoginThrottle({
           rules: {
             ip: { capacity: 100, refillIntervalMs: 60_000 },
+            nativeIp: { capacity: 100, refillIntervalMs: 60_000 },
             email: { capacity: 1, refillIntervalMs: 60_000 },
           },
         }),

@@ -4,6 +4,7 @@ import { LOGIN_THROTTLE_RULES, LoginThrottle } from './login-throttle';
 
 const RULES = {
   ip: { capacity: 4, refillIntervalMs: 10_000 },
+  nativeIp: { capacity: 8, refillIntervalMs: 10_000 },
   email: { capacity: 2, refillIntervalMs: 60_000 },
 };
 
@@ -153,5 +154,53 @@ describe('LoginThrottle', () => {
 
   it('documents capacities for both keys', () => {
     expect(LOGIN_THROTTLE_RULES.ip.capacity).toBeGreaterThan(LOGIN_THROTTLE_RULES.email.capacity);
+  });
+
+  describe('native clients (D53)', () => {
+    const ip = '198.51.100.20';
+    const emails = (count: number) => Array.from({ length: count }, (_, i) => `n${i}@x.test`);
+
+    it('draw from a larger IP bucket of their own, with the same refill', () => {
+      for (const email of emails(8)) {
+        expect(throttle.consume({ ip, email, client: 'native' }).allowed).toBe(true);
+      }
+
+      expect(throttle.consume({ ip, email: 'z@x.test', client: 'native' })).toEqual({
+        allowed: false,
+        retryAfterSeconds: 10,
+        justThrottled: true,
+      });
+      jest.advanceTimersByTime(10_000);
+      expect(throttle.consume({ ip, email: 'z@x.test', client: 'native' }).allowed).toBe(true);
+    });
+
+    it('keep the browser IP bucket apart, both ways', () => {
+      for (const email of emails(8)) {
+        throttle.consume({ ip, email, client: 'native' });
+      }
+      // The native bucket is dry; the browsers of the same address still have their 4.
+      for (const email of emails(4).map((e) => `web-${e}`)) {
+        expect(throttle.consume({ ip, email }).allowed).toBe(true);
+      }
+      expect(throttle.consume({ ip, email: 'web-z@x.test', client: 'browser' }).allowed).toBe(
+        false,
+      );
+    });
+
+    it('share the email bucket with the browsers', () => {
+      const email = 'marine@example.test';
+      throttle.consume({ ip: '192.0.2.1', email });
+      throttle.consume({ ip: '192.0.2.2', email, client: 'native' });
+
+      expect(throttle.consume({ ip: '192.0.2.3', email, client: 'native' }).allowed).toBe(false);
+      expect(throttle.consume({ ip: '192.0.2.4', email }).allowed).toBe(false);
+    });
+
+    it('get a burst of 60 in production, twice the browsers’, same refill', () => {
+      expect(LOGIN_THROTTLE_RULES.nativeIp).toEqual({ capacity: 60, refillIntervalMs: 20_000 });
+      expect(LOGIN_THROTTLE_RULES.nativeIp.refillIntervalMs).toBe(
+        LOGIN_THROTTLE_RULES.ip.refillIntervalMs,
+      );
+    });
   });
 });

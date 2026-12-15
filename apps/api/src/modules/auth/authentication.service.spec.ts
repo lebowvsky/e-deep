@@ -98,6 +98,7 @@ function setup({
     createIn: jest.fn().mockResolvedValue(ISSUED),
     revokeIn: jest.fn().mockResolvedValue(null),
     revoke: jest.fn().mockResolvedValue(null),
+    revokeById: jest.fn().mockResolvedValue(true),
     revokeAllIn: jest.fn().mockResolvedValue(2),
   };
   const authEvents = {
@@ -116,9 +117,17 @@ function setup({
 }
 
 const web = (email: string, password = PASSWORD) => ({
+  audience: 'web' as const,
   email,
   password,
   rememberMe: true,
+  ip: '203.0.113.7',
+});
+
+const mobile = (email: string, password = PASSWORD) => ({
+  audience: 'mobile' as const,
+  email,
+  password,
   ip: '203.0.113.7',
 });
 
@@ -290,7 +299,11 @@ describe('AuthenticationService', () => {
       await expect(service.loginStaff(admin(STAFF.email, WRONG_CODE))).rejects.toThrow(
         InvalidCredentialsError,
       );
-      expect(throttle.consume).toHaveBeenCalledWith({ ip: '203.0.113.7', email: STAFF.email });
+      expect(throttle.consume).toHaveBeenCalledWith({
+        ip: '203.0.113.7',
+        email: STAFF.email,
+        client: 'browser',
+      });
     });
 
     it('never asks a TOTP code on the web', async () => {
@@ -323,7 +336,11 @@ describe('AuthenticationService', () => {
     await expect(service.loginDiver(web(DIVER.email))).rejects.toMatchObject(
       new TooManyAttemptsError(42),
     );
-    expect(throttle.consume).toHaveBeenCalledWith({ ip: '203.0.113.7', email: DIVER.email });
+    expect(throttle.consume).toHaveBeenCalledWith({
+      ip: '203.0.113.7',
+      email: DIVER.email,
+      client: 'browser',
+    });
     expect(manager.findOneBy).not.toHaveBeenCalled();
     expect(hasher.check).not.toHaveBeenCalled();
     expect(authEvents.record).toHaveBeenCalledWith(null, 'login_throttled');
@@ -364,6 +381,101 @@ describe('AuthenticationService', () => {
         service.loginDiver({ ...web(DIVER.email), replacedTokens: ['old-1'] }),
       ).rejects.toThrow(InvalidCredentialsError);
       expect(sessions.revokeIn).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('mobile login (D51, D53)', () => {
+    it('signs a diver in with a mobile session and the same trail as the web', async () => {
+      const { service, sessions, authEvents } = setup();
+
+      const result = await service.loginDiver(mobile('  Marine@Example.test '));
+
+      expect(result).toStrictEqual({
+        account: { id: DIVER.id, email: DIVER.email, role: 'diver', diverId: 'diver-1' },
+        session: ISSUED,
+      });
+      // `rememberMe` means nothing for the mobile audience: always long (SessionService).
+      expect(sessions.createIn).toHaveBeenCalledWith(expect.anything(), DIVER.id, 'mobile', {
+        rememberMe: false,
+      });
+      expect(authEvents.recordIn).toHaveBeenCalledWith(
+        expect.anything(),
+        DIVER.id,
+        'login_succeeded',
+      );
+    });
+
+    it('draws from the native IP bucket of the throttle', async () => {
+      const { service, throttle } = setup();
+
+      await service.loginDiver(mobile(DIVER.email));
+
+      expect(throttle.consume).toHaveBeenCalledWith({
+        ip: '203.0.113.7',
+        email: DIVER.email,
+        client: 'native',
+      });
+    });
+
+    it('refuses a staff account with the same generic failure, after a real verification', async () => {
+      const { service, hasher, sessions, authEvents } = setup();
+
+      await expect(service.loginDiver(mobile(STAFF.email))).rejects.toThrow(
+        InvalidCredentialsError,
+      );
+      expect(hasher.check).toHaveBeenCalledWith(PASSWORD, 'stored-staff-hash');
+      expect(authEvents.record).toHaveBeenCalledWith(STAFF.id, 'login_failed');
+      expect(sessions.createIn).not.toHaveBeenCalled();
+    });
+
+    it('verifies the dummy hash for an unknown email, with the same error', async () => {
+      const { service, hasher } = setup();
+
+      await expect(service.loginDiver(mobile('nobody@example.test'))).rejects.toThrow(
+        InvalidCredentialsError,
+      );
+      expect(hasher.verifyDummy).toHaveBeenCalledWith(PASSWORD);
+    });
+
+    it('rotates: revokes the presented mobile session in the login transaction', async () => {
+      const { service, sessions } = setup();
+
+      await service.loginDiver({ ...mobile(DIVER.email), replacedTokens: ['old-mobile'] });
+
+      expect(sessions.revokeIn).toHaveBeenCalledTimes(1);
+      expect(sessions.revokeIn).toHaveBeenCalledWith(expect.anything(), 'old-mobile', 'mobile');
+      expect(sessions.revokeIn.mock.invocationCallOrder[0]).toBeLessThan(
+        sessions.createIn.mock.invocationCallOrder[0] ?? 0,
+      );
+    });
+
+    it('keeps the presented mobile session when the login fails', async () => {
+      const { service, sessions } = setup({ check: 'mismatch' });
+
+      await expect(
+        service.loginDiver({ ...mobile(DIVER.email), replacedTokens: ['old-mobile'] }),
+      ).rejects.toThrow(InvalidCredentialsError);
+      expect(sessions.revokeIn).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('signOutSession', () => {
+    it('deletes the caller’s session and traces logout', async () => {
+      const { service, sessions, authEvents } = setup();
+
+      await service.signOutSession(DIVER.id, 'session-1');
+
+      expect(sessions.revokeById).toHaveBeenCalledWith(DIVER.id, 'session-1');
+      expect(authEvents.record).toHaveBeenCalledWith(DIVER.id, 'logout');
+    });
+
+    it('traces nothing when the session was already gone', async () => {
+      const { service, sessions, authEvents } = setup();
+      sessions.revokeById.mockResolvedValue(false);
+
+      await service.signOutSession(DIVER.id, 'session-1');
+
+      expect(authEvents.record).not.toHaveBeenCalled();
     });
   });
 

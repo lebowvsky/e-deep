@@ -5,7 +5,7 @@ import type { DiverId } from '../../common/auth/diver-id';
 import { NotificationsService } from './notifications.service';
 
 /**
- * The bell of the current diver (D81): web session, complete profile and current consent (global
+ * The bell of the current diver (D81): web or mobile session (D52), complete profile and current consent (global
  * guards; the `SessionGuard` marks the answer `Cache-Control: no-store`).
  */
 @Controller('notifications')
