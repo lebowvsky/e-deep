@@ -44,6 +44,7 @@ import { useCurrentDiver } from '@/shared/session/hooks/useCurrentDiver';
 import { useSiteCommands } from '@/shared/sites/hooks/useSiteCommands';
 import { useSites } from '@/shared/sites/hooks/useSites';
 import { useToast } from '@/shared/ui/Toast';
+import { newId } from '@/shared/lib/newId';
 
 /**
  * V1: every diver creates their own dives, so the shared event of an edited dive is theirs to edit.
@@ -335,9 +336,7 @@ interface ShareDiveFormProps extends ShareLoaderProps {
 
 /** The form of a proposed dive: its values and its target read once, when it opens. */
 function ShareDiveForm({ mode, prefill, sites, buddies, ...props }: ShareDiveFormProps) {
-  const [initialValues] = useState(() =>
-    shareDiveValues(prefill, { sites, buddies, newId: () => crypto.randomUUID() }),
-  );
+  const [initialValues] = useState(() => shareDiveValues(prefill, { sites, buddies, newId }));
   const [target] = useState<DiveFormTarget>(() => ({
     kind: 'create',
     fromShareId: mode.shareId,
