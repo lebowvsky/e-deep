@@ -16,6 +16,7 @@ pnpm migration:run                  # migrations API (build puis CLI TypeORM)
 pnpm db:seed                        # données fictives de dev (vide puis remplit le carnet ; base locale seulement)
 pnpm dev                            # api :3000, web :5173, admin :5174
 pnpm dev:api | dev:web | dev:admin
+pnpm --filter @e-deep/mobile run ios|android   # dev build de l'app mobile (apps/mobile/CLAUDE.md)
 
 pnpm lint && pnpm typecheck && pnpm test && pnpm build   # à lancer avant chaque commit
 pnpm --filter web run check:public-bundle   # + avant chaque commit web : `/` n'embarque pas l'app connectée

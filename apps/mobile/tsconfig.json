@@ -1,0 +1,14 @@
+{
+  "extends": ["expo/tsconfig.base", "@e-deep/tsconfig/base.json"],
+  "compilerOptions": {
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "customConditions": ["react-native"],
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "allowJs": false,
+    "types": ["jest"],
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "app.config.ts"]
+}

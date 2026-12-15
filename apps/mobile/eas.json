@@ -1,0 +1,23 @@
+{
+  "cli": { "version": ">= 28.0.0", "appVersionSource": "remote" },
+  "build": {
+    "development": {
+      "distribution": "internal",
+      "env": { "APP_VARIANT": "development" }
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "APP_VARIANT": "preview",
+        "EXPO_PUBLIC_API_BASE_URL": "https://edeep-diving.com/api"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "APP_VARIANT": "production",
+        "EXPO_PUBLIC_API_BASE_URL": "https://edeep-diving.com/api"
+      }
+    }
+  }
+}

@@ -166,6 +166,15 @@ e-deep/
 │           ├── features/<domaine>/
 │           ├── shared/{ui,hooks,lib}
 │           └── styles/index.css  entrée Tailwind + thème shadcn
+│   └── mobile/                   app compagnon Expo (SDK 58) + React Native 0.88, en cours (M0,
+│       │                         docs/plans/mobile-app.md) ; CNG : ios/ et android/ jamais commités
+│       ├── CLAUDE.md             règles de l'app pour les agents (écarts avec les skills RN)
+│       ├── app.config.ts         variantes APP_VARIANT (D88), ATS, sauvegardes, plugins
+│       ├── eas.json              profils development, preview, production (D87)
+│       └── src/
+│           ├── app/              routes Expo Router (_layout, (auth)/login, _dev/intl en dev seulement)
+│           ├── theme/            conversion de @e-deep/design-tokens pour StyleSheet (D58)
+│           └── shared/, features/ même découpage que le web
 ├── packages/
 │   ├── shared/                   @e-deep/shared : types des contrats d'API
 │   ├── client/                   @e-deep/client : code runtime partagé par web et admin (et le futur
@@ -202,15 +211,16 @@ e-deep/
 
 Versions vérifiées le 2026-11-06. Node **26 LTS** (`.nvmrc`), pnpm **12.18** (`packageManager`).
 
-| Zone         | Stack                                                                                                                                                                                                                                                                              |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Racine       | TypeScript ~6.0.3, ESLint 10 + typescript-eslint 8 (type-checked), Prettier 3                                                                                                                                                                                                      |
-| `apps/api`   | NestJS 12.4 (**CommonJS**), @nestjs/config, TypeORM 1.1 + pg, class-validator / class-transformer, Jest 30 + ts-jest + supertest. Authentification **sans dépendance** : `node:crypto` (Argon2id, SHA-256, HMAC, AES-256-GCM, TOTP), en-tête `Cookie` lu à la main (D33, D35, D42) |
-| `apps/web`   | React 19.3, Vite 8 (Rolldown), @vitejs/plugin-react 6, sass-embedded, Geist via fontsource, React Router 8 (data mode), TanStack Query 5.107 (D24), Vitest 5 + Testing Library (+ user-event) + jsdom, Playwright (captures)                                                       |
-| `apps/admin` | Pareil que web pour React/Vite/tests, plus Tailwind 4.3 (`@tailwindcss/vite`) et shadcn/ui (CLI 4.23, base Radix, preset Nova), React Router 8 (data mode, D42), sans TanStack Query                                                                                               |
-| Infra dev    | PostgreSQL 18 (`postgres:18-alpine`) via docker compose                                                                                                                                                                                                                            |
-| Infra prod   | Docker Compose sur un VPS : Caddy 2.11 (TLS, proxy, statique), image de l'api sur `node:26-alpine`, PostgreSQL 18 (§12)                                                                                                                                                            |
-| CI           | GitHub Actions (`.github/workflows/ci.yml`) : format, lint et typecheck ; tests ; build et `check:public-bundle` ; `test:db` sur un PostgreSQL 18 jetable. Actions épinglées par SHA, mises à jour par Dependabot                                                                  |
+| Zone          | Stack                                                                                                                                                                                                                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Racine        | TypeScript ~6.0.3, ESLint 10 + typescript-eslint 8 (type-checked), Prettier 3                                                                                                                                                                                                      |
+| `apps/api`    | NestJS 12.4 (**CommonJS**), @nestjs/config, TypeORM 1.1 + pg, class-validator / class-transformer, Jest 30 + ts-jest + supertest. Authentification **sans dépendance** : `node:crypto` (Argon2id, SHA-256, HMAC, AES-256-GCM, TOTP), en-tête `Cookie` lu à la main (D33, D35, D42) |
+| `apps/web`    | React 19.3, Vite 8 (Rolldown), @vitejs/plugin-react 6, sass-embedded, Geist via fontsource, React Router 8 (data mode), TanStack Query 5.107 (D24), Vitest 5 + Testing Library (+ user-event) + jsdom, Playwright (captures)                                                       |
+| `apps/admin`  | Pareil que web pour React/Vite/tests, plus Tailwind 4.3 (`@tailwindcss/vite`) et shadcn/ui (CLI 4.23, base Radix, preset Nova), React Router 8 (data mode, D42), sans TanStack Query                                                                                               |
+| `apps/mobile` | Expo SDK 58 (CNG, dev builds), React Native 0.88, React 19.3, Expo Router 58, StyleSheet + `@e-deep/design-tokens` (D58), Jest 30 + jest-expo + Testing Library RN 14 ; base SQLCipher et SecureStore à venir (M0, D57)                                                            |
+| Infra dev     | PostgreSQL 18 (`postgres:18-alpine`) via docker compose                                                                                                                                                                                                                            |
+| Infra prod    | Docker Compose sur un VPS : Caddy 2.11 (TLS, proxy, statique), image de l'api sur `node:26-alpine`, PostgreSQL 18 (§12)                                                                                                                                                            |
+| CI            | GitHub Actions (`.github/workflows/ci.yml`) : format, lint et typecheck ; tests ; build et `check:public-bundle` ; `test:db` sur un PostgreSQL 18 jetable. Actions épinglées par SHA, mises à jour par Dependabot                                                                  |
 
 Ports de dev : API `3000`, web `5173`, admin `5174` (`strictPort`). Chaque front sert l'API sur sa
 propre origine : le proxy Vite (`server.proxy` et `preview.proxy`) redirige `/api` vers `:3000`,
