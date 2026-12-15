@@ -768,7 +768,9 @@ Révision du **2026-11-18**.
     identique (comparaison de l'agrégat normalisé), la réponse est **200** avec le même corps, sans
     écriture ; un contenu différent, une plongée supprimée ou un id d'un autre plongeur → **409**
     `identifier-conflict`, au corps identique dans les trois cas.
-  - L'API accepte tout UUID (le front tire encore des v4) ; UUIDv7 (D-02) reste à faire côté front.
+  - L'API accepte tout UUID, sans échéance. Le front tire des UUIDv7 (D-02) depuis le lot 1d du
+    plan fondations (`@e-deep/client/ids`) ; les lignes créées avant et les anciens brouillons
+    gardent leurs v4 (D-45, réservée ici : texte au §1.2 de `docs/plans/mobile-foundations.md`).
   - La palanquée envoyée compte **50 binômes au plus** (`too-many`), comme les observations ;
     les binômes et les lignes de palanquée sont verrouillés dans l'ordre des ids (pas
     d'interblocage entre deux écritures concurrentes).

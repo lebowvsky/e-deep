@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { SaveDive, SaveDiveResult } from '../api/saveDive';
 import type { DiveDetailView } from '@e-deep/client/dives';
+import { newId as drawNewId } from '@/shared/lib/newId';
 import { toSaveDiveInput, type DiveFormIds, type DiveFormTarget } from './convert';
 import {
   changeAction,
@@ -46,8 +47,8 @@ export interface UseDiveFormOptions {
   /** The site is in the log on the API; any other is sent as new (`toSaveDiveInput`). */
   isSavedSite: (id: string) => boolean;
   /**
-   * Ids of new dives, sites, buddies and rows: `crypto.randomUUID()` (v4) by default, D22 expects a
-   * UUIDv7. Keep it stable (memoised actions).
+   * Ids of new dives, sites, buddies and rows: UUIDv7 (`@/shared/lib/newId`, D22) by default. Keep it
+   * stable (memoised actions).
    */
   newId?: () => string;
   /** Epoch milliseconds, for the draft time. */
@@ -128,8 +129,6 @@ export interface DiveForm {
   submit: () => Promise<SubmitOutcome>;
 }
 
-const randomId = () => crypto.randomUUID();
-
 const drawIds = (newId: () => string): DiveFormIds => ({ eventId: newId(), newSiteId: newId() });
 
 /** A draft before its save time. */
@@ -193,7 +192,7 @@ export function useDiveForm({
   saveDive,
   draftStore,
   isSavedSite,
-  newId = randomId,
+  newId = drawNewId,
   now = Date.now,
 }: UseDiveFormOptions): DiveForm {
   const [state, dispatch] = useReducer(diveFormReducer, initialValues, (values) =>

@@ -10,6 +10,7 @@ import {
   type DeleteSiteResult,
 } from '@e-deep/client/sites';
 import { useSitesRepository } from '../repository/useSitesRepository';
+import { newId } from '@/shared/lib/newId';
 
 export interface SiteCommands {
   create: (draft: SiteDraft, createdVia: SiteOrigin) => Promise<Site>;
@@ -29,8 +30,7 @@ const WRITE_KEYS = [sitesKeys.all, divesKeys.all, dashboardKeys.all];
 
 /**
  * The writes on the sites, through the injected repository; each one refreshes what it changes,
- * awaited so that the page it leads to reads it. Ids are UUID v4 (`crypto.randomUUID()`), as for
- * the dives.
+ * awaited so that the page it leads to reads it. Ids are UUIDv7 (`newId`), as for the dives.
  */
 export function useSiteCommands(): SiteCommands {
   const repository = useSitesRepository();
@@ -46,10 +46,7 @@ export function useSiteCommands(): SiteCommands {
     }
     return {
       create: (draft, createdVia) =>
-        refreshed(
-          createSite(repository, draft, { id: crypto.randomUUID(), createdVia }),
-          CREATION_KEYS,
-        ),
+        refreshed(createSite(repository, draft, { id: newId(), createdVia }), CREATION_KEYS),
       update: (site, draft) => refreshed(updateSite(repository, site, draft), WRITE_KEYS),
       merge: (source, target) => refreshed(mergeSites(repository, source, target), WRITE_KEYS),
       remove: (entry) => refreshed(deleteSite(repository, entry), WRITE_KEYS),
