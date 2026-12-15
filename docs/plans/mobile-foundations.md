@@ -399,6 +399,8 @@ Tests :
 - limite JSON explicite (`configure-app.ts`) ;
 - seaux à jetons généralisés (`common/rate-limit/token-buckets.ts`).
 
+Choix à l'implémentation (2026-12-15) : les seaux à jetons existaient déjà (`buddy-connections`) ; les clés par session et les seaux du push et du pull arrivent avec leurs routes (3b, 3c). `SyncedWrite.deletedAt` devient une intention `deleted: boolean` (la date est celle du serveur ; une ligne déjà supprimée garde son instant). `baseUpdatedAt` et l'`updated_at` serveur se comparent en `SyncInstant` (ISO UTC à six décimales, le format du curseur), lu en SQL seulement quand une écriture vivante vise une tombstone ; le PUT web ne transmet plus de base au service (LWW, D-25). La participation est tirée par `SELECT uuidv7()` de PostgreSQL. `DELETE /api/dives/:id` retire les propositions en attente (D85 et D-54 validées) par `tombstoneDiveIn`, que le `dive-delete` du 3c réutilisera ; un id invalide donne 400 `{ id: ['uuid'] }` (`routeIdPipe`, comme les autres routes d'écriture). Purge planifiée par un timer systemd (`deploy/purge/`, 04:30 UTC) ; purger un événement source supprime ses propositions en `CASCADE`, acceptées comprises (assumé, `ARCHITECTURE.md` §11). Le module de 3b ne pourra pas s'appeler `SyncModule` (nom pris par `common/sync/sync.module.ts`).
+
 **3b, pull.**
 
 - `apps/api/src/modules/sync/{sync.module,sync.controller,sync-pull.service,sync-cursor}.ts` ;
