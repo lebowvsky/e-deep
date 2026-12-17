@@ -219,9 +219,11 @@ export default defineConfig([
       'no-restricted-syntax': ['error', INLINE_STYLE, COLOR_LITERAL],
     },
   },
-  // The theme converts the design tokens: the only place where a color literal may appear.
+  // The theme converts the design tokens: the only place where a color literal may appear. The app
+  // config too: Expo evaluates it on its own and it cannot import @e-deep/design-tokens, so its few
+  // colors are copied from the tokens there.
   {
-    files: ['apps/mobile/src/theme/**/*.{ts,tsx}'],
+    files: ['apps/mobile/src/theme/**/*.{ts,tsx}', 'apps/mobile/app.config.ts'],
     rules: {
       'no-restricted-syntax': ['error', INLINE_STYLE],
     },

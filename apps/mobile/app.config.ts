@@ -22,6 +22,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     orientation: 'portrait',
     // Dark theme only (D17); expo-system-ui applies it on Android.
     userInterfaceStyle: 'dark',
+    // Root view behind every screen (expo-system-ui): color.abyss of @e-deep/design-tokens, which
+    // the app config cannot import. Avoids a light flash at launch and during transitions.
+    backgroundColor: '#060C18',
     ios: {
       bundleIdentifier: id,
       supportsTablet: false,
