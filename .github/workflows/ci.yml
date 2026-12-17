@@ -57,6 +57,22 @@ jobs:
       # `/` must not ship the signed-in app nor any dev-only module (builds on its own).
       - run: pnpm --filter web run check:public-bundle
 
+  # The mobile app (D60): lint, typecheck and tests already run in the jobs above (pnpm -r). This
+  # job bundles the iOS and Android JS with Metro, which proves the workspace packages resolve; no
+  # native build in CI. The app is not deployed: this job is not in deploy's needs.
+  mobile:
+    name: Mobile bundle (expo export)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @e-deep/mobile run export
+
   test-db:
     name: Database tests
     runs-on: ubuntu-latest
