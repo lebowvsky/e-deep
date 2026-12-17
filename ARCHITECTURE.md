@@ -876,6 +876,18 @@ Issus du schéma du carnet (2026-11-08) :
   2026-12-15) : purger un événement source supprimé depuis plus de 90 jours supprime en `CASCADE`
   ses propositions, acceptées comprises ; le destinataire garde sa plongée mais perd « Proposée
   par » (`DiveDetail.sharedBy`).
+- **Tombstone renvoyée supprimée** (relevé au lot 3a, 2026-12-16) : un `upsertIn` qui renvoie
+  comme supprimée une ligne déjà supprimée garde son `deleted_at` (D-42), mais l'upsert réécrit la
+  ligne et le trigger avance son `updated_at` ; une écriture fondée sur l'ancien `updated_at`
+  serait alors refusée comme restauration périmée. Comportement antérieur au lot 3a, inatteignable
+  par la sync en V1 (une plongée se supprime par `dive-delete`, donc `tombstoneDiveIn`, qui
+  n'écrit rien sur une plongée déjà supprimée ; le mobile ne supprime ni site ni binôme). Ne pas
+  « ne rien écrire sur une tombstone » sans précaution : `updateBuddyLevel` réécrit volontairement
+  un contact supprimé avec un nouveau niveau avant de le restaurer. À vérifier par un test au
+  lot 3c (choix du porteur).
+- **Sauvegarde sans délai maximal** (relevé à la revue du lot 3a) : `edeep-backup.service` n'a pas
+  de `TimeoutStartSec` ; un `pg_dump` ou un envoi bloqué laisserait l'unité active et empêcherait
+  les sauvegardes suivantes. La purge en a un (15 min) ; à ajouter à la sauvegarde.
 - **Partage des plongées** (D-08) : transfert des événements partagés à insérer dans
   `DiversService.deleteAccount`, avant le `DELETE`, et passage de `fk_dive_events__creator_id` en
   `RESTRICT`.
@@ -1468,10 +1480,11 @@ age -d -i ~/.config/edeep/backup-age.key edeep-<date>.dump.age \
 
 ### Purge planifiée (D55)
 
-`deploy/purge/` : `edeep-purge.service` lance `node dist/cli/purge.js` dans le conteneur api
-(`docker compose exec -T`, environnement du conteneur), chaque jour à 04:30 UTC par
-`edeep-purge.timer`, après la sauvegarde de 03:30 (la sauvegarde contient encore ce que la purge
-supprime). Elle n'affiche que des compteurs.
+`deploy/purge/` : `edeep-purge.service` lance `node dist/cli/purge.js` dans un conteneur api
+jetable (`docker compose run --rm -T`, image déployée et environnement de l'api, même pendant un
+arrêt de l'api), chaque jour à 04:30 UTC par `edeep-purge.timer`, après la sauvegarde de 03:30 (la
+sauvegarde contient encore ce que la purge supprime). Bornée à 15 minutes (`TimeoutStartSec`) :
+une purge bloquée sur un verrou ne bloque pas les jours suivants. Elle n'affiche que des compteurs.
 
 ```bash
 # Installation (une fois, sur le serveur, après le merge du lot 3a)

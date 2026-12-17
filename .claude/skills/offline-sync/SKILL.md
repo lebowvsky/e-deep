@@ -91,5 +91,8 @@ diverId, request, mode)`, un seul chemin d'écriture avec le web.
 - `test:db` : scénarios 1 à 11 du plan fondations §7.2, matrice §7.1 (A ne lit ni n'écrit rien de
   B), rapprochement des propositions par le push. Les suites qui démarrent une app appellent
   `resetDatabaseBeforeBoot()`. Comparer les instants à la µs (`Fixtures.updatedAt`).
+- Piège : renvoyer par `upsertIn` une ligne déjà supprimée, comme supprimée, avance son
+  `updated_at` (le trigger, l'upsert réécrit la ligne) ; aucun chemin du push ne doit le faire
+  (`dive-delete` passe par `tombstoneDiveIn`). Un test du lot 3c le vérifie (`ARCHITECTURE.md` §11).
 - Piège : une écriture de test construite en recopiant une entité (`{ ...site }`) échappe au
   contrôle des propriétés en trop de TypeScript ; construire les écritures champ par champ.
