@@ -353,8 +353,13 @@ describe('DivesService', () => {
         participation: { deleted: true },
       });
       await dives.upsertDive(diver.id, write, recentPull());
+      const written = await tombstonesOf(write.event.id, write.participation.id);
+      expect(written.participation.deletedAt).toEqual(written.event.deletedAt);
+      // Aged (two different instants), so that a rewrite of `deleted_at` cannot hide in the same
+      // millisecond.
+      await fixtures.ageTombstone('dive_events', write.event.id, 1);
+      await fixtures.ageTombstone('dive_participations', write.participation.id, 2);
       const tombstones = await tombstonesOf(write.event.id, write.participation.id);
-      expect(tombstones.participation.deletedAt).toEqual(tombstones.event.deletedAt);
 
       await dives.upsertDive(
         diver.id,
@@ -370,12 +375,12 @@ describe('DivesService', () => {
         recentPull(),
       );
 
-      // The instant of the deletion is kept exactly, one for both parts. `updated_at` is not: the
-      // upsert rewrites the rows and the `set_updated_at()` trigger moves it (unlike
-      // `DELETE /api/dives/:id`, which writes nothing for a dive already deleted).
+      // The instant of each deletion is kept exactly. `updated_at` is not: the upsert rewrites the
+      // rows and the `set_updated_at()` trigger moves it (unlike `DELETE /api/dives/:id`, which
+      // writes nothing for a dive already deleted).
       const after = await tombstonesOf(write.event.id, write.participation.id);
       expect(after.event.deletedAt).toEqual(tombstones.event.deletedAt);
-      expect(after.participation.deletedAt).toEqual(tombstones.event.deletedAt);
+      expect(after.participation.deletedAt).toEqual(tombstones.participation.deletedAt);
     });
 
     it('clears both tombstones on a live write', async () => {

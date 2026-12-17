@@ -15,8 +15,12 @@ Type=oneshot
 User=ubuntu
 Group=ubuntu
 WorkingDirectory=/home/ubuntu/e-deep
-# `exec` in the running api container: its image is the deployed one, its environment the one
-# compose gives it (database, SYNC_PURGE_HORIZON_DAYS default). -T: no terminal under systemd.
-ExecStart=/usr/bin/docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml exec -T api node dist/cli/purge.js
+# A one-off api container (`run --rm`, like the other operator commands of ARCHITECTURE.md §12):
+# the deployed image (TAG of .env.prod) and the environment compose gives the api (database,
+# SYNC_PURGE_HORIZON_DAYS default); it works even while the api container is stopped.
+# -T: no terminal under systemd.
+ExecStart=/usr/bin/docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml run --rm -T api node dist/cli/purge.js
 Nice=10
 IOSchedulingClass=idle
+# Bounded: a purge stuck on a lock must not stay "activating" and block the next days.
+TimeoutStartSec=15min

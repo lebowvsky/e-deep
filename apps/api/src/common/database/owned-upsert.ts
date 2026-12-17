@@ -1,5 +1,6 @@
 import type { EntityManager, EntityTarget, ObjectLiteral } from 'typeorm';
 import { IdentifierConflictError } from '../errors/domain-errors';
+import { quoteIdentifier } from './quote-identifier';
 
 /**
  * Idempotent upsert keyed by the client-generated `id`, without takeover:
@@ -49,8 +50,4 @@ export async function upsertOwnedRow<T extends ObjectLiteral & { id: string }>(
   if (!Array.isArray(rows) || rows.length === 0) {
     throw new IdentifierConflictError();
   }
-}
-
-function quoteIdentifier(identifier: string): string {
-  return `"${identifier.replaceAll('"', '""')}"`;
 }

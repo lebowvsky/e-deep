@@ -3,6 +3,7 @@ import { isStaleRestore } from '../sync/sync-rules';
 import { toSyncInstant, type SyncInstant } from '../sync/sync-instant';
 import type { SyncedWrite } from '../sync/sync.types';
 import { queryRows } from './query-rows';
+import { quoteIdentifier } from './quote-identifier';
 
 /**
  * SQL rendering of a `timestamptz` column as a `SyncInstant` (UTC, microseconds): the one format of
@@ -28,7 +29,7 @@ export async function readUpdatedAtIn<T extends ObjectLiteral>(
   const { tableName } = manager.connection.getMetadata(target);
   const [row] = await queryRows<{ updated_at: string }>(
     manager,
-    `SELECT ${syncInstantSql('updated_at')} AS updated_at FROM "${tableName}" WHERE id = $1`,
+    `SELECT ${syncInstantSql('updated_at')} AS updated_at FROM ${quoteIdentifier(tableName)} WHERE id = $1`,
     [id],
   );
   if (row === undefined) {

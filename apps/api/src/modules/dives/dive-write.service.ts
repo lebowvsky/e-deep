@@ -8,7 +8,6 @@ import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { DiverId } from '../../common/auth/diver-id';
 import { lockIdForTransaction } from '../../common/database/advisory-lock';
-import { readUpdatedAtIn } from '../../common/database/sync-instant-sql';
 import { drawUuidV7In } from '../../common/database/uuidv7';
 import { IdentifierConflictError, InvalidReferenceError } from '../../common/errors/domain-errors';
 import { normalizeUuid } from '../../common/ids/uuid';
@@ -289,7 +288,8 @@ export class DiveWriteService {
         lastName: current.lastName,
         certificationLevelId,
         // The locked row's own state: a contact already deleted stays so, with its instant (D-42).
-        baseUpdatedAt: await readUpdatedAtIn(manager, Buddy, current.id),
+        // Never a live write onto a tombstone, so no stale restore check reads the base: none sent.
+        baseUpdatedAt: null,
         deleted: current.deletedAt !== null,
       },
       new Date(),

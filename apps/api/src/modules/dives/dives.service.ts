@@ -12,7 +12,7 @@ import {
   InvalidReferenceError,
   TooManyObservationsError,
 } from '../../common/errors/domain-errors';
-import { canonicalUuids } from '../../common/ids/uuid';
+import { canonicalUuids, isSameUuid } from '../../common/ids/uuid';
 import { assertWithinPurgeHorizon, tombstoneToWrite } from '../../common/sync/sync-rules';
 import { SYNC_SETTINGS, type SyncSettings } from '../../common/sync/sync-settings';
 import type { PullPage, SyncCursor, SyncWriteResult } from '../../common/sync/sync.types';
@@ -247,8 +247,17 @@ export class DivesService {
    * accepted and declined ones are kept, D85). A dive already deleted is not written again, so its
    * `deleted_at` and `updated_at` stay as they are. Shared by the online route and, later, the
    * `dive-delete` change of the sync push (after its conflict check, D-41).
+   *
+   * @throws {Error} when the dive is not the diver's (a caller that skipped `findDiveForWriteIn`):
+   * a programming error, refused before any write, never a client answer.
    */
   async tombstoneDiveIn(manager: EntityManager, diverId: DiverId, dive: Dive): Promise<void> {
+    if (
+      !isSameUuid(dive.event.creatorId, diverId) ||
+      !isSameUuid(dive.participation.diverId, diverId)
+    ) {
+      throw new Error("tombstoneDiveIn: the dive is not the diver's");
+    }
     if (dive.event.deletedAt !== null && dive.participation.deletedAt !== null) {
       return;
     }

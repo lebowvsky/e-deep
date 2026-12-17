@@ -27,8 +27,6 @@ const SAVED: DiveWriteResponse = { id: 'dive', number: 12, updatedAt: '2026-11-1
 
 /** What the fake `uuidv7()` draws (D-45). */
 const DRAWN_V7 = '01900000-0000-7000-8000-0000000000d1';
-/** The microsecond `updated_at` the fake database reads for a locked row (D-41). */
-const ROW_UPDATED_AT = '2026-07-02T00:00:00.000123Z';
 
 /** Rows the fake manager finds, by entity. */
 interface StoredRows {
@@ -52,17 +50,10 @@ function setup(lookup: DiveLookup, rows: StoredRows = {}) {
     throw new Error('Unexpected entity');
   };
   const manager = {
-    // The only raw reads of the service: the id drawn by PostgreSQL, a row's `updated_at`.
+    // The only raw read of the service: the id drawn by PostgreSQL.
     query: jest.fn((sql: string) =>
-      Promise.resolve(
-        sql.includes('uuidv7()')
-          ? [{ id: DRAWN_V7 }]
-          : sql.includes('to_char(')
-            ? [{ updated_at: ROW_UPDATED_AT }]
-            : [],
-      ),
+      Promise.resolve(sql.includes('uuidv7()') ? [{ id: DRAWN_V7 }] : []),
     ),
-    connection: { getMetadata: () => ({ tableName: 'buddies' }) },
     findOneBy: jest.fn((entity: unknown, where: Record<string, unknown>) =>
       Promise.resolve(findBy(entity, where)),
     ),
@@ -408,8 +399,8 @@ describe('DiveWriteService', () => {
             firstName: 'Luc',
             lastName: 'Bernard',
             certificationLevelId: N3_ID,
-            // The locked row's own `updated_at`, at the microsecond (D-41).
-            baseUpdatedAt: ROW_UPDATED_AT,
+            // No base: the write copies the row's own deleted state, never a stale restore (D-41).
+            baseUpdatedAt: null,
             deleted: false,
           },
           expect.any(Date),

@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { NotFoundException } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
+import { asDiverId } from '../../src/common/auth/diver-id';
 import { BuddiesService } from '../../src/modules/buddies/buddies.service';
+import { DiveShare } from '../../src/modules/dive-shares/dive-share.entity';
 import { DiveSitesService } from '../../src/modules/dive-sites/dive-sites.service';
 import { DiveEvent } from '../../src/modules/dives/dive-event.entity';
 import { DiveLogService } from '../../src/modules/dives/dive-log.service';
@@ -138,5 +140,37 @@ describe('dive deletion (db)', () => {
     );
     expect(participationAfter.participation).toEqual(participationBefore.participation);
     expect(participationAfter.event.deletedAt).toBeInstanceOf(Date);
+  });
+
+  it("refuses to tombstone another diver's dive, before writing anything", async () => {
+    const me = await fixtures.diver();
+    const other = await liveDive();
+    const recipient = await fixtures.diver();
+    await dataSource.manager.insert(DiveShare, {
+      sourceEventId: other.eventId,
+      recipientId: recipient.id,
+      status: 'pending',
+    });
+    const untouched = await stateOf(other.eventId, other.participationId);
+
+    // A caller that would skip the `own` check of `findDiveForWriteIn` (the lookup is made as B).
+    await expect(
+      dataSource.transaction(async (manager) => {
+        const lookup = await dives.findDiveForWriteIn(
+          manager,
+          asDiverId(other.diver.id),
+          other.eventId,
+        );
+        if (lookup.status !== 'own') {
+          throw new Error('Expected the dive of B');
+        }
+        await dives.tombstoneDiveIn(manager, asDiverId(me.id), lookup.dive);
+      }),
+    ).rejects.toThrow("tombstoneDiveIn: the dive is not the diver's");
+
+    expect(await stateOf(other.eventId, other.participationId)).toEqual(untouched);
+    expect(
+      await dataSource.manager.findBy(DiveShare, { sourceEventId: other.eventId }),
+    ).toMatchObject([{ recipientId: recipient.id, status: 'pending' }]);
   });
 });

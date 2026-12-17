@@ -212,6 +212,9 @@ describe('DiveSitesService and BuddiesService', () => {
       const buddy = buddyWrite({ deleted: true });
       await sites.upsert(diver.id, site, recentPull());
       await buddies.upsert(diver.id, buddy, recentPull());
+      // Aged, so that a rewrite of `deleted_at` cannot hide in the same millisecond.
+      await fixtures.ageTombstone('dive_sites', site.id, 1);
+      await fixtures.ageTombstone('buddies', buddy.id, 1);
       const siteTombstone = await tombstoneOf(DiveSite, site.id);
       const buddyTombstone = await tombstoneOf(Buddy, buddy.id);
 
