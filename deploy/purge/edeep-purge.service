@@ -1,0 +1,26 @@
+# Purge of the expired sync tombstones, sessions and auth events (D55, `PurgeService`), run in the
+# api container: `node dist/cli/purge.js` prints the counters only (ARCHITECTURE.md §12).
+# Installed to /etc/systemd/system/ with its timer:
+#   sudo cp deploy/purge/edeep-purge.service deploy/purge/edeep-purge.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now edeep-purge.timer
+#   sudo systemctl start edeep-purge.service && journalctl -u edeep-purge -n 20   # immediate run
+[Unit]
+Description=E-Deep purge of expired tombstones, sessions and auth events
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/e-deep
+# A one-off api container (`run --rm`, like the other operator commands of ARCHITECTURE.md §12):
+# the deployed image (TAG of .env.prod) and the environment compose gives the api (database,
+# SYNC_PURGE_HORIZON_DAYS default); it works even while the api container is stopped.
+# -T: no terminal under systemd.
+ExecStart=/usr/bin/docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml run --rm -T api node dist/cli/purge.js
+Nice=10
+IOSchedulingClass=idle
+# Bounded: a purge stuck on a lock must not stay "activating" and block the next days.
+TimeoutStartSec=15min

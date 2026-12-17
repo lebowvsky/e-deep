@@ -161,6 +161,7 @@ const MATRIX: Readonly<Record<string, MatrixEntry>> = {
   'GET /api/dives/:id': { kind: 'logbook', path: ({ diveB }) => `/api/dives/${diveB}` },
   'POST /api/dives': { kind: 'logbook', path: fixed('/api/dives') },
   'PUT /api/dives/:id': { kind: 'logbook', path: ({ diveB }) => `/api/dives/${diveB}` },
+  'DELETE /api/dives/:id': { kind: 'logbook', path: ({ diveB }) => `/api/dives/${diveB}` },
   'GET /api/sites': { kind: 'logbook', path: fixed('/api/sites') },
   'GET /api/sites/:id': { kind: 'logbook', path: ({ siteB }) => `/api/sites/${siteB}` },
   'POST /api/sites': { kind: 'logbook', path: fixed('/api/sites') },
@@ -707,6 +708,22 @@ describe('authorization matrix (db)', () => {
       expect((response.body as { sites: SiteResponse[] }).sites.map((site) => site.id)).toEqual([
         ids.siteA,
       ]);
+    });
+
+    // Last of this block: A's own dive, deleted here, would count in the checks above.
+    it('DELETE /api/dives/:id: A deletes its own dive (204, again 204); B’s dive: the same 404 as an unknown id, B intact', async () => {
+      const own = diveWriteRequest({ event: { siteId: ids.siteA } });
+      await as(cookies.a).post('/api/dives', own).expect(201);
+
+      await as(cookies.a).delete(`/api/dives/${own.event.id}`).expect(204);
+      await as(cookies.a).delete(`/api/dives/${own.event.id}`).expect(204);
+      await as(cookies.a).get(`/api/dives/${own.event.id}`).expect(404);
+
+      const foreign = await as(cookies.a).delete(`/api/dives/${ids.diveB}`).expect(404);
+      const unknown = await as(cookies.a).delete(`/api/dives/${randomUUID()}`).expect(404);
+      expect(foreign.body).toStrictEqual(unknown.body);
+      // B's dive is still live (and `afterEach` checks B is untouched).
+      await as(cookies.b).get(`/api/dives/${ids.diveB}`).expect(200);
     });
   });
 

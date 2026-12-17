@@ -21,6 +21,7 @@
 import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { DataSource, QueryFailedError } from 'typeorm';
+import { asDiverId } from '../../common/auth/diver-id';
 import { DomainError, DomainValidationError } from '../../common/errors/domain-errors';
 import { errorClassName } from '../../common/logging/error-class-name';
 import { DEFAULT_PURGE_HORIZON_DAYS, type SyncSettings } from '../../common/sync/sync-settings';
@@ -234,7 +235,7 @@ class DevSeeder {
   }
 
   private async seedLogbook(diver: SeedDiver, report: SeedReport): Promise<void> {
-    const diverId = this.required(this.diverIds, diver.key);
+    const diverId = asDiverId(this.required(this.diverIds, diver.key));
     const lastPulledAt = new Date();
     const siteIds = new Map<string, string>();
     const buddyIds = new Map<string, string>();
@@ -257,7 +258,7 @@ class DevSeeder {
           accessNotes: site.accessNotes ?? null,
           createdVia: site.latitude === null ? 'quick' : 'full',
           baseUpdatedAt: null,
-          deletedAt: null,
+          deleted: false,
         },
         lastPulledAt,
       );
@@ -276,7 +277,7 @@ class DevSeeder {
           certificationLevelId:
             buddy.levelCode === undefined ? null : this.levelId(buddy.levelCode),
           baseUpdatedAt: null,
-          deletedAt: null,
+          deleted: false,
         },
         lastPulledAt,
       );
@@ -303,7 +304,7 @@ class DevSeeder {
             ...NO_EVENT_CONDITIONS,
             ...dive.detail?.conditions,
             baseUpdatedAt: null,
-            deletedAt: null,
+            deleted: false,
           },
           // No level sent: the diver's current level is copied (D-09).
           participation: {
@@ -319,7 +320,7 @@ class DevSeeder {
             ...NO_PARTICIPATION_DETAIL,
             ...dive.detail?.participation,
             baseUpdatedAt: null,
-            deletedAt: null,
+            deleted: false,
           },
           buddyIds: dive.buddyKeys.map((key) => this.required(buddyIds, key)),
           observations: dive.detail?.observations ?? [],

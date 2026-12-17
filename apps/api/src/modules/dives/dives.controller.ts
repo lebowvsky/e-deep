@@ -2,7 +2,9 @@ import type { DiveDetail, DiveLogResponse, DiveWriteResponse } from '@e-deep/sha
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
@@ -76,6 +78,20 @@ export class DivesController {
   ): Promise<DiveWriteResponse> {
     assertConsistent(request, id);
     return this.diveWriteService.replace(diverId, id, request);
+  }
+
+  /**
+   * `DELETE /api/dives/:id` (D-43): deletes a dive of the current diver (204), again 204 once
+   * deleted; 404 when absent or another diver's. Web only: the app deletes through the sync.
+   */
+  @Delete(':id')
+  @Audiences('web')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(
+    @CurrentDiverId() diverId: DiverId,
+    @Param('id', routeIdPipe()) id: string,
+  ): Promise<void> {
+    return this.diveWriteService.delete(diverId, id);
   }
 }
 

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DataSource } from 'typeorm';
+import { asDiverId } from '../../src/common/auth/diver-id';
+import type { SyncInstant } from '../../src/common/sync/sync-instant';
 import {
   DuplicateObservationError,
   FullSyncRequiredError,
@@ -14,7 +16,13 @@ import { DiveEvent } from '../../src/modules/dives/dive-event.entity';
 import { DiveObservation } from '../../src/modules/dives/dive-observation.entity';
 import { DiveParticipation } from '../../src/modules/dives/dive-participation.entity';
 import { DivesService } from '../../src/modules/dives/dives.service';
-import { diveWrite, Fixtures, recentPull, SYNC_SETTINGS_90_DAYS } from './support/fixtures';
+import {
+  diveWrite,
+  Fixtures,
+  recentPull,
+  shiftSyncInstant,
+  SYNC_SETTINGS_90_DAYS,
+} from './support/fixtures';
 import { selectRows } from './support/sql';
 import { createTestDataSource, resetDatabase } from './support/test-database';
 
@@ -187,8 +195,11 @@ describe('DivesService', () => {
       const result = await dives.upsertDive(
         diver.id,
         diveWrite(site.id, {
-          event: { id: event.id, baseUpdatedAt: event.updatedAt },
-          participation: { id: randomUUID(), baseUpdatedAt: participation.updatedAt },
+          event: { id: event.id, baseUpdatedAt: await fixtures.updatedAt(DiveEvent, event.id) },
+          participation: {
+            id: randomUUID(),
+            baseUpdatedAt: await fixtures.updatedAt(DiveParticipation, participation.id),
+          },
         }),
         recentPull(),
       );
@@ -206,18 +217,20 @@ describe('DivesService', () => {
     it('rejects a late device reviving a deleted dive, accepts an up-to-date restore', async () => {
       const { diver, site } = await diverWithSite();
       const write = diveWrite(site.id);
-      const created = await dives.upsertDive(diver.id, write, recentPull());
+      await dives.upsertDive(diver.id, write, recentPull());
+      const eventBase = await fixtures.updatedAt(DiveEvent, write.event.id);
+      const participationBase = await fixtures.updatedAt(DiveParticipation, write.participation.id);
       await dives.deleteDive(diver.id, write.event.id);
 
       const late = await dives.upsertDive(
         diver.id,
         {
           ...write,
-          event: { ...write.event, baseUpdatedAt: created.current.event.updatedAt },
+          event: { ...write.event, baseUpdatedAt: eventBase },
           participation: {
             ...write.participation,
             maxDepthM: 40,
-            baseUpdatedAt: created.current.participation.updatedAt,
+            baseUpdatedAt: participationBase,
           },
         },
         recentPull(),
@@ -230,14 +243,172 @@ describe('DivesService', () => {
         diver.id,
         {
           ...write,
-          event: { ...write.event, baseUpdatedAt: late.current.event.updatedAt },
+          event: {
+            ...write.event,
+            baseUpdatedAt: await fixtures.updatedAt(DiveEvent, late.current.event.id),
+          },
           participation: {
             ...write.participation,
-            baseUpdatedAt: late.current.participation.updatedAt,
+            baseUpdatedAt: await fixtures.updatedAt(
+              DiveParticipation,
+              late.current.participation.id,
+            ),
           },
         },
         recentPull(),
       );
+      expect(restored).toMatchObject({
+        status: 'applied',
+        current: { event: { deletedAt: null }, participation: { deletedAt: null } },
+      });
+    });
+
+    it('compares at the microsecond: a base 1 µs before the tombstone is stale, its own is not (D-41)', async () => {
+      const { diver, site } = await diverWithSite();
+      const write = diveWrite(site.id);
+      await dives.upsertDive(diver.id, write, recentPull());
+      await dives.deleteDive(diver.id, write.event.id);
+      const eventTombstone = await fixtures.updatedAt(DiveEvent, write.event.id);
+      const participationTombstone = await fixtures.updatedAt(
+        DiveParticipation,
+        write.participation.id,
+      );
+      const restore = (eventBase: SyncInstant, participationBase: SyncInstant) =>
+        dives.upsertDive(
+          diver.id,
+          {
+            ...write,
+            event: { ...write.event, baseUpdatedAt: eventBase },
+            participation: { ...write.participation, baseUpdatedAt: participationBase },
+          },
+          recentPull(),
+        );
+
+      // Either part one microsecond behind its tombstone: stale.
+      await expect(
+        restore(shiftSyncInstant(eventTombstone, -1n), participationTombstone),
+      ).resolves.toMatchObject({ status: 'rejected' });
+      await expect(
+        restore(eventTombstone, shiftSyncInstant(participationTombstone, -1n)),
+      ).resolves.toMatchObject({ status: 'rejected' });
+      expect(await fixtures.updatedAt(DiveEvent, write.event.id)).toBe(eventTombstone);
+
+      await expect(restore(eventTombstone, participationTombstone)).resolves.toMatchObject({
+        status: 'applied',
+        current: { event: { deletedAt: null }, participation: { deletedAt: null } },
+      });
+    });
+  });
+
+  describe('server-side tombstones (D-42)', () => {
+    /** What a client could claim besides its intent: never read (spread, out of the type). */
+    const clientClaim = { deletedAt: new Date('2001-01-01T00:00:00.000Z') };
+
+    async function tombstonesOf(eventId: string, participationId: string) {
+      const event = await dataSource.manager.findOneByOrFail(DiveEvent, { id: eventId });
+      const participation = await dataSource.manager.findOneByOrFail(DiveParticipation, {
+        id: participationId,
+      });
+      return {
+        event: {
+          deletedAt: event.deletedAt,
+          updatedAt: await fixtures.updatedAt(DiveEvent, eventId),
+        },
+        participation: {
+          deletedAt: participation.deletedAt,
+          updatedAt: await fixtures.updatedAt(DiveParticipation, participationId),
+        },
+      };
+    }
+
+    it("stamps a dive deleted through upsert with one server instant for both parts, never the client's", async () => {
+      const { diver, site } = await diverWithSite();
+      const write = diveWrite(site.id);
+      await dives.upsertDive(diver.id, write, recentPull());
+
+      const before = new Date();
+      const deleted = await dives.upsertDive(
+        diver.id,
+        {
+          ...write,
+          event: { ...write.event, deleted: true, ...clientClaim },
+          participation: { ...write.participation, deleted: true, ...clientClaim },
+        },
+        recentPull(),
+      );
+      const after = new Date();
+
+      expect(deleted.status).toBe('applied');
+      const { deletedAt } = deleted.current.event;
+      expect(deletedAt).toBeInstanceOf(Date);
+      expect(deletedAt?.getTime()).toBeGreaterThanOrEqual(before.getTime());
+      expect(deletedAt?.getTime()).toBeLessThanOrEqual(after.getTime());
+      expect(deleted.current.participation.deletedAt).toEqual(deletedAt);
+    });
+
+    it('keeps the deleted_at of a dive sent again as deleted', async () => {
+      const { diver, site } = await diverWithSite();
+      const write = diveWrite(site.id, {
+        event: { deleted: true },
+        participation: { deleted: true },
+      });
+      await dives.upsertDive(diver.id, write, recentPull());
+      const written = await tombstonesOf(write.event.id, write.participation.id);
+      expect(written.participation.deletedAt).toEqual(written.event.deletedAt);
+      // Aged (two different instants), so that a rewrite of `deleted_at` cannot hide in the same
+      // millisecond.
+      await fixtures.ageTombstone('dive_events', write.event.id, 1);
+      await fixtures.ageTombstone('dive_participations', write.participation.id, 2);
+      const tombstones = await tombstonesOf(write.event.id, write.participation.id);
+
+      await dives.upsertDive(
+        diver.id,
+        {
+          ...write,
+          event: { ...write.event, baseUpdatedAt: tombstones.event.updatedAt, ...clientClaim },
+          participation: {
+            ...write.participation,
+            baseUpdatedAt: tombstones.participation.updatedAt,
+            ...clientClaim,
+          },
+        },
+        recentPull(),
+      );
+
+      // The instant of each deletion is kept exactly. `updated_at` is not: the upsert rewrites the
+      // rows and the `set_updated_at()` trigger moves it (unlike `DELETE /api/dives/:id`, which
+      // writes nothing for a dive already deleted).
+      const after = await tombstonesOf(write.event.id, write.participation.id);
+      expect(after.event.deletedAt).toEqual(tombstones.event.deletedAt);
+      expect(after.participation.deletedAt).toEqual(tombstones.participation.deletedAt);
+    });
+
+    it('clears both tombstones on a live write', async () => {
+      const { diver, site } = await diverWithSite();
+      const write = diveWrite(site.id, {
+        event: { deleted: true },
+        participation: { deleted: true },
+      });
+      await dives.upsertDive(diver.id, write, recentPull());
+
+      const restored = await dives.upsertDive(
+        diver.id,
+        {
+          ...write,
+          event: {
+            ...write.event,
+            deleted: false,
+            baseUpdatedAt: await fixtures.updatedAt(DiveEvent, write.event.id),
+          },
+          participation: {
+            ...write.participation,
+            deleted: false,
+            baseUpdatedAt: await fixtures.updatedAt(DiveParticipation, write.participation.id),
+          },
+        },
+        recentPull(),
+      );
+
       expect(restored).toMatchObject({
         status: 'applied',
         current: { event: { deletedAt: null }, participation: { deletedAt: null } },
@@ -491,7 +662,7 @@ describe('DivesService', () => {
       const site = await fixtures.site(diver.id);
       const write = diveWrite(site.id);
 
-      await expect(dives.upsertDive(diver.id, write, recentPull())).rejects.toThrow(
+      await expect(dives.upsertDive(asDiverId(diver.id), write, recentPull())).rejects.toThrow(
         'Incomplete diver profile: no certification level',
       );
       expect(await dataSource.manager.existsBy(DiveEvent, { id: write.event.id })).toBe(false);

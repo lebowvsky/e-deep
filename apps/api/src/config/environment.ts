@@ -84,8 +84,20 @@ function IsInviteTokenKey(): PropertyDecorator {
   });
 }
 
+/**
+ * Variables of the `purge` command (D55): the database, and the purge horizon the API uses, so that
+ * the command purges exactly what `PurgeService` purges in the API.
+ */
+export class PurgeEnvironment extends DatabaseEnvironment {
+  /** Purge horizon of the sync tombstones, in days (D-12). Optional. */
+  @IsInt()
+  @Min(1)
+  @Max(MAX_PURGE_HORIZON_DAYS)
+  SYNC_PURGE_HORIZON_DAYS: number = DEFAULT_PURGE_HORIZON_DAYS;
+}
+
 /** Every variable the API reads. Validated once at startup by `ConfigModule`. */
-export class EnvironmentVariables extends DatabaseEnvironment {
+export class EnvironmentVariables extends PurgeEnvironment {
   /** Required: `development`, `test` or `production`. */
   @IsIn(NODE_ENVIRONMENTS)
   NODE_ENV: NodeEnvironment;
@@ -111,12 +123,6 @@ export class EnvironmentVariables extends DatabaseEnvironment {
   // The browser `Origin` header never has a path or a trailing slash: compared as exact strings.
   @Matches(/^https?:\/\/[^/?#]+$/, { each: true, message: 'each entry must be a bare origin' })
   ALLOWED_ORIGINS: string[];
-
-  /** Purge horizon of the sync tombstones, in days (D-12). Optional. */
-  @IsInt()
-  @Min(1)
-  @Max(MAX_PURGE_HORIZON_DAYS)
-  SYNC_PURGE_HORIZON_DAYS: number = DEFAULT_PURGE_HORIZON_DAYS;
 
   /**
    * Number of reverse-proxy hops trusted by Express (`trust proxy`), so that `req.ip` and

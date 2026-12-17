@@ -23,6 +23,7 @@ import {
   Fixtures,
   recentPull,
   siteWrite,
+  syncInstantAt,
   SYNC_SETTINGS_90_DAYS,
 } from './support/fixtures';
 import { updatedAtOf } from './support/sql';
@@ -482,7 +483,7 @@ describe('DiveSitesService: online API (D-33)', () => {
 
       const restore = await sites.upsert(
         diver.id,
-        siteWrite({ id: merged.id, baseUpdatedAt: new Date(Date.now() + 60_000) }),
+        siteWrite({ id: merged.id, baseUpdatedAt: syncInstantAt(new Date(Date.now() + 60_000)) }),
         recentPull(),
       );
 

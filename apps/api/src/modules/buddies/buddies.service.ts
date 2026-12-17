@@ -4,13 +4,16 @@ import { DataSource, IsNull, type EntityManager } from 'typeorm';
 import { upsertOwnedRow } from '../../common/database/owned-upsert';
 import { isUniqueViolation } from '../../common/database/postgres-errors';
 import { queryRows } from '../../common/database/query-rows';
+import { drawUuidV7In } from '../../common/database/uuidv7';
+import { isStaleRestoreIn } from '../../common/database/sync-instant-sql';
 import { pullPage } from '../../common/database/sync-pull';
 import {
   BuddyLinkConflictError,
   IdentifierConflictError,
   InvalidReferenceError,
 } from '../../common/errors/domain-errors';
-import { assertWithinPurgeHorizon, isStaleRestore } from '../../common/sync/sync-rules';
+import type { DiverId } from '../../common/auth/diver-id';
+import { assertWithinPurgeHorizon, tombstoneToWrite } from '../../common/sync/sync-rules';
 import { SYNC_SETTINGS, type SyncSettings } from '../../common/sync/sync-settings';
 import type {
   PullPage,
@@ -72,7 +75,7 @@ export class BuddiesService {
    * @throws {FullSyncRequiredError} | {IdentifierConflictError} | {InvalidReferenceError} (unknown
    *   level) | {BuddyLinkConflictError} (restoring a contact whose account is already linked)
    */
-  upsert(ownerId: string, write: BuddyWrite, lastPulledAt: Date): Promise<SyncWriteResult<Buddy>> {
+  upsert(ownerId: DiverId, write: BuddyWrite, lastPulledAt: Date): Promise<SyncWriteResult<Buddy>> {
     return this.dataSource.transaction((manager) =>
       this.upsertIn(manager, ownerId, write, lastPulledAt),
     );
@@ -80,15 +83,17 @@ export class BuddiesService {
 
   /**
    * `upsert` within the caller's transaction (e.g. a dive written with its new buddies, D-24). A
-   * new link is checked by `assertLinkableDiverIn` (RG-45), whatever the channel.
+   * new link is checked by `assertLinkableDiverIn` (RG-45), whatever the channel. A tombstone is
+   * timestamped by the server (D-42).
    */
   async upsertIn(
     manager: EntityManager,
-    ownerId: string,
+    ownerId: DiverId,
     write: BuddyWrite,
     lastPulledAt: Date,
   ): Promise<SyncWriteResult<Buddy>> {
-    assertWithinPurgeHorizon(lastPulledAt, new Date(), this.settings.purgeHorizonDays);
+    const now = new Date();
+    assertWithinPurgeHorizon(lastPulledAt, now, this.settings.purgeHorizonDays);
 
     const existing = await manager.findOne(Buddy, {
       where: { id: write.id },
@@ -97,7 +102,7 @@ export class BuddiesService {
     if (existing !== null && existing.ownerId !== ownerId) {
       throw new IdentifierConflictError();
     }
-    if (existing !== null && isStaleRestore(existing, write)) {
+    if (existing !== null && (await isStaleRestoreIn(manager, Buddy, existing, write))) {
       return { status: 'rejected', current: existing };
     }
     await assertExistingLevel(manager, write.certificationLevelId);
@@ -115,14 +120,14 @@ export class BuddiesService {
         lastName: write.lastName,
         linkedDiverId,
         certificationLevelId: write.certificationLevelId,
-        deletedAt: write.deletedAt,
+        ...tombstoneToWrite(existing, write.deleted, now),
       });
     } catch (error) {
       throw isUniqueViolation(error, BUDDY_LINK_UNIQUE_INDEX)
         ? new BuddyLinkConflictError()
         : error;
     }
-    if (write.deletedAt !== null) {
+    if (write.deleted) {
       await removeFromDiveTeams(manager, ownerId, write.id);
     }
     return { status: 'applied', current: await manager.findOneByOrFail(Buddy, { id: write.id }) };
@@ -185,11 +190,7 @@ export class BuddiesService {
     if (existing !== null) {
       return { buddy: existing, created: false };
     }
-    const [row] = await queryRows<{ id: string }>(manager, 'SELECT uuidv7()::text AS id');
-    if (row === undefined) {
-      throw new Error('uuidv7() returned no row');
-    }
-    const { id } = row;
+    const id = await drawUuidV7In(manager);
     await manager.insert(Buddy, {
       id,
       ownerId,
@@ -232,7 +233,7 @@ export class BuddiesService {
   }
 
   /** Sync pull of the owner's buddies, tombstones included. */
-  pull(ownerId: string, cursor: SyncCursor | null, limit?: number): Promise<PullPage<Buddy>> {
+  pull(ownerId: DiverId, cursor: SyncCursor | null, limit?: number): Promise<PullPage<Buddy>> {
     const query = this.dataSource.manager
       .createQueryBuilder(Buddy, 'buddy')
       .where('buddy.ownerId = :ownerId', { ownerId });

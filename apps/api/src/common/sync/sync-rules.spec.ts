@@ -1,5 +1,11 @@
 import { FullSyncRequiredError } from '../errors/domain-errors';
-import { assertWithinPurgeHorizon, isStaleRestore, purgeHorizonStart } from './sync-rules';
+import { toSyncInstant } from './sync-instant';
+import {
+  assertWithinPurgeHorizon,
+  isStaleRestore,
+  purgeHorizonStart,
+  tombstoneToWrite,
+} from './sync-rules';
 
 const NOW = new Date('2026-11-08T12:00:00.000Z');
 const DAY = 86_400_000;
@@ -22,26 +28,50 @@ describe('purge horizon', () => {
 
 describe('isStaleRestore', () => {
   const tombstonedAt = new Date('2026-11-01T10:00:00.000Z');
-  const tombstone = { updatedAt: tombstonedAt, deletedAt: tombstonedAt };
-  const alive = { deletedAt: null };
+  const updatedAt = toSyncInstant('2026-11-01T10:00:00.000500Z');
+  const tombstone = { updatedAt, deletedAt: tombstonedAt };
+  const alive = { deleted: false };
 
   it('rejects reviving a tombstone the client has not seen', () => {
-    const baseUpdatedAt = new Date(tombstonedAt.getTime() - 1);
+    // Same millisecond as the tombstone, one microsecond earlier (D-41).
+    const baseUpdatedAt = toSyncInstant('2026-11-01T10:00:00.000499Z');
     expect(isStaleRestore(tombstone, { ...alive, baseUpdatedAt })).toBe(true);
     expect(isStaleRestore(tombstone, { ...alive, baseUpdatedAt: null })).toBe(true);
   });
 
   it('accepts a restoration based on the tombstone itself', () => {
-    expect(isStaleRestore(tombstone, { ...alive, baseUpdatedAt: tombstonedAt })).toBe(false);
+    expect(isStaleRestore(tombstone, { ...alive, baseUpdatedAt: updatedAt })).toBe(false);
   });
 
   it('ignores live server rows and deletions', () => {
-    expect(
-      isStaleRestore(
-        { updatedAt: tombstonedAt, deletedAt: null },
-        { ...alive, baseUpdatedAt: null },
-      ),
-    ).toBe(false);
-    expect(isStaleRestore(tombstone, { baseUpdatedAt: null, deletedAt: tombstonedAt })).toBe(false);
+    expect(isStaleRestore({ updatedAt, deletedAt: null }, { ...alive, baseUpdatedAt: null })).toBe(
+      false,
+    );
+    expect(isStaleRestore(tombstone, { baseUpdatedAt: null, deleted: true })).toBe(false);
+  });
+});
+
+describe('tombstoneToWrite (D-42)', () => {
+  const now = new Date('2026-11-08T12:00:00.000Z');
+  const tombstonedAt = new Date('2026-11-01T10:00:00.000Z');
+  const live = { deletedAt: null };
+  const tombstone = { deletedAt: tombstonedAt };
+
+  it('clears the column on a live write, whatever the row', () => {
+    expect(tombstoneToWrite(null, false, now)).toEqual({ deletedAt: null });
+    expect(tombstoneToWrite(live, false, now)).toEqual({ deletedAt: null });
+    expect(tombstoneToWrite(tombstone, false, now)).toEqual({ deletedAt: null });
+  });
+
+  it("gives the server's now to a row the write deletes, live or absent", () => {
+    expect(tombstoneToWrite(live, true, now)).toEqual({ deletedAt: now });
+    expect(tombstoneToWrite(null, true, now)).toEqual({ deletedAt: now });
+  });
+
+  it('leaves an already deleted row its own instant (no key at all)', () => {
+    const written = tombstoneToWrite(tombstone, true, now);
+
+    expect(written).toEqual({});
+    expect('deletedAt' in written).toBe(false);
   });
 });

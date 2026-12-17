@@ -22,7 +22,7 @@ export function toDiveSiteWrite(request: SiteWriteRequest, createdVia: SiteOrigi
     accessNotes: request.accessNotes,
     createdVia,
     baseUpdatedAt: null,
-    deletedAt: null,
+    deleted: false,
   };
 }
 

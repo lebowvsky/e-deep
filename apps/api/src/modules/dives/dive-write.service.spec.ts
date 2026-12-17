@@ -10,7 +10,7 @@ import { CertificationLevel } from '../certification-levels/certification-level.
 import { DiveSite } from '../dive-sites/dive-site.entity';
 import type { DiveSitesService } from '../dive-sites/dive-sites.service';
 import type { DiveEvent } from './dive-event.entity';
-import type { DiveLogService } from './dive-log.service';
+import { diveNotFound, type DiveLogService } from './dive-log.service';
 import type { DiveParticipation } from './dive-participation.entity';
 import { toDiveWrite } from './dive-write.mapper';
 import { DiveWriteService } from './dive-write.service';
@@ -25,7 +25,8 @@ const TARGET_SITE_ID = '01900000-0000-7000-8000-0000000000c2';
 const N3_ID = 'level-n3';
 const SAVED: DiveWriteResponse = { id: 'dive', number: 12, updatedAt: '2026-11-18T10:00:00.000Z' };
 
-const UUID = /^[0-9a-f-]{36}$/;
+/** What the fake `uuidv7()` draws (D-45). */
+const DRAWN_V7 = '01900000-0000-7000-8000-0000000000d1';
 
 /** Rows the fake manager finds, by entity. */
 interface StoredRows {
@@ -49,7 +50,10 @@ function setup(lookup: DiveLookup, rows: StoredRows = {}) {
     throw new Error('Unexpected entity');
   };
   const manager = {
-    query: jest.fn().mockResolvedValue([]),
+    // The only raw read of the service: the id drawn by PostgreSQL.
+    query: jest.fn((sql: string) =>
+      Promise.resolve(sql.includes('uuidv7()') ? [{ id: DRAWN_V7 }] : []),
+    ),
     findOneBy: jest.fn((entity: unknown, where: Record<string, unknown>) =>
       Promise.resolve(findBy(entity, where)),
     ),
@@ -65,6 +69,7 @@ function setup(lookup: DiveLookup, rows: StoredRows = {}) {
   const dives = {
     findDiveForWriteIn: jest.fn().mockResolvedValue(lookup),
     upsertDiveIn: jest.fn().mockResolvedValue({ status: 'applied' }),
+    deleteDive: jest.fn().mockResolvedValue(true),
   };
   const sites = { upsertIn: jest.fn().mockResolvedValue({ status: 'applied' }) };
   const buddies = { upsertIn: jest.fn().mockResolvedValue({ status: 'applied' }) };
@@ -139,7 +144,7 @@ describe('DiveWriteService', () => {
           accessNotes: null,
           createdVia: 'quick',
           baseUpdatedAt: null,
-          deletedAt: null,
+          deleted: false,
         },
         expect.any(Date),
       );
@@ -153,13 +158,14 @@ describe('DiveWriteService', () => {
           linkedDiverId: null,
           certificationLevelId: N3_ID,
           baseUpdatedAt: null,
-          deletedAt: null,
+          deleted: false,
         },
         expect.any(Date),
       );
       const write = writtenDive(dives);
       expect(write.event.id).toBe(request.event.id);
-      expect(write.participation.id).toMatch(UUID);
+      // Drawn by PostgreSQL in v7, within the transaction (D-45).
+      expect(write.participation.id).toBe(DRAWN_V7);
       expect(write.participation.certificationLevelId).toBeNull();
       expect(write.buddyIds).toEqual([BUDDY_ID]);
       // Numbered within the transaction: a concurrent deletion cannot turn it into a 404.
@@ -316,8 +322,9 @@ describe('DiveWriteService', () => {
       expect(writtenDive(dives).participation).toMatchObject({
         id: 'participation-1',
         certificationLevelId: 'level-n2',
-        baseUpdatedAt: new Date('2026-07-16T07:30:00.000Z'),
-        deletedAt: null,
+        // Last write wins (D-25): the request's base is not a sync instant, nothing reads it.
+        baseUpdatedAt: null,
+        deleted: false,
       });
       expect(diveLog.numberOfIn).toHaveBeenCalledWith(manager, DIVER_ID, request.event.id);
     });
@@ -392,8 +399,9 @@ describe('DiveWriteService', () => {
             firstName: 'Luc',
             lastName: 'Bernard',
             certificationLevelId: N3_ID,
-            baseUpdatedAt: renamed.updatedAt,
-            deletedAt: null,
+            // No base: the write copies the row's own deleted state, never a stale restore (D-41).
+            baseUpdatedAt: null,
+            deleted: false,
           },
           expect.any(Date),
         );
@@ -427,6 +435,27 @@ describe('DiveWriteService', () => {
         await expect(replaceWith('N3', []).run()).rejects.toThrow(InvalidReferenceError);
         await expect(replaceWith('X9').run()).rejects.toThrow(InvalidReferenceError);
       });
+    });
+  });
+
+  describe('delete', () => {
+    const DIVE_ID = '01900000-0000-7000-8000-0000000000aa';
+
+    it("deletes the diver's dive, the diver taken from the caller", async () => {
+      const { service, dives } = setup({ status: 'absent' });
+
+      await expect(service.delete(DIVER_ID, DIVE_ID)).resolves.toBeUndefined();
+      expect(dives.deleteDive).toHaveBeenCalledWith(DIVER_ID, DIVE_ID);
+    });
+
+    it('answers the generic 404 of the detail when the dive is not one of the diver', async () => {
+      const { service, dives } = setup({ status: 'absent' });
+      dives.deleteDive.mockResolvedValue(false);
+
+      const failure = service.delete(DIVER_ID, DIVE_ID);
+
+      await expect(failure).rejects.toThrow(NotFoundException);
+      await expect(failure).rejects.toEqual(diveNotFound());
     });
   });
 });
