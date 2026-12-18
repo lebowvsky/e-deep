@@ -36,6 +36,9 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   ESLint n'attrape que l'hexadécimal, `rgb()` et `hsl()` : couleurs nommées, tailles et
   espacements en dur sont refusés en revue.
 - Aucun `console.*`, aucune donnée personnelle ou de santé dans un log ni un message d'erreur (§9).
+- Dates : formateurs de `@e-deep/client/format` ; une date et une heure viennent de **deux**
+  `Intl.DateTimeFormat`, jamais d'un seul : la jointure diffère entre Hermes sur iOS (« à ») et
+  Node ou Chrome (« , ») (constat de `/_dev/intl`, M0).
 - Accessibilité : rôle, nom et état sur chaque élément interactif, cibles ≥ 44 pt / 48 dp
   (`theme.hitTarget`), `allowFontScaling` laissé actif, cartes regroupées, ordre de lecture = ordre
   visuel.

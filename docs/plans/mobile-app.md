@@ -319,7 +319,10 @@ Règles communes à toutes les phases :
   - token et clé de base dans SecureStore (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`), absents de tout
     autre stockage ;
   - écran `/_dev/intl` identique au web sur les deux plateformes, absent des builds `preview` et
-    `production` ;
+    `production`. Constat du 2026-12-18 sur iOS : 1 cas sur 37 diffère, la jointure date-heure d'un
+    même formateur fr-FR (« jeu. 09 avr. à 00:30 » sous Hermes, avec l'ICU du système comme Safari ;
+    « jeu. 09 avr., 00:30 » sous Node). Le code partagé n'est pas touché : date et heure y viennent
+    toujours de deux formateurs, **règle à garder** dans `@e-deep/client` et dans l'app ;
   - points « à vérifier au lot 0 » du plan fondations §8.4 consignés dans la PR, dont MapLibre RN
     avec SDK 58 (§0.2) ;
   - job CI mobile vert (`lint`, `typecheck`, `test`, `expo export`) ; jobs existants inchangés.
