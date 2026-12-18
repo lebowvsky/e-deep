@@ -1,5 +1,6 @@
 import { applyDecorators } from '@nestjs/common';
 import { IsDefined, IsInt, IsNumber, IsString, ValidateBy, ValidateIf } from 'class-validator';
+import { isSyncInstant } from '../sync/sync-instant';
 
 // Single-field rules of the write DTOs. Each one mirrors a database constraint exactly, so that no
 // value can reach a `CHECK` (D-26). Custom constraints are named after their contract code.
@@ -121,6 +122,17 @@ function offsetMinutes(offset: string): number {
 
 export function IsIsoDateTime(): PropertyDecorator {
   return ValidateBy({ name: 'date-time', validator: { validate: isIsoDateTime } });
+}
+
+/**
+ * An instant of the sync protocol (`SyncInstant`, D-41): UTC, exactly six fractional digits, a real
+ * calendar date (`sync-instant` otherwise, without echo of the value).
+ */
+export function IsSyncInstant(): PropertyDecorator {
+  return ValidateBy({
+    name: 'sync-instant',
+    validator: { validate: (value: unknown) => isString(value) && isSyncInstant(value) },
+  });
 }
 
 function isString(value: unknown): value is string {

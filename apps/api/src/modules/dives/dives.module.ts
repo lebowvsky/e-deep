@@ -26,6 +26,6 @@ import { PurgeService } from './purge.service';
   ],
   controllers: [DivesController],
   providers: [DivesService, DiveWriteService, PurgeService, DiveLogService],
-  exports: [DivesService, PurgeService],
+  exports: [DivesService, DiveWriteService, PurgeService],
 })
 export class DivesModule {}

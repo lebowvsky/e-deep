@@ -1,4 +1,4 @@
-import type { SyncedWrite } from '../../common/sync/sync.types';
+import type { PulledItem, SyncedWrite } from '../../common/sync/sync.types';
 import type {
   CurrentStrength,
   EntryType,
@@ -107,6 +107,12 @@ export interface ParticipationWithBuddies {
   readonly participation: DiveParticipation;
   readonly buddyIds: readonly string[];
   readonly observations: readonly DiveObservationValue[];
+}
+
+/** A dive as the sync pull serves it, its instants read in SQL (`DivesService.readSyncedDiveIn`). */
+export interface SyncedDive {
+  readonly event: PulledItem<DiveEvent>;
+  readonly participation: PulledItem<ParticipationWithBuddies>;
 }
 
 /** Type and conditions of the event (D-13, D-18), as written. */

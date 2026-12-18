@@ -24,7 +24,6 @@ import { DataSource, QueryFailedError } from 'typeorm';
 import { asDiverId } from '../../common/auth/diver-id';
 import { DomainError, DomainValidationError } from '../../common/errors/domain-errors';
 import { errorClassName } from '../../common/logging/error-class-name';
-import { DEFAULT_PURGE_HORIZON_DAYS, type SyncSettings } from '../../common/sync/sync-settings';
 import { EnvironmentValidationError } from '../../config/environment';
 import { Account } from '../../modules/accounts/account.entity';
 import { AuthEventsService } from '../../modules/auth/auth-events.service';
@@ -87,7 +86,6 @@ class SeedIds {
 }
 
 class DevSeeder {
-  private readonly settings: SyncSettings = { purgeHorizonDays: DEFAULT_PURGE_HORIZON_DAYS };
   private readonly divers: DiversService;
   private readonly sites: DiveSitesService;
   private readonly buddies: BuddiesService;
@@ -107,9 +105,9 @@ class DevSeeder {
   ) {
     this.divers = new DiversService(dataSource);
     this.consents = new ConsentsService(dataSource, new AuthEventsService(dataSource));
-    this.sites = new DiveSitesService(dataSource, this.settings);
-    this.buddies = new BuddiesService(dataSource, this.settings);
-    this.dives = new DivesService(dataSource, this.settings);
+    this.sites = new DiveSitesService(dataSource);
+    this.buddies = new BuddiesService(dataSource);
+    this.dives = new DivesService(dataSource);
     this.handles = new HandlesService(dataSource);
   }
 
@@ -236,51 +234,41 @@ class DevSeeder {
 
   private async seedLogbook(diver: SeedDiver, report: SeedReport): Promise<void> {
     const diverId = asDiverId(this.required(this.diverIds, diver.key));
-    const lastPulledAt = new Date();
     const siteIds = new Map<string, string>();
     const buddyIds = new Map<string, string>();
 
     for (const site of diver.sites) {
       const id = this.ids.next();
-      await this.sites.upsert(
-        diverId,
-        {
-          id,
-          name: site.name,
-          locality: site.locality,
-          region: site.region,
-          area: site.area,
-          latitude: site.latitude,
-          longitude: site.longitude,
-          type: site.type ?? null,
-          depthMinM: site.depthMinM ?? null,
-          depthMaxM: site.depthMaxM ?? null,
-          accessNotes: site.accessNotes ?? null,
-          createdVia: site.latitude === null ? 'quick' : 'full',
-          baseUpdatedAt: null,
-          deleted: false,
-        },
-        lastPulledAt,
-      );
+      await this.sites.upsert(diverId, {
+        id,
+        name: site.name,
+        locality: site.locality,
+        region: site.region,
+        area: site.area,
+        latitude: site.latitude,
+        longitude: site.longitude,
+        type: site.type ?? null,
+        depthMinM: site.depthMinM ?? null,
+        depthMaxM: site.depthMaxM ?? null,
+        accessNotes: site.accessNotes ?? null,
+        createdVia: site.latitude === null ? 'quick' : 'full',
+        baseUpdatedAt: null,
+        deleted: false,
+      });
       siteIds.set(site.key, id);
       report.sites += 1;
     }
 
     for (const buddy of diver.buddies) {
       const id = this.ids.next();
-      await this.buddies.upsert(
-        diverId,
-        {
-          id,
-          firstName: buddy.firstName,
-          lastName: buddy.lastName,
-          certificationLevelId:
-            buddy.levelCode === undefined ? null : this.levelId(buddy.levelCode),
-          baseUpdatedAt: null,
-          deleted: false,
-        },
-        lastPulledAt,
-      );
+      await this.buddies.upsert(diverId, {
+        id,
+        firstName: buddy.firstName,
+        lastName: buddy.lastName,
+        certificationLevelId: buddy.levelCode === undefined ? null : this.levelId(buddy.levelCode),
+        baseUpdatedAt: null,
+        deleted: false,
+      });
       if (buddy.linkedDiverKey !== undefined) {
         await this.connectAndLink(diverId, id, this.required(this.diverIds, buddy.linkedDiverKey));
       }
@@ -294,39 +282,35 @@ class DevSeeder {
     );
     for (const dive of dives) {
       const eventId = this.ids.next();
-      await this.dives.upsertDive(
-        diverId,
-        {
-          event: {
-            id: eventId,
-            siteId: this.required(siteIds, dive.siteKey),
-            ...parseLocalDate(dive),
-            ...NO_EVENT_CONDITIONS,
-            ...dive.detail?.conditions,
-            baseUpdatedAt: null,
-            deleted: false,
-          },
-          // No level sent: the diver's current level is copied (D-09).
-          participation: {
-            id: this.ids.next(),
-            maxDepthM: dive.maxDepthM,
-            durationMin: dive.durationMin,
-            waterTemperatureC: dive.waterTemperatureC,
-            visibilityM: dive.visibilityM,
-            gasMix: dive.gasMix,
-            hasDecompression: dive.hasDecompression,
-            stopsOk: dive.stopsOk,
-            notes: dive.notes,
-            ...NO_PARTICIPATION_DETAIL,
-            ...dive.detail?.participation,
-            baseUpdatedAt: null,
-            deleted: false,
-          },
-          buddyIds: dive.buddyKeys.map((key) => this.required(buddyIds, key)),
-          observations: dive.detail?.observations ?? [],
+      await this.dives.upsertDive(diverId, {
+        event: {
+          id: eventId,
+          siteId: this.required(siteIds, dive.siteKey),
+          ...parseLocalDate(dive),
+          ...NO_EVENT_CONDITIONS,
+          ...dive.detail?.conditions,
+          baseUpdatedAt: null,
+          deleted: false,
         },
-        lastPulledAt,
-      );
+        // No level sent: the diver's current level is copied (D-09).
+        participation: {
+          id: this.ids.next(),
+          maxDepthM: dive.maxDepthM,
+          durationMin: dive.durationMin,
+          waterTemperatureC: dive.waterTemperatureC,
+          visibilityM: dive.visibilityM,
+          gasMix: dive.gasMix,
+          hasDecompression: dive.hasDecompression,
+          stopsOk: dive.stopsOk,
+          notes: dive.notes,
+          ...NO_PARTICIPATION_DETAIL,
+          ...dive.detail?.participation,
+          baseUpdatedAt: null,
+          deleted: false,
+        },
+        buddyIds: dive.buddyKeys.map((key) => this.required(buddyIds, key)),
+        observations: dive.detail?.observations ?? [],
+      });
       report.dives += 1;
       if (dive.proposed === true) {
         this.proposedEventIds.push(eventId);

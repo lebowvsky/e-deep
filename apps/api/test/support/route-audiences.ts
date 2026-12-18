@@ -42,6 +42,7 @@ export const ROUTE_AUDIENCES: Readonly<Record<string, RouteAudience>> = Object.f
 
   // The offline synchronisation (D54): the app's only.
   'GET /api/sync/pull': MOBILE,
+  'POST /api/sync/push': MOBILE,
 
   // The account: read, re-consent, sign out everywhere, delete — shared.
   'GET /api/me': SHARED,

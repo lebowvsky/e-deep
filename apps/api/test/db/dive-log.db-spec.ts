@@ -6,7 +6,7 @@ import { DiveSitesService } from '../../src/modules/dive-sites/dive-sites.servic
 import { DiveEvent } from '../../src/modules/dives/dive-event.entity';
 import { DiveLogService } from '../../src/modules/dives/dive-log.service';
 import { DiveParticipation } from '../../src/modules/dives/dive-participation.entity';
-import { Fixtures, recentPull, siteWrite, SYNC_SETTINGS_90_DAYS } from './support/fixtures';
+import { Fixtures, siteWrite } from './support/fixtures';
 import { selectRows, violating } from './support/sql';
 import { createTestDataSource, resetDatabase } from './support/test-database';
 
@@ -362,15 +362,11 @@ describe('DiveLogService', () => {
 
   describe('site locality', () => {
     it('round-trips through DiveSitesService, null when omitted', async () => {
-      const sites = new DiveSitesService(dataSource, SYNC_SETTINGS_90_DAYS);
+      const sites = new DiveSitesService(dataSource);
       const diver = await fixtures.diver();
 
-      const withLocality = await sites.upsert(
-        diver.id,
-        siteWrite({ locality: 'Porquerolles' }),
-        recentPull(),
-      );
-      const without = await sites.upsert(diver.id, siteWrite(), recentPull());
+      const withLocality = await sites.upsert(diver.id, siteWrite({ locality: 'Porquerolles' }));
+      const without = await sites.upsert(diver.id, siteWrite());
 
       expect(withLocality.current.locality).toBe('Porquerolles');
       expect(without.current.locality).toBeNull();

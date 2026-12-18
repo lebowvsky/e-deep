@@ -24,6 +24,7 @@ function scriptedApi(steps: ReadonlyArray<SyncPullResponse | Error>) {
       if (step === undefined) return Promise.reject(new Error('No more pages in the script.'));
       return step instanceof Error ? Promise.reject(step) : Promise.resolve(step);
     },
+    push: () => Promise.reject(new Error('No push in a pull.')),
   };
   return { api, requests };
 }
@@ -56,7 +57,7 @@ describe('pullAll', () => {
 
     expect(outcome).toEqual({
       kind: 'completed',
-      summary: { pages: 2, upserted: 2, deleted: 1, levelsReplaced: true },
+      summary: { pages: 2, upserted: 2, deleted: 1, held: 0, levelsReplaced: true },
     });
     const { tables, syncState } = store.snapshot();
     expect([...tables.sites.keys()]).toEqual(['s1']);
@@ -92,7 +93,7 @@ describe('pullAll', () => {
 
       expect(outcome).toEqual({
         kind: code,
-        summary: { pages: 1, upserted: 1, deleted: 0, levelsReplaced: true },
+        summary: { pages: 1, upserted: 1, deleted: 0, held: 0, levelsReplaced: true },
       });
       const { tables, syncState } = store.snapshot();
       expect([...tables.sites.keys()]).toEqual(['s1']);
@@ -105,7 +106,7 @@ describe('pullAll', () => {
 
     await expect(pullAll({ api, store: createMemoryLocalStore() })).resolves.toEqual({
       kind: 'full-sync-required',
-      summary: { pages: 0, upserted: 0, deleted: 0, levelsReplaced: false },
+      summary: { pages: 0, upserted: 0, deleted: 0, held: 0, levelsReplaced: false },
     });
   });
 

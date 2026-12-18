@@ -20,7 +20,7 @@ import { DiveParticipation } from '../../src/modules/dives/dive-participation.en
 import { DiveWriteService } from '../../src/modules/dives/dive-write.service';
 import { DivesService } from '../../src/modules/dives/dives.service';
 import { diveWriteRequest, type DiveWriteRequestOverrides } from '../support/dive-write-request';
-import { Fixtures, SYNC_SETTINGS_90_DAYS } from './support/fixtures';
+import { Fixtures } from './support/fixtures';
 import { selectRows, updatedAtOf } from './support/sql';
 import { createTestDataSource, resetDatabase } from './support/test-database';
 
@@ -36,9 +36,9 @@ describe('DiveWriteService', () => {
     diveLog = new DiveLogService(dataSource);
     service = new DiveWriteService(
       dataSource,
-      new DivesService(dataSource, SYNC_SETTINGS_90_DAYS),
-      new DiveSitesService(dataSource, SYNC_SETTINGS_90_DAYS),
-      new BuddiesService(dataSource, SYNC_SETTINGS_90_DAYS),
+      new DivesService(dataSource),
+      new DiveSitesService(dataSource),
+      new BuddiesService(dataSource),
       diveLog,
     );
   });
@@ -300,10 +300,7 @@ describe('DiveWriteService', () => {
         IdentifierConflictError,
       );
 
-      await new DivesService(dataSource, SYNC_SETTINGS_90_DAYS).deleteDive(
-        diver.id,
-        request.event.id,
-      );
+      await new DivesService(dataSource).deleteDive(diver.id, request.event.id);
       await expect(service.create(asDiverId(diver.id), request)).rejects.toThrow(
         IdentifierConflictError,
       );
@@ -425,10 +422,7 @@ describe('DiveWriteService', () => {
       await service.create(asDiverId(diver.id), request);
       const otherRequest = diveWriteRequest({ event: { siteId: other.site.id } });
       await service.create(asDiverId(other.diver.id), otherRequest);
-      await new DivesService(dataSource, SYNC_SETTINGS_90_DAYS).deleteDive(
-        diver.id,
-        request.event.id,
-      );
+      await new DivesService(dataSource).deleteDive(diver.id, request.event.id);
       const unknown = diveWriteRequest({ event: { siteId: site.id } });
 
       for (const [id, body] of [

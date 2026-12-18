@@ -271,7 +271,9 @@ Règles communes à toutes les phases :
   - 3b : ids de niveau au lieu de `levelCode`, `mergedIntoId` sur la tombstone d'un site fusionné,
     `v` obligatoire, `SyncSettingsModule` (détail : plan fondations, lot 3b) ;
   - 3c : `writeIn` appelle `reconcileSharesIn` (D85, D-54) ; tests `dive-shares.db-spec.ts` étendus
-    au push (création, mise à jour, `dive-delete`, conflit sans effet).
+    au push (création, mise à jour, `dive-delete`, conflit sans effet) ; `fromShareId` et `linkedDiverId`
+    absents du contrat de push ; outbox prioritaire sur le pull, entrées `invalid`/`failed`
+    bloquées, horizon contrôlé une fois par lot (détail : plan fondations, lot 3c).
 - **Périmètre** : `apps/api/src/modules/{sync,dives,dive-sites,buddies,dive-shares}/**`,
   `apps/api/src/cli/` (purge), `packages/shared/src/sync.ts`, `packages/client/src/sync/**`.
 - **Agents** : `Backend NestJS Expert` pour l'API ; `general-purpose` avec `developing-typescript`

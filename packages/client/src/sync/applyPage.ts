@@ -1,6 +1,8 @@
 import type { SyncPullResponse } from '@e-deep/shared';
 import { retainedStateAfter } from './cursor';
-import type { LocalStore } from './localStore';
+import type { LocalStore, OutboxServerCopy } from './localStore';
+import { upsertServedParticipation, withServedEvent, withServedParticipation } from './serverCopy';
+import { syncIdKey } from './syncIds';
 
 /** What one page changed locally. */
 export interface AppliedPageCounts {
@@ -8,7 +10,17 @@ export interface AppliedPageCounts {
   upserted: number;
   /** Tombstones applied, rows already absent included. */
   deleted: number;
+  /** Rows left as they were, live or tombstone, because the outbox holds a local version. */
+  held: number;
   levelsReplaced: boolean;
+}
+
+export interface ApplyPageOptions {
+  /**
+   * `false`: the last page does not write the state of the next cycle, the caller does (the full
+   * resync, once its rebase is done). `true` by default.
+   */
+  retainState?: boolean | undefined;
 }
 
 type Row = { deletedAt: string | null };
@@ -30,41 +42,119 @@ function splitRows<R extends Row>(
  * parents first (sites → buddies → events → participations), tombstones removed children first
  * (participations → events → buddies → sites), a merged site's local events moved to its target
  * before it goes, the levels replaced when served, and on the last page the state of the next
- * cycle written. All or nothing; applying the same page twice gives the same state.
+ * cycle written (unless `retainState` is `false`).
+ *
+ * The outbox has priority: a site, or a dive (its event and its participation), that has an entry
+ * keeps its local version, blocked entries included; the next push settles it. The row served
+ * becomes the entry's server copy instead, what abandoning the entry restores. The entries
+ * themselves are never rewritten: a dive pushed on a merged site keeps its id, the server
+ * redirects it (RG-36). All or nothing; applying the same page twice gives the same state.
  */
-export function applyPage(store: LocalStore, page: SyncPullResponse): Promise<AppliedPageCounts> {
+export function applyPage(
+  store: LocalStore,
+  page: SyncPullResponse,
+  { retainState = true }: ApplyPageOptions = {},
+): Promise<AppliedPageCounts> {
   const sites = splitRows(page.sites);
   const buddies = splitRows(page.buddies);
   const events = splitRows(page.events);
   const participations = splitRows(page.participations);
 
   return store.transaction(async (tx) => {
-    for (const site of sites.live) await tx.upsert('sites', site);
-    for (const buddy of buddies.live) await tx.upsert('buddies', buddy);
-    for (const event of events.live) await tx.upsert('events', event);
+    const outboxIds = new Set((await tx.listOutbox()).map(({ id }) => syncIdKey(id)));
+    const counts = { upserted: 0, deleted: 0, held: 0 };
+    /**
+     * Runs `write` and counts it, unless the outbox holds the record of `outboxId`: its entry then
+     * takes the served row into its server copy (`served` of the copy it had).
+     */
+    const unlessHeld = async (
+      outboxId: string | null,
+      count: 'upserted' | 'deleted',
+      write: () => Promise<void>,
+      served: (copy: OutboxServerCopy) => OutboxServerCopy,
+    ): Promise<void> => {
+      const entry =
+        outboxId !== null && outboxIds.has(syncIdKey(outboxId))
+          ? await tx.readOutbox(outboxId)
+          : null;
+      if (entry === null) {
+        await write();
+        counts[count] += 1;
+        return;
+      }
+      await tx.updateOutboxServerCopy(entry.id, served(entry.serverCopy));
+      counts.held += 1;
+    };
+
+    for (const site of sites.live) {
+      await unlessHeld(
+        site.id,
+        'upserted',
+        () => tx.upsert('sites', site),
+        () => ({ kind: 'site', row: site }),
+      );
+    }
+    for (const buddy of buddies.live) {
+      await tx.upsert('buddies', buddy);
+      counts.upserted += 1;
+    }
+    for (const event of events.live) {
+      await unlessHeld(
+        event.id,
+        'upserted',
+        () => tx.upsert('events', event),
+        (copy) => withServedEvent(copy, event),
+      );
+    }
     for (const participation of participations.live) {
-      await tx.upsert('participations', participation);
+      await unlessHeld(
+        participation.eventId,
+        'upserted',
+        // A local participation of the same event under another id (a dive created on the device)
+        // makes way for the server's.
+        () => upsertServedParticipation(tx, participation),
+        (copy) => withServedParticipation(copy, participation),
+      );
     }
 
-    for (const { id } of participations.dead) await tx.delete('participations', id);
-    for (const { id } of events.dead) await tx.delete('events', id);
-    for (const { id } of buddies.dead) await tx.delete('buddies', id);
-    for (const { id, mergedIntoId } of sites.dead) {
-      if (mergedIntoId !== null) await tx.repointEvents(id, mergedIntoId);
-      await tx.delete('sites', id);
+    for (const dead of participations.dead) {
+      // A tombstone has no `eventId`: the local row tells which dive it belongs to.
+      const local = await tx.read('participations', dead.id);
+      await unlessHeld(
+        local?.eventId ?? null,
+        'deleted',
+        () => tx.delete('participations', dead.id),
+        (copy) => withServedParticipation(copy, dead),
+      );
+    }
+    for (const dead of events.dead) {
+      await unlessHeld(
+        dead.id,
+        'deleted',
+        () => tx.delete('events', dead.id),
+        (copy) => withServedEvent(copy, dead),
+      );
+    }
+    for (const { id } of buddies.dead) {
+      await tx.delete('buddies', id);
+      counts.deleted += 1;
+    }
+    for (const dead of sites.dead) {
+      // Moving the local dives is no overwrite: done even when the site itself is held.
+      if (dead.mergedIntoId !== null) await tx.repointEvents(dead.id, dead.mergedIntoId);
+      await unlessHeld(
+        dead.id,
+        'deleted',
+        () => tx.delete('sites', dead.id),
+        () => ({ kind: 'site', row: dead }),
+      );
     }
 
     if (page.levels !== null) await tx.replaceLevels(page.levels);
 
-    const retained = retainedStateAfter(page);
+    const retained = retainState ? retainedStateAfter(page) : null;
     if (retained !== null) await tx.writeSyncState(retained);
 
-    return {
-      upserted:
-        sites.live.length + buddies.live.length + events.live.length + participations.live.length,
-      deleted:
-        sites.dead.length + buddies.dead.length + events.dead.length + participations.dead.length,
-      levelsReplaced: page.levels !== null,
-    };
+    return { ...counts, levelsReplaced: page.levels !== null };
   });
 }
