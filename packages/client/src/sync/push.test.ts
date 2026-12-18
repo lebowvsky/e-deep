@@ -607,6 +607,218 @@ describe('applyPushResults, in depth', () => {
   });
 });
 
+describe('the current of a rejected result, checked against the change sent', () => {
+  const ANOTHER_RECORD = 'The push answered a rejected result whose current is another record.';
+
+  /** A store holding a site `s1`, a dive `e1` (participation `p1`) and a held dive `e2`. */
+  function heldStore(outbox: OutboxEntry[]) {
+    return createMemoryLocalStore({
+      tables: {
+        sites: [syncSite('s1'), syncSite('s2')],
+        events: [syncEvent('e1', 's1'), syncEvent('e2', 's1')],
+        participations: [syncParticipation('p1', 'e1'), syncParticipation('p2', 'e2')],
+      },
+      outbox,
+    });
+  }
+
+  it('refuses a site current whose id is another site, the batch untouched', async () => {
+    const sent = outboxEntry(1, siteChange('s1', T1));
+    const held = outboxEntry(2, siteChange('s2', T1));
+    const store = heldStore([sent, held]);
+    const before = store.snapshot();
+
+    await expect(
+      applyPushResults(
+        store,
+        [sent],
+        syncPushAnswer([
+          {
+            status: 'rejected',
+            id: 's1',
+            reason: 'conflict',
+            current: { kind: 'site', row: syncSite('s2', { name: 'Forged', updatedAt: T2 }) },
+          },
+        ]),
+      ),
+    ).rejects.toThrow(ANOTHER_RECORD);
+    expect(store.snapshot()).toEqual(before);
+  });
+
+  it('refuses a dive current whose event is another dive', async () => {
+    const sent = outboxEntry(1, diveChange('e1', 's1', T1));
+    const store = heldStore([sent, outboxEntry(2, diveChange('e2', 's1', T1))]);
+    const before = store.snapshot();
+
+    await expect(
+      applyPushResults(
+        store,
+        [sent],
+        syncPushAnswer([
+          {
+            status: 'rejected',
+            id: 'e1',
+            reason: 'conflict',
+            current: {
+              kind: 'dive',
+              event: syncEvent('e2', 's2', { updatedAt: T2 }),
+              participation: syncParticipation('p2', 'e2', { updatedAt: T2 }),
+            },
+          },
+        ]),
+      ),
+    ).rejects.toThrow(ANOTHER_RECORD);
+    expect(store.snapshot()).toEqual(before);
+  });
+
+  it('refuses a current of the wrong kind, for a site and for a dive-delete', async () => {
+    const site = outboxEntry(1, siteChange('s1', T1));
+    const deletion = outboxEntry(2, diveDeleteChange('e1', T1));
+    const store = heldStore([site, deletion]);
+    const before = store.snapshot();
+
+    await expect(
+      applyPushResults(
+        store,
+        [site],
+        syncPushAnswer([
+          {
+            status: 'rejected',
+            id: 's1',
+            reason: 'conflict',
+            current: { kind: 'dive', event: tombstone('s1'), participation: tombstone('p1') },
+          },
+        ]),
+      ),
+    ).rejects.toThrow(ANOTHER_RECORD);
+    await expect(
+      applyPushResults(
+        store,
+        [deletion],
+        syncPushAnswer([
+          {
+            status: 'rejected',
+            id: 'e1',
+            reason: 'conflict',
+            current: { kind: 'site', row: siteTombstone('e1') },
+          },
+        ]),
+      ),
+    ).rejects.toThrow(ANOTHER_RECORD);
+    expect(store.snapshot()).toEqual(before);
+  });
+
+  it('refuses a dive current whose live participation belongs to another event', async () => {
+    const sent = outboxEntry(1, diveChange('e1', 's1', T1));
+    const store = heldStore([sent, outboxEntry(2, diveChange('e2', 's1', T1))]);
+    const before = store.snapshot();
+
+    await expect(
+      applyPushResults(
+        store,
+        [sent],
+        syncPushAnswer([
+          {
+            status: 'rejected',
+            id: 'e1',
+            reason: 'conflict',
+            current: {
+              kind: 'dive',
+              event: syncEvent('e1', 's1', { updatedAt: T2 }),
+              participation: syncParticipation('p2', 'e2', { notes: 'Forged', updatedAt: T2 }),
+            },
+          },
+        ]),
+      ),
+    ).rejects.toThrow(ANOTHER_RECORD);
+    expect(store.snapshot()).toEqual(before);
+  });
+
+  it('applies nothing of the batch, results before the mismatch included', async () => {
+    const applied = outboxEntry(1, siteChange('s1', T1));
+    const conflicted = outboxEntry(2, diveChange('e1', 's1', T1));
+    const store = heldStore([applied, conflicted]);
+    const before = store.snapshot();
+
+    await expect(
+      applyPushResults(
+        store,
+        [applied, conflicted],
+        syncPushAnswer([
+          { status: 'applied', id: 's1', updatedAt: T2 },
+          {
+            status: 'rejected',
+            id: 'e1',
+            reason: 'stale-restore',
+            current: { kind: 'dive', event: tombstone('e2'), participation: tombstone('p2') },
+          },
+        ]),
+      ),
+    ).rejects.toThrow(ANOTHER_RECORD);
+    expect(store.snapshot()).toEqual(before);
+  });
+
+  it('accepts a current whose ids come back in another case', async () => {
+    const event = '0193A1B2-C3D4-7E5F-8A9B-0C1D2E3F4A5B';
+    const site = '0193A1B2-C3D4-7E5F-8A9B-0C1D2E3F4A5C';
+    const dive = outboxEntry(1, diveChange(event, 's1', T1));
+    const siteEntry = outboxEntry(2, siteChange(site.toLowerCase(), T1));
+    const store = createMemoryLocalStore({
+      tables: {
+        sites: [syncSite('s1'), syncSite(site.toLowerCase())],
+        events: [syncEvent(event.toLowerCase(), 's1')],
+        participations: [syncParticipation('p1', event.toLowerCase())],
+      },
+      outbox: [dive, siteEntry],
+    });
+    const currentEvent = syncEvent(event, 's1', { updatedAt: T2 });
+    const currentParticipation = syncParticipation('p1', event, { notes: 'Theirs', updatedAt: T2 });
+
+    const counts = await applyPushResults(
+      store,
+      [dive, siteEntry],
+      syncPushAnswer([
+        {
+          status: 'rejected',
+          id: event.toLowerCase(),
+          reason: 'conflict',
+          current: { kind: 'dive', event: currentEvent, participation: currentParticipation },
+        },
+        {
+          status: 'rejected',
+          id: site,
+          reason: 'conflict',
+          current: { kind: 'site', row: syncSite(site.toUpperCase(), { updatedAt: T2 }) },
+        },
+      ]),
+    );
+
+    expect(counts.conflicts).toBe(2);
+    expect(store.snapshot().outbox).toEqual([]);
+  });
+
+  it('accepts a merged site tombstone naming another site as its target', async () => {
+    const sent = outboxEntry(1, siteChange('s1', T1));
+    const store = heldStore([sent]);
+
+    const counts = await applyPushResults(
+      store,
+      [sent],
+      syncPushAnswer([
+        {
+          status: 'rejected',
+          id: 's1',
+          reason: 'merged',
+          current: { kind: 'site', row: siteTombstone('s1', 's2') },
+        },
+      ]),
+    );
+
+    expect(counts.merged).toBe(1);
+    expect(store.snapshot().tables.events.get('e1')?.siteId).toBe('s2');
+  });
+});
+
 describe('pushOutbox, in depth', () => {
   it('blocks a change too large to send and pushes the others', async () => {
     const huge = outboxEntry(1, diveOn('e1', 's1', T1, 'é'.repeat(50_000)));

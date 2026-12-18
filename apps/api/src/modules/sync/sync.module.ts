@@ -4,6 +4,7 @@ import { CertificationLevelsModule } from '../certification-levels/certification
 import { DiveSitesModule } from '../dive-sites/dive-sites.module';
 import { DivesModule } from '../dives/dives.module';
 import { SyncPullService } from './sync-pull.service';
+import { SyncPushGate } from './sync-push-gate';
 import { SyncPushService } from './sync-push.service';
 import { SyncController } from './sync.controller';
 import { SyncThrottle } from './sync-throttle';
@@ -19,6 +20,7 @@ import { SyncThrottle } from './sync-throttle';
   providers: [
     SyncPullService,
     SyncPushService,
+    SyncPushGate,
     { provide: SyncThrottle, useFactory: () => new SyncThrottle() },
   ],
 })

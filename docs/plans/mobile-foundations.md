@@ -446,7 +446,7 @@ ses lignes, une copie inconnue force une resynchronisation complète) ; supprime
 envoyée attend le résultat de la création pour pousser le `dive-delete` ; la participation servie par le serveur (id tiré par lui) remplace celle créée sur l'appareil ; le niveau d'un binôme existant envoyé compte dans la comparaison d'un rejeu (D-21) ; resynchronisation complète : pull sans curseur, rebase (abandon d'une
 entrée à base non nulle dont la ligne n'est plus servie), suppression des lignes absentes non
 tenues, en une transaction ; `syncCycle` rend `completed`, `client-outdated`, `unauthenticated`,
-`consent-required`, `onboarding-required` ou `throttled`.
+`consent-required`, `onboarding-required` ou `throttled`. Revue de sécurité (2026-12-18) : un seul push en cours par plongeur (`SyncPushGate`, en mémoire, après le seau de la session et avant la lecture du corps : sinon `429 too-many-attempts`, `Retry-After: 1`), et un corps imbriqué au-delà de 16 niveaux refusé en `400` (`_body: too-deep`) avant toute lecture récursive.
 
 Critères d'acceptation :
 

@@ -1173,6 +1173,14 @@ Issus de l'API d'écriture des plongées (PR #17, 2026-11-18) :
   et une entrée d'outbox bloquée (`invalid`, `failed`, `too-large`) attendent un choix du plongeur
   (écran à venir au M2) ; l'édition d'un site fusionné depuis est abandonnée sans brouillon ; une
   plongée qui cite un binôme purgé reste bloquée (`invalid-reference`).
+- **Un push à la fois par plongeur** (revue de sécurité du lot 3c, 2026-12-18) : le seau du push
+  compte les lots, pas leur coût, et une session pouvait envoyer sa rafale de 10 lots en parallèle.
+  `SyncPushGate` refuse un second push du même plongeur tant qu'un premier tourne (`429
+too-many-attempts`, `Retry-After: 1`), après le seau et avant la lecture du corps, et le libère
+  quoi qu'il arrive. En mémoire, une seule instance, remis à zéro au redémarrage, comme la
+  limitation de débit (D35). Un corps imbriqué au-delà de 16 niveaux est refusé (`400`,
+  `_body: too-deep`) avant toute lecture récursive. Reste à l'exploitation : `statement_timeout` et
+  `idle_in_transaction_session_timeout` sur le rôle de l'API en base.
 - **Suppression** d'une plongée (question ouverte #19) : `DELETE /api/dives/:id` livrée au lot 3a
   du plan fondations mobile (D-43, à reporter dans `decisions.md` au lot 4) ; aucune interface web
   ne l'appelle encore. **Client périmé** (#20) : `409 client-outdated` sur le pull (lot 3b) et le
@@ -1385,7 +1393,8 @@ Issus de la mise en ligne (2026-11-28) :
   (au repos : api ~56 Mio, Caddy ~67 Mio, PostgreSQL ~33 Mio).
 - **Plusieurs instances de l'API (scaling horizontal)** : l'API n'est pas prête à être répliquée.
   Deux adaptations sont nécessaires avant de lancer une deuxième instance :
-  - la **limitation de débit** (D35) est en mémoire : chaque instance aurait ses propres compteurs,
+  - la **limitation de débit** (D35) est en mémoire, comme la garde d'un push à la fois par
+    plongeur (`SyncPushGate`) : chaque instance aurait ses propres compteurs,
     ce qui multiplie les essais permis par le nombre d'instances. Il faut un stockage partagé
     (PostgreSQL, ou Redis si la charge le justifie) ;
   - la **purge** (`PurgeService.purge()`, sessions expirées, `auth_events` de plus de 180 jours,

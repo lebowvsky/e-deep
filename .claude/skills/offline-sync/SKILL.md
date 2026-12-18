@@ -40,11 +40,15 @@ s'arrêter et signaler. Les décisions D46 à D60 et D-39 à D-45 n'entrent au �
   qui prime sur le 400. Horizon contrôlé **une fois par lot** (`409 full-sync-required`), à la µs
   (`assertInstantWithinPurgeHorizon`) ; les `upsertIn` ne prennent plus de `lastPulledAt`.
 - Ordre des contrôles (`sync.controller.ts`) : `SyncThrottle.assertPushAllowed` (rafale de 10 puis
-  1 toutes les 6 s, par session), puis `parseSyncPushRequest` (`sync-push-request.ts`, lu à la
-  main : version, puis enveloppe), puis le service. Corps typé `unknown` : jamais de DTO global.
+  1 toutes les 6 s, par session), puis `SyncPushGate` (un push en cours par **plongeur**, toutes
+  sessions confondues : sinon `429 too-many-attempts`, `Retry-After: 1`, libéré dans un `finally`,
+  en mémoire), puis `parseSyncPushRequest` (`sync-push-request.ts`, lu à la main : version, puis
+  profondeur du corps, au plus `MAX_PUSH_BODY_DEPTH` = 16 niveaux, mesurée sans récursion, sinon
+  `400` `_body: too-deep` seul, puis enveloppe), puis le service. Corps typé `unknown` : jamais de
+  DTO global.
 - Contrat (`packages/shared/src/sync.ts`) : `SyncSiteWrite` = `SiteCreateRequest` + base ;
   `SyncDiveWrite` sans `fromShareId` ni `linkedDiverId` (envoyés : `_unknown`). Codes propres :
-  `uuid-v7`, `sync-instant`, `too-few`. Un `dive-delete` mal formé est un `invalid`, pas un 400.
+  `uuid-v7`, `sync-instant`, `too-few`, `too-deep`. Un `dive-delete` mal formé est un `invalid`, pas un 400.
 - **Une transaction par enregistrement**, dans l'ordre du tableau ; un résultat par enregistrement,
   même longueur et même ordre : `applied` (`updatedAt`), `rejected` (`conflict`, `stale-restore`,
   `merged`, avec `current`), `invalid` (`fieldErrors` préfixés par le chemin :
@@ -113,6 +117,8 @@ diverId, request, mode)`, un seul chemin d'écriture avec le web.
 - **L'outbox prime sur le pull** : `applyPage` n'écrase pas une ligne tenue (bloquée ou non).
 - Participation : son id est tiré par le serveur ; écrire la participation servie d'un événement
   (`upsertServedParticipation`) retire d'abord toute autre participation locale de cet événement.
+- Le `current` d'un `rejected` est recoupé avec le changement envoyé (genre, id, `eventId` d'une
+  participation vivante) ; sinon rien du lot n'est appliqué (erreur de contrat).
 - Résultats (`push.ts`) : `applied` estampille l'`updatedAt` local ; `conflict`/`stale-restore`
   appliquent `current` et gardent la version locale en brouillon de conflit ; `merged` redirige
   les plongées **locales** vers la cible (`repointEvents`) et abandonne l'édition du site ; l'outbox
@@ -144,7 +150,7 @@ diverId, request, mode)`, un seul chemin d'écriture avec le web.
 - Unitaires : curseur (encodage, validation), budget par page, préfixage des `fieldErrors`, règle
   de conflit, `SyncInstant`, protocole client.
 - e2e sans base : enveloppe (26 changements → 400, > 100 kB → 413, non JSON → 415), audiences
-  (cookie web sur `/api/sync/*` → 401), `no-store`, 429 par session. Toute route ajoutée entre dans
+  (cookie web sur `/api/sync/*` → 401), `no-store`, 429 par session et 429 d’un second push concurrent du plongeur, corps trop profond → 400. Toute route ajoutée entre dans
   `ROUTE_AUDIENCES` (`apps/api/test/support/route-audiences.ts`) et dans la matrice
   d'autorisation.
 - `test:db` : scénarios 1 à 11 du plan fondations §7.2, matrice §7.1 (A ne lit ni n'écrit rien de

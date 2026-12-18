@@ -10,6 +10,7 @@ import { FullSyncRequiredError } from '../src/common/errors/domain-errors';
 import { configureApp } from '../src/configure-app';
 import type { ResolvedSession } from '../src/modules/auth/session.service';
 import { SyncPullService } from '../src/modules/sync/sync-pull.service';
+import { SyncPushGate } from '../src/modules/sync/sync-push-gate';
 import { SyncPushService } from '../src/modules/sync/sync-push.service';
 import { SyncThrottle } from '../src/modules/sync/sync-throttle';
 import { SyncController } from '../src/modules/sync/sync.controller';
@@ -85,6 +86,7 @@ describe('POST /api/sync/push (e2e)', () => {
         { provide: SyncPullService, useValue: { pull: jest.fn() } },
         { provide: SyncPushService, useValue: pushService },
         { provide: SyncThrottle, useValue: new SyncThrottle({ clock: { nowMs: () => nowMs } }) },
+        SyncPushGate,
       ],
     }).compile();
 
@@ -275,6 +277,27 @@ describe('POST /api/sync/push (e2e)', () => {
       },
     );
 
+    it('nested deeper than the bound: 400 _body too-deep (not a 500), nothing pushed', async () => {
+      // An unknown property nested 20 000 levels deep, well within the 100 kB of the body.
+      const depth = 20_000;
+      const body = JSON.stringify(envelope()).replace(
+        '"changes":[',
+        `"${MARKER}":${'['.repeat(depth)}${']'.repeat(depth)},"changes":[`,
+      );
+      expect(Buffer.byteLength(body)).toBeLessThan(LIMIT_BYTES);
+
+      const response = await push(body).expect(400);
+
+      expect(response.body).toStrictEqual({
+        statusCode: 400,
+        code: 'validation-failed',
+        fieldErrors: { _body: ['too-deep'] },
+      });
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.text).not.toContain(MARKER);
+      expect(pushService.push).not.toHaveBeenCalled();
+    });
+
     it('409 full-sync-required from the service', async () => {
       pushService.push.mockRejectedValue(new FullSyncRequiredError());
 
@@ -340,6 +363,79 @@ describe('POST /api/sync/push (e2e)', () => {
         await pull().set('Authorization', BEARER).expect(409);
       }
       await pull().set('Authorization', BEARER).expect(429);
+
+      await push().expect(200);
+    });
+  });
+
+  describe('one push in flight per diver (D54)', () => {
+    /** Makes the next push of the fake service run until the returned function is called. */
+    function holdNextPush(): () => void {
+      let finish: () => void = () => undefined;
+      pushService.push.mockImplementationOnce(
+        () =>
+          new Promise<SyncPushResponse>((resolve) => {
+            finish = () => resolve(RESPONSE);
+          }),
+      );
+      return () => finish();
+    }
+
+    /** Sends a push and waits until the fake service has received it. */
+    async function startHeldPush(): Promise<{
+      finish: () => void;
+      done: Promise<request.Response>;
+    }> {
+      const finish = holdNextPush();
+      const calls = pushService.push.mock.calls.length;
+      const done = push().then((response) => response);
+      while (pushService.push.mock.calls.length === calls) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      return { finish, done };
+    }
+
+    it('a second push of the diver while one runs: 429, Retry-After 1, no-store; then 200', async () => {
+      const first = await startHeldPush();
+
+      // The concurrent push is refused before its body is read: even a malformed one is a 429.
+      const concurrent = await push().expect(429);
+      await push(envelope({ protocolVersion: 2 })).expect(429);
+
+      expect(concurrent.body).toStrictEqual({ statusCode: 429, code: 'too-many-attempts' });
+      expect(concurrent.headers['retry-after']).toBe('1');
+      expect(concurrent.headers['cache-control']).toBe('no-store');
+      expect(pushService.push).toHaveBeenCalledTimes(1);
+
+      first.finish();
+      expect((await first.done).status).toBe(200);
+      await push().expect(200);
+      expect(pushService.push).toHaveBeenCalledTimes(2);
+    });
+
+    it('another session of the same diver is refused too', async () => {
+      const first = await startHeldPush();
+
+      signInMobile(OTHER_MOBILE_SESSION);
+      await push().expect(429);
+
+      first.finish();
+      await first.done;
+      await push().expect(200);
+    });
+
+    it('released after an error of the service (500, 409)', async () => {
+      pushService.push.mockRejectedValueOnce(new Error('boom'));
+      await push().expect(500);
+      pushService.push.mockRejectedValueOnce(new FullSyncRequiredError());
+      await push().expect(409);
+
+      await push().expect(200);
+    });
+
+    it('released after a refused envelope (400, 409 client-outdated)', async () => {
+      await push(envelope({ changes: [] })).expect(400);
+      await push(envelope({ protocolVersion: 2 })).expect(409);
 
       await push().expect(200);
     });

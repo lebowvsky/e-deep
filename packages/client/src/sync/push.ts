@@ -74,6 +74,20 @@ function mergeTargetOf(current: SyncRecord | null): string | null {
   return current.row.mergedIntoId;
 }
 
+/**
+ * Whether the `current` of a rejected result is the server state of the record `entry` sent: the
+ * same kind, the same id, and for a dive a live participation of that event. A merged site's
+ * tombstone names another site in `mergedIntoId`, which is expected.
+ */
+function currentMatches(entry: OutboxEntry, current: SyncRecord): boolean {
+  if (entry.change.kind === 'site') {
+    return current.kind === 'site' && sameSyncId(current.row.id, entry.id);
+  }
+  if (current.kind !== 'dive' || !sameSyncId(current.event.id, entry.id)) return false;
+  const { participation } = current;
+  return participation.deletedAt !== null || sameSyncId(participation.eventId, entry.id);
+}
+
 const latestInstant = (left: SyncInstant, right: SyncInstant): SyncInstant =>
   left > right ? left : right;
 
@@ -207,7 +221,9 @@ async function settle(
  * local dives to its target, `invalid` and `failed` block the entry until the diver edits or
  * abandons it. The creation of a dive deleted while on its way settles its deletion instead.
  *
- * @throws Error when the answer does not have one result per change, in their order.
+ * @throws Error when the answer does not have one result per change, in their order, or when the
+ * `current` of a rejected result is not the server state of the record sent: nothing of the batch
+ * is applied then.
  */
 export function applyPushResults(
   store: LocalStore,
@@ -223,6 +239,18 @@ export function applyPushResults(
   const pairs = sent.map((entry, index) => ({ entry, result: results[index] as SyncPushResult }));
   if (pairs.some(({ entry, result }) => result.id !== null && !sameSyncId(result.id, entry.id))) {
     return Promise.reject(new Error('The push answered results out of the order of its changes.'));
+  }
+  if (
+    pairs.some(
+      ({ entry, result }) =>
+        result.status === 'rejected' &&
+        result.current !== null &&
+        !currentMatches(entry, result.current),
+    )
+  ) {
+    return Promise.reject(
+      new Error('The push answered a rejected result whose current is another record.'),
+    );
   }
 
   return store.transaction(async (tx) => {

@@ -1,7 +1,12 @@
 import type { ApiFieldErrors, ApiValidationErrorResponse } from '@e-deep/shared';
 import { BadRequestException } from '@nestjs/common';
 import { ClientOutdatedError } from '../../common/errors/domain-errors';
-import { MAX_PUSH_CHANGES, parseSyncPushRequest } from './sync-push-request';
+import {
+  MAX_PUSH_BODY_DEPTH,
+  MAX_PUSH_CHANGES,
+  exceedsDepth,
+  parseSyncPushRequest,
+} from './sync-push-request';
 
 const LAST_PULLED_AT = '2026-12-18T10:00:00.123456Z';
 const SITE_ID = '01900000-0000-7000-8000-0000000000a1';
@@ -227,6 +232,93 @@ describe('parseSyncPushRequest', () => {
         },
       });
       expect(JSON.stringify(error)).not.toContain(MARKER);
+    });
+  });
+
+  describe('depth of the body', () => {
+    /** `value` wrapped in `levels` objects (`{ [MARKER]: … }`), built without recursion. */
+    function nested(levels: number, value: unknown = MARKER): unknown {
+      let wrapped = value;
+      for (let level = 0; level < levels; level += 1) {
+        wrapped = { [MARKER]: wrapped };
+      }
+      return wrapped;
+    }
+
+    /** A site record nested `depth` levels deep in all: body, changes, change, record, then more. */
+    const recordWithDepth = (depth: number) => ({ id: SITE_ID, extra: nested(depth - 4) });
+
+    it('leaves 10 levels of margin above the deepest legitimate path (6)', () => {
+      expect(MAX_PUSH_BODY_DEPTH).toBe(16);
+      const legit = envelope({
+        changes: [{ kind: 'dive', record: { buddies: [{ id: DIVE_ID }], site: { details: {} } } }],
+      });
+      expect(exceedsDepth(legit, 6)).toBe(false);
+      expect(exceedsDepth(legit, 5)).toBe(true);
+    });
+
+    it(`accepts a body ${String(MAX_PUSH_BODY_DEPTH)} levels deep (the record is checked later)`, () => {
+      const record = recordWithDepth(MAX_PUSH_BODY_DEPTH);
+
+      expect(parseSyncPushRequest(envelope({ changes: [siteChange(record)] })).changes).toEqual([
+        { kind: 'site', record },
+      ]);
+    });
+
+    it('refuses one level more alone, with _body too-deep, echoing nothing', () => {
+      const error = refusal(
+        envelope({
+          lastPulledAt: MARKER,
+          changes: [siteChange(recordWithDepth(MAX_PUSH_BODY_DEPTH + 1))],
+        }),
+      );
+
+      expect(error).toStrictEqual({
+        statusCode: 400,
+        code: 'validation-failed',
+        fieldErrors: { _body: ['too-deep'] },
+      });
+      expect(JSON.stringify(error)).not.toContain(MARKER);
+    });
+
+    it('refuses 100 000 levels without overflowing the stack', () => {
+      const body = envelope({ changes: [siteChange({ id: SITE_ID, extra: nested(100_000) })] });
+
+      expect(fieldErrorsOf(body)).toStrictEqual({ _body: ['too-deep'] });
+    });
+
+    it('counts arrays as levels', () => {
+      let arrays: unknown = MARKER;
+      for (let level = 0; level < MAX_PUSH_BODY_DEPTH - 4; level += 1) {
+        arrays = [arrays];
+      }
+      expect(() =>
+        parseSyncPushRequest(envelope({ changes: [siteChange({ arrays })] })),
+      ).not.toThrow();
+      expect(
+        fieldErrorsOf(envelope({ changes: [siteChange({ arrays: [arrays] })] })),
+      ).toStrictEqual({ _body: ['too-deep'] });
+    });
+
+    it('anywhere in the body, an unknown top-level key included', () => {
+      expect(fieldErrorsOf(envelope({ [MARKER]: nested(MAX_PUSH_BODY_DEPTH) }))).toStrictEqual({
+        _body: ['too-deep'],
+      });
+    });
+
+    it('comes after the version: 409 client-outdated on a too deep body', () => {
+      expect(() =>
+        parseSyncPushRequest(envelope({ protocolVersion: 2, changes: [nested(100_000)] })),
+      ).toThrow(ClientOutdatedError);
+    });
+
+    it('exceedsDepth: scalars are level 0, an empty container level 1', () => {
+      expect(exceedsDepth(MARKER, 0)).toBe(false);
+      expect(exceedsDepth(null, 0)).toBe(false);
+      expect(exceedsDepth({}, 0)).toBe(true);
+      expect(exceedsDepth({}, 1)).toBe(false);
+      expect(exceedsDepth([[]], 1)).toBe(true);
+      expect(exceedsDepth([[]], 2)).toBe(false);
     });
   });
 });
