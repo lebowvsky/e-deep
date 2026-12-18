@@ -155,7 +155,7 @@ export function isSyncLevel(value: unknown): value is SyncLevel {
 }
 
 /** A live record of `isLive`, or a tombstone of `isDead`. */
-const isLiveOr =
+export const isLiveOr =
   <Live, Dead>(
     isLive: (value: unknown) => value is Live,
     isDead: (value: unknown) => value is Dead,

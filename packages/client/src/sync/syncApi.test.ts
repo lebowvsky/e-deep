@@ -1,3 +1,4 @@
+import type { SyncPushRequest } from '@e-deep/shared';
 import { describe, expect, it } from 'vitest';
 import {
   ApiError,
@@ -9,7 +10,14 @@ import {
 } from '../http';
 import { createHttpSyncApi, SYNC_PROTOCOL_VERSION } from './syncApi';
 import { answerWith, createFakeApiClient } from '../testing';
-import { syncPage, syncSite } from '../testing/sync/syncFixtures';
+import {
+  T1,
+  T2,
+  siteChange,
+  syncPage,
+  syncPushAnswer,
+  syncSite,
+} from '../testing/sync/syncFixtures';
 
 /** A fake client answering every GET with `body`, through the guard it is given. */
 function clientAnswering(body: unknown) {
@@ -77,5 +85,36 @@ describe('createHttpSyncApi', () => {
 
     await expect(pulled).rejects.toBeInstanceOf(ApiError);
     await expect(pulled).rejects.toMatchObject({ kind: 'invalid-response' });
+  });
+
+  it('posts a batch to sync/push and checks the answer', async () => {
+    const answer = syncPushAnswer([{ status: 'applied', id: 's1', updatedAt: T2 }]);
+    const posted: Array<{ path: string; body: unknown }> = [];
+    const client: ApiClient = createFakeApiClient({
+      post: (path, body, guard) => {
+        posted.push({ path, body });
+        return answerWith(answer, guard);
+      },
+    });
+    const request: SyncPushRequest = {
+      protocolVersion: 1,
+      lastPulledAt: T1,
+      changes: [siteChange('s1', T1)],
+    };
+
+    await expect(createHttpSyncApi(client).push(request)).resolves.toEqual(answer);
+
+    expect(posted).toEqual([{ path: 'sync/push', body: request }]);
+  });
+
+  it('refuses a push answer that breaks the contract', async () => {
+    const client: ApiClient = createFakeApiClient({
+      post: (_path, _body, guard) =>
+        answerWith({ results: [{ status: 'done' }], serverTime: T2 }, guard),
+    });
+
+    await expect(
+      createHttpSyncApi(client).push({ protocolVersion: 1, lastPulledAt: T1, changes: [] }),
+    ).rejects.toThrow('Unexpected response shape');
   });
 });

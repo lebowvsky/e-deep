@@ -1,8 +1,14 @@
-import type { SyncProtocolVersion, SyncPullResponse } from '@e-deep/shared';
+import type {
+  SyncProtocolVersion,
+  SyncPullResponse,
+  SyncPushRequest,
+  SyncPushResponse,
+} from '@e-deep/shared';
 import type { ApiClient } from '../http';
 import { isSyncPullResponse } from './syncPullContract';
+import { isSyncPushResponse } from './syncPushContract';
 
-/** The protocol version this client speaks, sent as `v` on every pull (D-44). */
+/** The protocol this client speaks: `v` of a pull, `protocolVersion` of a push (D-44). */
 export const SYNC_PROTOCOL_VERSION: SyncProtocolVersion = 1;
 
 export interface SyncPullRequest {
@@ -15,6 +21,8 @@ export interface SyncPullRequest {
 /** The transport of the sync, as the protocol needs it. */
 export interface SyncApi {
   pull(request: SyncPullRequest): Promise<SyncPullResponse>;
+  /** One batch of the outbox; the answer has one result per change, in the same order. */
+  push(request: SyncPushRequest): Promise<SyncPushResponse>;
 }
 
 /** `sync/pull?v=1&cursor=…&limit=…`: no `cursor` without one (an empty cursor is a 400). */
@@ -32,5 +40,6 @@ function syncPullPath({ cursor, limit }: SyncPullRequest): string {
 export function createHttpSyncApi(client: ApiClient): SyncApi {
   return {
     pull: (request) => client.get(syncPullPath(request), isSyncPullResponse),
+    push: (request) => client.post('sync/push', request, isSyncPushResponse),
   };
 }
