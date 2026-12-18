@@ -1,4 +1,11 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
+import {
+  AndroidConfig,
+  type ConfigPlugin,
+  withAndroidManifest,
+  withDangerousMod,
+  XML,
+} from 'expo/config-plugins';
 
 type Variant = 'development' | 'preview' | 'production';
 
@@ -11,13 +18,61 @@ function variantOf(value: unknown): Variant {
   return value === 'development' || value === 'preview' ? value : 'production';
 }
 
+/** Every storage domain of Android, credential-protected and device-protected. */
+const ANDROID_DATA_DOMAINS = [
+  'root',
+  'file',
+  'database',
+  'sharedpref',
+  'external',
+  'device_root',
+  'device_file',
+  'device_database',
+  'device_sharedpref',
+] as const;
+
+/** `res/xml/data_extraction_rules.xml`: nothing goes to the cloud backup nor to a new device. */
+export function dataExtractionRules(): XML.XMLObject {
+  const excludeAll = {
+    exclude: ANDROID_DATA_DOMAINS.map((domain) => ({ $: { domain, path: '.' } })),
+  };
+  return {
+    'data-extraction-rules': { 'cloud-backup': [excludeAll], 'device-transfer': [excludeAll] },
+  };
+}
+
+/**
+ * D57: from Android 12, `allowBackup: false` no longer stops the device-to-device transfer; only
+ * data extraction rules do. Excludes every domain from both.
+ */
+const withNoDataExtraction: ConfigPlugin = (expoConfig) => {
+  const withRules = withDangerousMod(expoConfig, [
+    'android',
+    async (modConfig) => {
+      const resources = await AndroidConfig.Paths.getResourceFolderAsync(
+        modConfig.modRequest.projectRoot,
+      );
+      await XML.writeXMLAsync({
+        path: `${resources}/xml/data_extraction_rules.xml`,
+        xml: dataExtractionRules(),
+      });
+      return modConfig;
+    },
+  ]);
+  return withAndroidManifest(withRules, (modConfig) => {
+    const application = AndroidConfig.Manifest.getMainApplicationOrThrow(modConfig.modResults);
+    application.$['android:dataExtractionRules'] = '@xml/data_extraction_rules';
+    return modConfig;
+  });
+};
+
 // Required by Expo to read the app config.
 export default ({ config }: ConfigContext): ExpoConfig => {
   const variant = variantOf(process.env.APP_VARIANT);
   const isDev = variant === 'development';
   // The development variant has its own identifier, to live next to the beta on one phone (D88).
   const id = isDev ? 'com.edeepdiving.app.dev' : 'com.edeepdiving.app';
-  return {
+  return withNoDataExtraction({
     ...config,
     name: isDev ? 'E-Deep (dev)' : 'E-Deep',
     slug: 'e-deep',
@@ -42,7 +97,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // D57: no Android backup of the database nor of SecureStore.
       allowBackup: false,
     },
-    plugins: ['expo-router', '@maplibre/maplibre-react-native'],
+    plugins: [
+      'expo-router',
+      '@maplibre/maplibre-react-native',
+      // D57: SQLCipher replaces SQLite, so `PRAGMA key` encrypts the database (checked at each open
+      // through `PRAGMA cipher_version`).
+      ['expo-sqlite', { useSQLCipher: true }],
+    ],
     extra: { variant },
-  };
+  });
 };

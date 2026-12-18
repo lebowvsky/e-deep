@@ -10,6 +10,11 @@ jest.mock('@/shared/config/variant', () => ({
   appVariant: () => mockVariant,
 }));
 
+// The root layout waits for the device preparation (D57), native code here: done at once.
+jest.mock('@/shared/lib/devicePrivacy/prepareDevice', () => ({
+  prepareDevice: () => Promise.resolve(),
+}));
+
 const APP_ROOT = './src/app';
 
 describe('routes', () => {
@@ -20,8 +25,8 @@ describe('routes', () => {
   it('renders the root layout and opens on the sign-in placeholder', async () => {
     await renderRouter(APP_ROOT, { initialUrl: '/' });
 
-    expect(screen).toHavePathname('/login');
     expect(await screen.findByRole('header', { name: 'Connexion' })).toBeOnTheScreen();
+    expect(screen).toHavePathname('/login');
   });
 
   // Reaching /login proves that /_dev/intl matched its route (an unknown path would stay on the
@@ -34,6 +39,17 @@ describe('routes', () => {
 
       expect(screen).toHavePathname('/login');
       expect(screen.queryByText(/identiques au web$/)).not.toBeOnTheScreen();
+    },
+  );
+
+  it.each(['preview', 'production'] as const)(
+    'refuses the database diagnostic in the %s variant',
+    async (variant) => {
+      mockVariant = variant;
+      await renderRouter(APP_ROOT, { initialUrl: '/_dev/db' });
+
+      expect(screen).toHavePathname('/login');
+      expect(screen.queryByRole('button', { name: 'Purger' })).not.toBeOnTheScreen();
     },
   );
 

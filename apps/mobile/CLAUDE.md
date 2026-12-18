@@ -47,6 +47,30 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   `__DEV__ ? … : null`) pour être absente des builds de release, et la route refuse toute variante
   autre que `development`.
 
+## Données sur l'appareil (D57)
+
+- **SQL et SecureStore seulement par `src/shared/lib/db/` et `src/shared/lib/secureStore/`** :
+  aucun autre fichier n'importe `expo-sqlite` ni `expo-secure-store`.
+- `secureStore/` : token de session, clé de base et id du plongeur courant, chacun écrit en
+  `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY` ; une valeur mal formée lève une erreur, jamais remplacée en
+  silence ; aucun message d'erreur ne contient de valeur.
+- `db/database.ts` : une base `diver-<uuid>.db` par plongeur (id en UUID minuscule, sinon refusé),
+  `PRAGMA key` en premier, refus (`DatabaseNotEncryptedError`) si `PRAGMA cipher_version` est vide,
+  puis WAL et clés étrangères ; dossier exclu de la sauvegarde iCloud avant l'ouverture.
+- `db/purge.ts` : `purgeLocalData()` (base puis secrets ; les futurs caches TanStack et tuiles s'y
+  branchent) et `switchDiver()` (purge si un autre plongeur se connecte), à appeler avant d'écrire
+  le nouveau token.
+- `devicePrivacy/` : `prepareDevice()` au démarrage, derrière `DeviceGate` dans le layout racine :
+  marqueur de réinstallation (`Paths.document/.e-deep-installed`, absent = SecureStore vidé) puis
+  sélecteur d'apps masqué (flou `expo-screen-capture` sur iOS, aperçu des récents masqué sur
+  Android 13+, captures autorisées). Un échec bloque l'app sur « Démarrage impossible ».
+- **`modules/device-privacy/`** : module Expo local (Swift, Kotlin), autolié depuis `./modules`.
+  `excludeFromBackup` (iOS), `hideRecentsPreview` (Android). Tout changement dedans demande un
+  nouveau dev build. En test, `jest.mock('<chemin>/modules/device-privacy')` charge son
+  `__mocks__/` : sans lui, le test échoue sur le module natif introuvable.
+- `/_dev/db` (variante `development`) : version SQLCipher, dossier, exclusion de la sauvegarde,
+  bouton « Purger », sur le plongeur de développement fixe.
+
 ## Variantes (D88)
 
 `APP_VARIANT` = `development` | `preview` | `production` ; absente ou inconnue = `production`.

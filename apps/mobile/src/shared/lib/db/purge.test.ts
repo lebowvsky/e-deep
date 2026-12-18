@@ -1,0 +1,152 @@
+import * as SQLite from 'expo-sqlite';
+
+import { InvalidDiverIdError } from '@/shared/lib/diverId';
+import {
+  clearSecureStore,
+  MalformedSecureValueError,
+  readDiverId,
+  writeDiverId,
+} from '@/shared/lib/secureStore/secureStore';
+
+import { closeDiverDatabase, openDiverId } from './database';
+import { DatabasePurgeError, purgeLocalData, switchDiver } from './purge';
+
+jest.mock('@/shared/lib/secureStore/secureStore', () => {
+  const actual: typeof import('@/shared/lib/secureStore/secureStore') = jest.requireActual(
+    '@/shared/lib/secureStore/secureStore',
+  );
+  return {
+    MalformedSecureValueError: actual.MalformedSecureValueError,
+    readDiverId: jest.fn(),
+    writeDiverId: jest.fn(() => Promise.resolve()),
+    clearSecureStore: jest.fn(() => Promise.resolve()),
+  };
+});
+jest.mock('./database', () => ({
+  databaseFileName: (diverId: string) => `diver-${diverId}.db`,
+  openDiverId: jest.fn(() => null),
+  closeDiverDatabase: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('expo-sqlite', () => ({
+  deleteDatabaseAsync: jest.fn(() => Promise.resolve()),
+}));
+
+const DIVER_ID = '0193f3a8-7c2e-7a41-9b2d-5e8f1c3a6d40';
+const OTHER_DIVER_ID = '0193f3a8-7c2e-7a41-9b2d-5e8f1c3a6d41';
+
+// The first call's rank among every mock call of the test.
+const callOrder = (fn: (...args: never[]) => unknown) =>
+  jest.mocked(fn).mock.invocationCallOrder[0] ?? Number.NaN;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(readDiverId).mockResolvedValue(DIVER_ID);
+  jest.mocked(openDiverId).mockReturnValue(null);
+});
+
+describe('purgeLocalData', () => {
+  it('closes and deletes the database, then clears the secrets', async () => {
+    await purgeLocalData();
+
+    expect(SQLite.deleteDatabaseAsync).toHaveBeenCalledWith(`diver-${DIVER_ID}.db`);
+    expect(callOrder(closeDiverDatabase)).toBeLessThan(callOrder(SQLite.deleteDatabaseAsync));
+    expect(callOrder(SQLite.deleteDatabaseAsync)).toBeLessThan(callOrder(clearSecureStore));
+  });
+
+  it('deletes the open database too when it is not the stored diver’s', async () => {
+    jest.mocked(openDiverId).mockReturnValue(OTHER_DIVER_ID);
+
+    await purgeLocalData();
+
+    expect(jest.mocked(SQLite.deleteDatabaseAsync).mock.calls).toEqual([
+      [`diver-${OTHER_DIVER_ID}.db`],
+      [`diver-${DIVER_ID}.db`],
+    ]);
+  });
+
+  it.each([
+    [
+      'iOS',
+      `Calling the 'deleteDatabaseAsync' function has failed\n→ Caused by: Database /x/diver-${DIVER_ID}.db not found`,
+    ],
+    ['Android', `Database 'diver-${DIVER_ID}.db' not found`],
+  ])('tolerates a missing database file (%s message)', async (_platform, message) => {
+    jest.mocked(SQLite.deleteDatabaseAsync).mockRejectedValueOnce(new Error(message));
+
+    await expect(purgeLocalData()).resolves.toBeUndefined();
+    expect(clearSecureStore).toHaveBeenCalled();
+  });
+
+  it('stops before the secrets when the file cannot be deleted, without naming it', async () => {
+    jest
+      .mocked(SQLite.deleteDatabaseAsync)
+      .mockRejectedValueOnce(
+        new Error(`Unable to delete the database file for diver-${DIVER_ID}.db`),
+      );
+
+    const error: unknown = await purgeLocalData().catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(DatabasePurgeError);
+    expect(error).not.toHaveProperty('message', expect.stringContaining(DIVER_ID));
+    expect(clearSecureStore).not.toHaveBeenCalled();
+  });
+
+  it('still clears the secrets when no diver is stored, or a malformed one', async () => {
+    jest.mocked(readDiverId).mockResolvedValueOnce(null);
+    await purgeLocalData();
+    jest.mocked(readDiverId).mockRejectedValueOnce(new MalformedSecureValueError('diverId'));
+    await purgeLocalData();
+
+    expect(SQLite.deleteDatabaseAsync).not.toHaveBeenCalled();
+    expect(clearSecureStore).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('switchDiver', () => {
+  it('purges everything of the previous diver, then stores the new one', async () => {
+    await switchDiver(OTHER_DIVER_ID);
+
+    expect(SQLite.deleteDatabaseAsync).toHaveBeenCalledWith(`diver-${DIVER_ID}.db`);
+    expect(clearSecureStore).toHaveBeenCalled();
+    expect(callOrder(clearSecureStore)).toBeLessThan(callOrder(writeDiverId));
+    expect(writeDiverId).toHaveBeenCalledWith(OTHER_DIVER_ID);
+  });
+
+  it('keeps the data when the same diver signs in again', async () => {
+    await switchDiver(DIVER_ID);
+
+    expect(clearSecureStore).not.toHaveBeenCalled();
+    expect(writeDiverId).toHaveBeenCalledWith(DIVER_ID);
+  });
+
+  it('purges nothing on a first sign-in', async () => {
+    jest.mocked(readDiverId).mockResolvedValue(null);
+
+    await switchDiver(DIVER_ID);
+
+    expect(clearSecureStore).not.toHaveBeenCalled();
+  });
+
+  it('purges when the stored diver id is malformed', async () => {
+    jest.mocked(readDiverId).mockRejectedValue(new MalformedSecureValueError('diverId'));
+
+    await switchDiver(DIVER_ID);
+
+    expect(clearSecureStore).toHaveBeenCalled();
+  });
+
+  it('purges when another diver’s database is open', async () => {
+    jest.mocked(readDiverId).mockResolvedValue(null);
+    jest.mocked(openDiverId).mockReturnValue(OTHER_DIVER_ID);
+
+    await switchDiver(DIVER_ID);
+
+    expect(SQLite.deleteDatabaseAsync).toHaveBeenCalledWith(`diver-${OTHER_DIVER_ID}.db`);
+  });
+
+  it('refuses an invalid diver id before anything else', async () => {
+    await expect(switchDiver('Diver@Example.com')).rejects.toThrow(InvalidDiverIdError);
+    expect(readDiverId).not.toHaveBeenCalled();
+    expect(writeDiverId).not.toHaveBeenCalled();
+  });
+});

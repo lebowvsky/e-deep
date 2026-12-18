@@ -2,7 +2,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 import { theme } from '@/theme/theme';
 
-import appConfig from '../../../app.config';
+import appConfig, { dataExtractionRules } from '../../../app.config';
 
 const context: ConfigContext = {
   projectRoot: '/app',
@@ -64,6 +64,34 @@ describe('app.config (D57, D88)', () => {
       expect(config.android?.allowBackup).toBe(false);
       expect(config.userInterfaceStyle).toBe('dark');
       expect(config.backgroundColor).toBe(theme.color.abyss);
+    },
+  );
+
+  it('excludes every Android storage domain from the cloud backup and the device transfer', () => {
+    const excludeAll = {
+      exclude: [
+        'root',
+        'file',
+        'database',
+        'sharedpref',
+        'external',
+        'device_root',
+        'device_file',
+        'device_database',
+        'device_sharedpref',
+      ].map((domain) => ({ $: { domain, path: '.' } })),
+    };
+    expect(dataExtractionRules()).toEqual({
+      'data-extraction-rules': { 'cloud-backup': [excludeAll], 'device-transfer': [excludeAll] },
+    });
+  });
+
+  it.each(['development', 'preview', undefined])(
+    'registers the Android data extraction mods (variant %s)',
+    (value) => {
+      const config = configFor(value);
+      expect(config).toHaveProperty('mods.android.manifest');
+      expect(config).toHaveProperty('mods.android.dangerous');
     },
   );
 });
