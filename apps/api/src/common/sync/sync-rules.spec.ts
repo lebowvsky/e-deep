@@ -1,6 +1,7 @@
 import { FullSyncRequiredError } from '../errors/domain-errors';
 import { toSyncInstant } from './sync-instant';
 import {
+  assertInstantWithinPurgeHorizon,
   assertWithinPurgeHorizon,
   isStaleRestore,
   purgeHorizonStart,
@@ -23,6 +24,34 @@ describe('purge horizon', () => {
   it('requires a full sync when the last pull is older than the horizon', () => {
     const lastPulledAt = new Date(purgeHorizonStart(NOW, 90).getTime() - 1);
     expect(() => assertWithinPurgeHorizon(lastPulledAt, NOW, 90)).toThrow(FullSyncRequiredError);
+  });
+});
+
+describe('assertInstantWithinPurgeHorizon (µs)', () => {
+  // Server time with sub-millisecond digits: the horizon is at the millisecond of now.
+  const serverTime = toSyncInstant('2026-11-08T12:00:00.000500Z');
+  const horizon = toSyncInstant('2026-08-10T12:00:00.000000Z');
+
+  it('accepts an instant on the horizon or after it', () => {
+    expect(() => assertInstantWithinPurgeHorizon(horizon, serverTime, 90)).not.toThrow();
+    expect(() =>
+      assertInstantWithinPurgeHorizon(toSyncInstant('2026-08-10T12:00:00.000001Z'), serverTime, 90),
+    ).not.toThrow();
+    expect(() => assertInstantWithinPurgeHorizon(serverTime, serverTime, 90)).not.toThrow();
+  });
+
+  it('requires a full sync one microsecond before the horizon', () => {
+    expect(() =>
+      assertInstantWithinPurgeHorizon(toSyncInstant('2026-08-10T11:59:59.999999Z'), serverTime, 90),
+    ).toThrow(FullSyncRequiredError);
+  });
+
+  it('follows the configured number of days', () => {
+    const instant = toSyncInstant('2026-10-09T12:00:00.000000Z');
+    expect(() => assertInstantWithinPurgeHorizon(instant, serverTime, 30)).not.toThrow();
+    expect(() => assertInstantWithinPurgeHorizon(instant, serverTime, 29)).toThrow(
+      FullSyncRequiredError,
+    );
   });
 });
 

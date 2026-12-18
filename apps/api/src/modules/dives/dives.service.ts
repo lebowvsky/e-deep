@@ -275,13 +275,17 @@ export class DivesService {
     await reconcileSharesIn(manager, diverId, dive.event.id);
   }
 
-  /** Sync pull of the events the diver created or takes part in, tombstones included. */
-  pullEvents(
+  /**
+   * Sync pull of the events the diver created or takes part in, tombstones included, within the
+   * caller's transaction.
+   */
+  pullEventsIn(
+    manager: EntityManager,
     diverId: DiverId,
     cursor: SyncCursor | null,
     limit?: number,
   ): Promise<PullPage<DiveEvent>> {
-    const query = this.dataSource.manager.createQueryBuilder(DiveEvent, 'event').where(
+    const query = manager.createQueryBuilder(DiveEvent, 'event').where(
       `(event.creatorId = :diverId OR EXISTS (
            SELECT 1 FROM dive_participations p WHERE p.dive_event_id = event.id AND p.diver_id = :diverId
          ))`,
@@ -292,28 +296,31 @@ export class DivesService {
 
   /**
    * Sync pull of the diver's participations with their dive team and observations, tombstones
-   * included.
+   * included, within the caller's transaction (the team and observations read in its snapshot).
    */
-  async pullParticipations(
+  async pullParticipationsIn(
+    manager: EntityManager,
     diverId: DiverId,
     cursor: SyncCursor | null,
     limit?: number,
   ): Promise<PullPage<ParticipationWithBuddies>> {
-    const manager = this.dataSource.manager;
     const query = manager
       .createQueryBuilder(DiveParticipation, 'participation')
       .where('participation.diverId = :diverId', { diverId });
     const page = await pullPage(query, cursor, limit);
-    const participationIds = page.items.map((item) => item.id);
+    const participationIds = page.items.map((item) => item.value.id);
     const teams = await loadDiveTeams(manager, participationIds);
     const observations = await loadObservations(manager, participationIds);
     return {
-      items: page.items.map((participation) => ({
-        participation,
-        buddyIds: teams.get(participation.id) ?? [],
-        observations: observations.get(participation.id) ?? [],
+      ...page,
+      items: page.items.map((item) => ({
+        ...item,
+        value: {
+          participation: item.value,
+          buddyIds: teams.get(item.value.id) ?? [],
+          observations: observations.get(item.value.id) ?? [],
+        },
       })),
-      nextCursor: page.nextCursor,
     };
   }
 }

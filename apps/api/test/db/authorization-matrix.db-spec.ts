@@ -7,6 +7,7 @@ import type {
   InviteCodeResponse,
   MeResponse,
   SiteResponse,
+  SyncPullResponse,
 } from '@e-deep/shared';
 import { DiscoveryModule } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -148,6 +149,7 @@ const MATRIX: Readonly<Record<string, MatrixEntry>> = {
   'POST /api/admin/auth/logout': { kind: 'public', path: fixed('/api/admin/auth/logout') },
   'POST /api/mobile/auth/login': { kind: 'public', path: fixed('/api/mobile/auth/login') },
   'POST /api/mobile/auth/logout': { kind: 'mobile', path: fixed('/api/mobile/auth/logout') },
+  'GET /api/sync/pull': { kind: 'mobile', path: fixed('/api/sync/pull?v=1') },
   'GET /api/admin/me': { kind: 'admin', path: fixed('/api/admin/me') },
   'GET /api/me': { kind: 'account', path: fixed('/api/me') },
   'POST /api/me/onboarding': { kind: 'account', path: fixed('/api/me/onboarding') },
@@ -708,6 +710,36 @@ describe('authorization matrix (db)', () => {
       expect((response.body as { sites: SiteResponse[] }).sites.map((site) => site.id)).toEqual([
         ids.siteA,
       ]);
+    });
+
+    it('GET /api/sync/pull (mobile): nothing of B, B’s cursor replayed by A included', async () => {
+      const sessions = app.get(SessionService);
+      const accountOf = async (email: string) =>
+        (await dataSource.manager.findOneByOrFail(Account, { email })).id;
+      const bearerOf = async (email: string) =>
+        `Bearer edm_${(await sessions.create(await accountOf(email), 'mobile', { rememberMe: true })).token}`;
+      const pullAs = async (bearer: string, cursor?: string) => {
+        const query = cursor === undefined ? '?v=1' : `?v=1&cursor=${cursor}`;
+        return server().get(`/api/sync/pull${query}`).set('Authorization', bearer).expect(200);
+      };
+      const markersOfB = [ids.diveB, ids.siteB, ids.buddyB, ids.diverB, B_SITE_NAME];
+
+      const own = await pullAs(await bearerOf(EMAILS.b));
+      // Control: B's pull serves B's rows.
+      for (const marker of [ids.diveB, ids.siteB, ids.buddyB, B_SITE_NAME, B_BUDDY_LAST_NAME]) {
+        expect(own.text).toContain(marker);
+      }
+      const cursorOfB = (own.body as SyncPullResponse).nextCursor;
+
+      const bearerA = await bearerOf(EMAILS.a);
+      for (const response of [await pullAs(bearerA), await pullAs(bearerA, cursorOfB)]) {
+        for (const marker of [...markersOfB, B_BUDDY_LAST_NAME]) {
+          expect(response.text).not.toContain(marker);
+        }
+      }
+      expect((await pullAs(bearerA)).body as SyncPullResponse).toMatchObject({
+        sites: [expect.objectContaining({ id: ids.siteA }) as unknown],
+      });
     });
 
     // Last of this block: A's own dive, deleted here, would count in the checks above.

@@ -158,6 +158,8 @@ export type ApiDomainErrorCode =
   | 'too-many-pending-requests'
   // Dive proposals (D80).
   | 'share-unavailable'
+  // Offline synchronisation (D-44): the app's protocol version is no longer supported.
+  | 'client-outdated'
   // Authentication, account and onboarding (D37 to D39, docs/plans/auth.md §3).
   | 'unauthenticated'
   | 'invalid-credentials'

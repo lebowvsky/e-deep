@@ -103,3 +103,16 @@ export type {
   SiteType,
   SiteWriteRequest,
 } from './sites.js';
+export type {
+  SyncBuddyRecord,
+  SyncEventRecord,
+  SyncInstant,
+  SyncLevel,
+  SyncLive,
+  SyncParticipationRecord,
+  SyncProtocolVersion,
+  SyncPullResponse,
+  SyncSiteRecord,
+  SyncSiteTombstone,
+  SyncTombstone,
+} from './sync.js';

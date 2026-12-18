@@ -12,7 +12,8 @@ export type SyncInstant = string & { readonly [syncInstantBrand]: true };
 
 const SYNC_INSTANT_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\.(\d{6})Z$/;
 
-const MICROSECONDS_PER_MILLISECOND = 1_000n;
+/** Microseconds in a millisecond, to convert between a `SyncInstant` and a `Date`. */
+export const MICROSECONDS_PER_MILLISECOND = 1_000n;
 
 /**
  * Microseconds since the Unix epoch, or `null` for anything but the exact format of a
@@ -82,4 +83,25 @@ export function syncInstantMicros(instant: SyncInstant): bigint {
 export function compareSyncInstants(left: SyncInstant, right: SyncInstant): number {
   const difference = syncInstantMicros(left) - syncInstantMicros(right);
   return difference < 0n ? -1 : difference > 0n ? 1 : 0;
+}
+
+const MICROSECONDS_PER_SECOND = 1_000_000n;
+
+/**
+ * The `SyncInstant` `micros` microseconds after the Unix epoch (before it when negative), e.g. to
+ * shift an instant by a window without losing its microseconds.
+ *
+ * @throws {Error} for an instant outside the years 0000 to 9999.
+ */
+export function syncInstantFromMicros(micros: bigint): SyncInstant {
+  let seconds = micros / MICROSECONDS_PER_SECOND;
+  let fraction = micros % MICROSECONDS_PER_SECOND;
+  if (fraction < 0n) {
+    fraction += MICROSECONDS_PER_SECOND;
+    seconds -= 1n;
+  }
+  // `toISOString` prints `YYYY-MM-DDTHH:MM:SS.mmmZ` for the years 0000 to 9999 (its milliseconds
+  // are zero here); outside them, `toSyncInstant` refuses its expanded year.
+  const wholeSeconds = new Date(Number(seconds) * 1_000).toISOString().slice(0, 19);
+  return toSyncInstant(`${wholeSeconds}.${fraction.toString().padStart(6, '0')}Z`);
 }

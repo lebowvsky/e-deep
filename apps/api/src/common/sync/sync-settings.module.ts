@@ -17,4 +17,4 @@ import { SYNC_SETTINGS, type SyncSettings } from './sync-settings';
   ],
   exports: [SYNC_SETTINGS],
 })
-export class SyncModule {}
+export class SyncSettingsModule {}

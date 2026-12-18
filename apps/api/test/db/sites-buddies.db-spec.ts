@@ -408,7 +408,9 @@ describe('DiveSitesService and BuddiesService', () => {
 
       expect(created.current.area).toBe('Méditerranée');
       expect(erased.current.area).toBeNull();
-      expect((await sites.pull(diver.id, null)).items[0]?.area).toBeNull();
+      expect(
+        (await sites.pullIn(dataSource.manager, diver.id, null)).items[0]?.value.area,
+      ).toBeNull();
     });
 
     it('writes and pulls the level of a buddy, a deactivated one included', async () => {
@@ -426,7 +428,10 @@ describe('DiveSitesService and BuddiesService', () => {
 
       expect(created.current.certificationLevelId).toBe(n3);
       expect(changed.current.certificationLevelId).toBe(retired.id);
-      expect((await buddies.pull(diver.id, null)).items[0]?.certificationLevelId).toBe(retired.id);
+      expect(
+        (await buddies.pullIn(dataSource.manager, diver.id, null)).items[0]?.value
+          .certificationLevelId,
+      ).toBe(retired.id);
     });
 
     it('refuses an unknown buddy level, without writing', async () => {
@@ -454,8 +459,8 @@ describe('DiveSitesService and BuddiesService', () => {
     let cursor: SyncCursor | null = null;
     let pages = 0;
     do {
-      const page = await sites.pull(diver.id, cursor, 2);
-      seen.push(...page.items.map((site) => site.id));
+      const page = await sites.pullIn(dataSource.manager, diver.id, cursor, 2);
+      seen.push(...page.items.map(({ value }) => value.id));
       cursor = page.nextCursor;
       pages += 1;
     } while (cursor !== null && pages < 10);

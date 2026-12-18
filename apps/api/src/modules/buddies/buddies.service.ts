@@ -232,9 +232,14 @@ export class BuddiesService {
     });
   }
 
-  /** Sync pull of the owner's buddies, tombstones included. */
-  pull(ownerId: DiverId, cursor: SyncCursor | null, limit?: number): Promise<PullPage<Buddy>> {
-    const query = this.dataSource.manager
+  /** Sync pull of the owner's buddies, tombstones included, within the caller's transaction. */
+  pullIn(
+    manager: EntityManager,
+    ownerId: DiverId,
+    cursor: SyncCursor | null,
+    limit?: number,
+  ): Promise<PullPage<Buddy>> {
+    const query = manager
       .createQueryBuilder(Buddy, 'buddy')
       .where('buddy.ownerId = :ownerId', { ownerId });
     return pullPage(query, cursor, limit);

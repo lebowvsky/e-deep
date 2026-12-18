@@ -58,19 +58,42 @@ diverId, request, mode)`, un seul chemin d'écriture avec le web.
 
 ## Pull (D-40)
 
-- `GET /api/sync/pull?cursor=&limit=` (500 par défaut, 1000 max). Une page = une transaction
-  `REPEATABLE READ`, tables dans l'ordre `sites` → `buddies` → `events` → `participations`, budget
-  commun ; **une table aval n'est lue que si les tables amont sont épuisées dans le même
-  instantané**.
-- Curseur opaque base64url : un sous-curseur `(updatedAt µs, id)` par table, une phase `start` /
-  `continue`. La fenêtre de 5 s s'applique à la première page d'une session seulement. Curseur
-  forgé ou invalide → 400 ; antérieur à l'horizon → `409 full-sync-required`.
-- Niveaux de certification complets (inactifs compris) à la première page et quand ils changent.
-- Non tirés : connexions, blocages, propositions, `linkedDiverId` des contacts, `sharedBy`.
+- `GET /api/sync/pull?v=1&cursor=&limit=` (`modules/sync`, 500 par défaut, 1 à 1000, hors plage
+  → 400, jamais ramené en silence). Ordre des contrôles : `SyncThrottle` par session (rafale de 60
+  puis 1/s), puis `v` (obligatoire ; entier autre que 1 → `409 client-outdated`, qui prime sur tout
+  400), puis les autres 400 regroupés. La query est lue à la main (`parseSyncPullQuery`), pas par un
+  DTO : le `ValidationPipe` répondrait avant le throttle et la version.
+- Une page = une transaction `REPEATABLE READ`, tables dans l'ordre `sites` → `buddies` →
+  `events` → `participations`, budget commun ; **une table aval n'est lue que si les tables amont
+  sont épuisées dans le même instantané**. Chaque table par sa variante `pullIn(manager, …)` ;
+  `pullPage` ne reçoit jamais un budget nul.
+- Curseur opaque (`sync-cursor.ts`, JSON en base64url, non signé) : `phase` `start` / `continue`,
+  `issuedAt` (`serverTime` de la dernière page pour un curseur `start` ; pour un curseur `continue`,
+  celui de la première page de la session, que les sous-curseurs peuvent précéder), `levelsAt`, un
+  sous-curseur `(updatedAt µs, id)` par table. La fenêtre de 5 s recule les sous-curseurs d'un
+  curseur `start` (début de session) seulement ; une table lue sans ligne garde son sous-curseur
+  non reculé (pas de dérive d'une session à l'autre). Curseur malformé → 400 sans écho (un curseur
+  forgé mais bien formé est servi : le filtre par propriétaire suffit) ; `issuedAt` antérieur à l'horizon →
+  `409 full-sync-required` (jamais un sous-curseur : un site ancien ne force pas de
+  resynchronisation).
+- Tombstones minimales `{ id, updatedAt, deletedAt }` ; celle d'un site fusionné porte en plus
+  `mergedIntoId`. Instants lus en SQL par `pullPage`, jamais par le `Date` d'une entité.
+- Niveaux : ids (`certificationLevelId` au binôme et à la participation), jamais `levelCode` ;
+  `levels` complets (`SyncLevel`, inactifs compris) sans curseur et quand `max(updated_at)` change,
+  sinon `null`. Limite admise : un changement de niveau validé en retard, avec un `updated_at`
+  inférieur au maximum déjà servi, n'est pas détecté (niveaux modifiés par migration ou admin
+  seulement).
+- Non tirés : connexions, blocages, propositions, notifications, `linkedDiverId` des contacts,
+  `sharedBy`.
 
 ## Client (`packages/client/src/sync`, pur)
 
 - Pas de React, de DOM, de `fetch` global ni de `crypto` global (D47, D48) : tout est injecté.
+- Pull (3b) : port `LocalStore` (`transaction` ; `upsert` et `delete` par table, suppression en
+  cascade, `repointEvents` pour un site fusionné, `replaceLevels`, état retenu), `applyPage`
+  (vivants parents d'abord, tombstones enfants d'abord), `retainedStateAfter`, `pullAll` (rend
+  `completed`, `full-sync-required` ou `client-outdated`), `createHttpSyncApi` avec la garde
+  `isSyncPullResponse` ; faux `createMemoryLocalStore` dans `./testing`.
 - Outbox : une entrée par enregistrement (la dernière écriture locale remplace), avec sa
   `baseUpdatedAt`. Chaque cycle fait **push puis pull** ; première connexion = pull complet.
 - Une transaction locale par page ; `nextCursor` et `serverTime` retenus à la dernière page

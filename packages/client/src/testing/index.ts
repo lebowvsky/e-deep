@@ -8,3 +8,9 @@ export { createRandom, type Random } from './dives/random';
 export { BUDDIES, SELF, type BuddyKey } from './dives/roster';
 export { SITES, type MockSite, type SiteKey } from './dives/sites';
 export { MOCK_SITES, mockSites } from './sites/sites';
+export {
+  createMemoryLocalStore,
+  type MemoryLocalSeed,
+  type MemoryLocalState,
+  type MemoryLocalStore,
+} from './sync/memoryLocalStore';

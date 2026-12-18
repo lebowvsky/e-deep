@@ -24,12 +24,22 @@ export type SyncWriteResult<T> =
  * PostgreSQL (a JS `Date` would truncate it and make pages overlap).
  */
 export interface SyncCursor {
-  readonly updatedAt: string;
+  readonly updatedAt: SyncInstant;
   readonly id: string;
 }
 
+/** A pulled row with its instants read in SQL, at the microsecond (an entity's `Date` is not). */
+export interface PulledItem<T> {
+  readonly value: T;
+  readonly updatedAt: SyncInstant;
+  /** `null` for a live row. */
+  readonly deletedAt: SyncInstant | null;
+}
+
 export interface PullPage<T> {
-  readonly items: readonly T[];
+  readonly items: readonly PulledItem<T>[];
   /** `null` when this page is the last one. */
   readonly nextCursor: SyncCursor | null;
+  /** Cursor of the last item of the page, even when the table is exhausted; `null` when empty. */
+  readonly lastCursor: SyncCursor | null;
 }

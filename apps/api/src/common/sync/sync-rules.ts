@@ -1,5 +1,10 @@
 import { FullSyncRequiredError } from '../errors/domain-errors';
-import { compareSyncInstants, type SyncInstant } from './sync-instant';
+import {
+  compareSyncInstants,
+  MICROSECONDS_PER_MILLISECOND,
+  syncInstantMicros,
+  type SyncInstant,
+} from './sync-instant';
 import type { SyncedWrite } from './sync.types';
 
 const MS_PER_DAY = 86_400_000;
@@ -17,6 +22,26 @@ export function purgeHorizonStart(now: Date, horizonDays: number): Date {
  */
 export function assertWithinPurgeHorizon(lastPulledAt: Date, now: Date, horizonDays: number): void {
   if (lastPulledAt.getTime() < purgeHorizonStart(now, horizonDays).getTime()) {
+    throw new FullSyncRequiredError();
+  }
+}
+
+/**
+ * D-12 d at the microsecond, for the instants of the protocol (`SyncInstant`): the `issuedAt` of a
+ * pull cursor, the `lastPulledAt` of a push. The horizon is the one of the purge
+ * (`purgeHorizonStart`, at the millisecond of `serverTime`); an instant on it is still within.
+ *
+ * @throws {FullSyncRequiredError} when `instant` is earlier than the horizon.
+ */
+export function assertInstantWithinPurgeHorizon(
+  instant: SyncInstant,
+  serverTime: SyncInstant,
+  horizonDays: number,
+): void {
+  const now = new Date(Number(syncInstantMicros(serverTime) / MICROSECONDS_PER_MILLISECOND));
+  const horizonMicros =
+    BigInt(purgeHorizonStart(now, horizonDays).getTime()) * MICROSECONDS_PER_MILLISECOND;
+  if (syncInstantMicros(instant) < horizonMicros) {
     throw new FullSyncRequiredError();
   }
 }

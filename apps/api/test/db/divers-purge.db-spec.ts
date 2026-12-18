@@ -78,7 +78,7 @@ describe('DiversService, CertificationLevelsService and PurgeService', () => {
 
   it('lists the whole reference data', async () => {
     await fixtures.addLevel({ agency: 'CMAS', code: '1*', isActive: false });
-    const levels = await new CertificationLevelsService(dataSource).findAll();
+    const levels = await new CertificationLevelsService(dataSource).findAllIn(dataSource.manager);
     expect(levels.map((level) => `${level.agency} ${level.code}`)).toEqual([
       'CMAS 1*',
       'FFESSM N1',
@@ -365,16 +365,18 @@ describe('DiversService, CertificationLevelsService and PurgeService', () => {
         'Purged: participations=1, events=1, buddies=1, sites=1, sessions=0, authEvents=0',
       );
       // A full pull afterwards no longer serves the purged tombstones, still serves the recent ones.
-      const sites = await new DiveSitesService(dataSource, SYNC_SETTINGS_90_DAYS).pull(
+      const manager = dataSource.manager;
+      const sites = await new DiveSitesService(dataSource, SYNC_SETTINGS_90_DAYS).pullIn(
+        manager,
         diver.id,
         null,
       );
       const dives = new DivesService(dataSource, SYNC_SETTINGS_90_DAYS);
-      const events = await dives.pullEvents(diver.id, null);
-      const participations = await dives.pullParticipations(diver.id, null);
-      expect(sites.items.map(({ id }) => id)).toEqual([recent.site.id]);
-      expect(events.items.map(({ id }) => id)).toEqual([recent.event.id]);
-      expect(participations.items.map(({ participation }) => participation.id)).toEqual([
+      const events = await dives.pullEventsIn(manager, diver.id, null);
+      const participations = await dives.pullParticipationsIn(manager, diver.id, null);
+      expect(sites.items.map(({ value }) => value.id)).toEqual([recent.site.id]);
+      expect(events.items.map(({ value }) => value.id)).toEqual([recent.event.id]);
+      expect(participations.items.map(({ value }) => value.participation.id)).toEqual([
         recent.participation.id,
       ]);
     });

@@ -257,6 +257,8 @@ Règles communes à toutes les phases :
     supprime ses propositions en `CASCADE`, acceptées comprises (« Proposée par » perdue, choix du
     porteur, `ARCHITECTURE.md` §11). Purge planifiée par un timer systemd (`deploy/purge/`) ;
     skill `offline-sync` écrit avec 3a ;
+  - 3b : ids de niveau au lieu de `levelCode`, `mergedIntoId` sur la tombstone d'un site fusionné,
+    `v` obligatoire, `SyncSettingsModule` (détail : plan fondations, lot 3b) ;
   - 3c : `writeIn` appelle `reconcileSharesIn` (D85, D-54) ; tests `dive-shares.db-spec.ts` étendus
     au push (création, mise à jour, `dive-delete`, conflit sans effet).
 - **Périmètre** : `apps/api/src/modules/{sync,dives,dive-sites,buddies,dive-shares}/**`,

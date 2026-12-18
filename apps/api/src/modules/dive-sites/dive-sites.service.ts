@@ -171,9 +171,17 @@ export class DiveSitesService {
     });
   }
 
-  /** Sync pull of the owner's sites, tombstones (and their `mergedIntoId`) included. */
-  pull(ownerId: DiverId, cursor: SyncCursor | null, limit?: number): Promise<PullPage<DiveSite>> {
-    const query = this.dataSource.manager
+  /**
+   * Sync pull of the owner's sites, tombstones (and their `mergedIntoId`) included, within the
+   * caller's transaction (one snapshot for every table of a page, D-40).
+   */
+  pullIn(
+    manager: EntityManager,
+    ownerId: DiverId,
+    cursor: SyncCursor | null,
+    limit?: number,
+  ): Promise<PullPage<DiveSite>> {
+    const query = manager
       .createQueryBuilder(DiveSite, 'site')
       .where('site.ownerId = :ownerId', { ownerId });
     return pullPage(query, cursor, limit);
