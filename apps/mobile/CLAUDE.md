@@ -32,7 +32,9 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   les fichiers de route, imposé par Expo Router). Alias `@/` → `src/`. `@e-deep/shared` en
   `import type` seulement.
 - Styles : `StyleSheet.create` et valeurs de `@/theme/theme` (`theme`, `textVariant`) ; aucun
-  `style={{…}}`, aucun littéral de couleur hors `src/theme/` (ESLint, D58).
+  `style={{…}}`, aucun littéral de couleur hors `src/theme/` et `app.config.ts` (ESLint, D58).
+  ESLint n'attrape que l'hexadécimal, `rgb()` et `hsl()` : couleurs nommées, tailles et
+  espacements en dur sont refusés en revue.
 - Aucun `console.*`, aucune donnée personnelle ou de santé dans un log ni un message d'erreur (§9).
 - Accessibilité : rôle, nom et état sur chaque élément interactif, cibles ≥ 44 pt / 48 dp
   (`theme.hitTarget`), `allowFontScaling` laissé actif, cartes regroupées, ordre de lecture = ordre
@@ -47,7 +49,10 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 `APP_VARIANT` = `development` | `preview` | `production` ; absente ou inconnue = `production`.
 `app.config.ts` la pose dans `extra.variant`, lue par `appVariant()` (`src/shared/config/variant.ts`).
 `development` : identifiant `.dev`, API du poste en http (`.env.local`, copie de `.env.example`).
-`preview` et `production` : HTTPS seulement. Aucun secret dans `EXPO_PUBLIC_*` ni dans le bundle.
+`preview` et `production` : HTTPS seulement. Trafic en clair : sur iOS, exception ATS de la seule
+variante `development` ; sur Android, autorisé par le seul build debug. `eas.json` n'a pas de profil
+`development` : un dev build se fait par `expo run`. Aucun secret dans `EXPO_PUBLIC_*` ni dans le
+bundle.
 
 ## Interdits sans validation explicite du porteur
 

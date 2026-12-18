@@ -271,6 +271,7 @@ export default defineConfig([
               message:
                 'The front packages hold no React code: hooks and components stay in each app.',
             },
+            REACT_NATIVE_OUTSIDE_MOBILE,
             {
               group: ['@tanstack/*', 'react-router', 'react-router/*'],
               message:
@@ -319,6 +320,7 @@ export default defineConfig([
               ],
               message: 'The API does not import the front packages (D47).',
             },
+            REACT_NATIVE_OUTSIDE_MOBILE,
           ],
         },
       ],

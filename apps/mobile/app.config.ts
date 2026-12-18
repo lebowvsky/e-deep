@@ -2,7 +2,11 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 type Variant = 'development' | 'preview' | 'production';
 
-/** D88: an unknown or missing variant is production, so a forgotten variable never allows cleartext. */
+/**
+ * D88: an unknown or missing variant is production, so a forgotten variable never allows cleartext.
+ * Same rule as `variantOf` in src/shared/config/variant.ts (the app config loads apart from the app
+ * code); both are tested.
+ */
 function variantOf(value: unknown): Variant {
   return value === 'development' || value === 'preview' ? value : 'production';
 }

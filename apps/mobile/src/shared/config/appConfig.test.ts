@@ -1,0 +1,69 @@
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+
+import { theme } from '@/theme/theme';
+
+import appConfig from '../../../app.config';
+
+const context: ConfigContext = {
+  projectRoot: '/app',
+  staticConfigPath: null,
+  packageJsonPath: null,
+  config: {},
+};
+
+function configFor(variant: string | undefined): ExpoConfig {
+  // process.env is untyped here: read it as unknown.
+  const previous: unknown = process.env.APP_VARIANT;
+  if (variant === undefined) delete process.env.APP_VARIANT;
+  else process.env.APP_VARIANT = variant;
+  try {
+    return appConfig(context);
+  } finally {
+    if (typeof previous === 'string') process.env.APP_VARIANT = previous;
+    else delete process.env.APP_VARIANT;
+  }
+}
+
+describe('app.config (D57, D88)', () => {
+  it('gives development its own identifier, name and scheme, and local cleartext on iOS', () => {
+    const config = configFor('development');
+    expect(config.ios?.bundleIdentifier).toBe('com.edeepdiving.app.dev');
+    expect(config.android?.package).toBe('com.edeepdiving.app.dev');
+    expect(config.name).toBe('E-Deep (dev)');
+    expect(config.scheme).toBe('edeep-dev');
+    expect(config.ios?.infoPlist?.NSAppTransportSecurity).toEqual({
+      NSAllowsArbitraryLoads: false,
+      NSAllowsLocalNetworking: true,
+    });
+    expect(config.extra).toEqual({ variant: 'development' });
+  });
+
+  it.each([
+    ['preview', 'preview'],
+    ['production', 'production'],
+    ['missing', undefined],
+    ['unknown', 'staging'],
+    ['wrong case', 'Development'],
+  ])('keeps the store identifier and HTTPS only when the variant is %s', (_label, value) => {
+    const config = configFor(value);
+    expect(config.ios?.bundleIdentifier).toBe('com.edeepdiving.app');
+    expect(config.android?.package).toBe('com.edeepdiving.app');
+    expect(config.name).toBe('E-Deep');
+    expect(config.scheme).toBe('edeep');
+    expect(config.ios?.infoPlist?.NSAppTransportSecurity).toEqual({
+      NSAllowsArbitraryLoads: false,
+      NSAllowsLocalNetworking: false,
+    });
+    expect(config.extra).toEqual({ variant: value === 'preview' ? 'preview' : 'production' });
+  });
+
+  it.each(['development', 'preview', undefined])(
+    'excludes Android backups and paints the root view color.abyss (variant %s)',
+    (value) => {
+      const config = configFor(value);
+      expect(config.android?.allowBackup).toBe(false);
+      expect(config.userInterfaceStyle).toBe('dark');
+      expect(config.backgroundColor).toBe(theme.color.abyss);
+    },
+  );
+});

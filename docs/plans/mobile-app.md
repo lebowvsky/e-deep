@@ -130,7 +130,11 @@ Précisions du porteur à la validation de D87 et D88 (2026-12-15, M0) : D87, le
 `projectId` ne sont nécessaires qu'à partir de M7 ; D88, (1) la variante est lue dans `APP_VARIANT`,
 absente ou inconnue = `production`, (2) la variante `development` a son propre identifiant
 (suffixe `.dev`) et son nom, (3) l'URL de dev est dans `apps/mobile/.env.local` (ignoré par git),
-avec un `.env.example` commité, (4) le client HTTP refuse une base non HTTPS hors `development`.
+avec un `.env.example` commité, (4) le client HTTP refuse une base non HTTPS hors `development`. Amendement à la revue de M0
+(2026-12-18) : sur Android, le trafic en clair n'est pas posé par `app.config.ts` ; il est autorisé
+par le seul build debug (`expo run:android`) et interdit en release, la précision (4) fermant le cas
+d'un build debug d'une autre variante. `eas.json` n'a pas de profil `development` : les dev builds
+se font par `expo run` (D87), sans `expo-dev-client`.
 
 ### 1.2 Décisions du modèle de données (proposées, à reporter dans `docs/data-model/decisions.md`)
 
@@ -287,7 +291,7 @@ Règles communes à toutes les phases :
 - **Périmètre** :
   - `apps/mobile/` : `package.json` (`@e-deep/mobile`), `app.config.ts` (D88 : profils, ATS, plugins
     `expo-sqlite` avec `useSQLCipher`, `@maplibre/maplibre-react-native`, exclusion des sauvegardes,
-    `userInterfaceStyle: 'dark'`), `eas.json` (profils `development`, `preview`, `production`),
+    `userInterfaceStyle: 'dark'`), `eas.json` (profils `preview` et `production`),
     `tsconfig.json`, `metro.config.js`, `jest.config.js`, routes (`_layout`, `(auth)/login`,
     `_dev/intl`), `src/theme/`, `src/shared/lib/{db,secureStore,apiClient}` ;
   - `apps/mobile/CLAUDE.md` (créé ici : conventions, interdits, écarts du §0.4, commandes) ;

@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 /** The build variant, set from `APP_VARIANT` by `app.config.ts` into `extra.variant` (D88). */
 export type AppVariant = 'development' | 'preview' | 'production';
 
-/** D88: anything but `development` or `preview` is production, the strictest configuration. */
+/** D88: anything but `development` or `preview` is production, the strictest configuration. Same rule as `variantOf` in app.config.ts. */
 export function variantOf(value: unknown): AppVariant {
   return value === 'development' || value === 'preview' ? value : 'production';
 }

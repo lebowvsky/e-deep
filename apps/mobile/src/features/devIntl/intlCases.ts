@@ -1,6 +1,7 @@
 // Development-only diagnostic (M0, plan fondations §8.4): what Hermes gives for the Intl, Unicode
 // and runtime features the shared code relies on, next to what Node gives. Node's V8 carries the
-// same ICU family as the browsers, so `expected` is « the same as the web ». The expected values
+// same ICU family as Chromium browsers, so `expected` is « the same as the web » there; Safari runs
+// JavaScriptCore with the system ICU, so compare it by hand when a case differs. The expected values
 // are checked under Node by `intlCases.test.ts`: never edit one by hand.
 import { formatCoordinates, formatRecordDates, spokenCoordinates } from '@e-deep/client/dives';
 import {
