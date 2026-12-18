@@ -133,8 +133,8 @@ absente ou inconnue = `production`, (2) la variante `development` a son propre i
 `.env.example` commité, (4) le client HTTP refuse une base non HTTPS hors `development`. Amendement
 à la revue de M0 (2026-12-18) : sur Android, le trafic en clair n'est pas posé par `app.config.ts` ;
 il est autorisé par le seul build debug (`expo run:android`) et interdit en release, la précision
-(4) fermant le cas d'un build debug d'une autre variante. `eas.json` n'a pas de profil `development`
-: les dev builds se font par `expo run` (D87), sans `expo-dev-client`.
+(4) fermant le cas d'un build debug d'une autre variante. `eas.json` n'a pas de profil
+`development` : les dev builds se font par `expo run` (D87), sans `expo-dev-client`.
 
 ### 1.2 Décisions du modèle de données (proposées, à reporter dans `docs/data-model/decisions.md`)
 
