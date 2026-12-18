@@ -105,6 +105,9 @@ export type {
 } from './sites.js';
 export type {
   SyncBuddyRecord,
+  SyncChange,
+  SyncDiveBuddy,
+  SyncDiveWrite,
   SyncEventRecord,
   SyncInstant,
   SyncLevel,
@@ -112,7 +115,14 @@ export type {
   SyncParticipationRecord,
   SyncProtocolVersion,
   SyncPullResponse,
+  SyncPushRequest,
+  SyncPushResponse,
+  SyncPushResult,
+  SyncRecord,
+  SyncRecordFailureCode,
+  SyncRejectReason,
   SyncSiteRecord,
   SyncSiteTombstone,
+  SyncSiteWrite,
   SyncTombstone,
 } from './sync.js';

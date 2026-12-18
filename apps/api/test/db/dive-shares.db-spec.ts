@@ -3,6 +3,7 @@ import type { DiveWriteBuddy, DiveWriteRequest } from '@e-deep/shared';
 import { NotFoundException } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { asDiverId } from '../../src/common/auth/diver-id';
+import type { SyncInstant } from '../../src/common/sync/sync-instant';
 import {
   BuddyLinkConflictError,
   InvalidReferenceError,
@@ -23,13 +24,15 @@ import { DiveLogService } from '../../src/modules/dives/dive-log.service';
 import { DiveWriteService } from '../../src/modules/dives/dive-write.service';
 import { DivesService } from '../../src/modules/dives/dives.service';
 import { NotificationsService } from '../../src/modules/notifications/notifications.service';
+import type { UncheckedChange } from '../../src/modules/sync/sync-push-request';
+import { SyncPushService } from '../../src/modules/sync/sync-push.service';
 import { diveWriteRequest } from '../support/dive-write-request';
 import {
   diveWrite,
   Fixtures,
-  recentPull,
-  SYNC_SETTINGS_90_DAYS,
   buddyWrite,
+  shiftSyncInstant,
+  SYNC_SETTINGS_90_DAYS,
   syncInstantAt,
 } from './support/fixtures';
 import { selectRows } from './support/sql';
@@ -51,20 +54,17 @@ describe('dive proposals (db)', () => {
   let connections: ConnectionsService;
   let blocks: BlocksService;
   let notifications: NotificationsService;
+  let pushes: SyncPushService;
 
   beforeAll(async () => {
     dataSource = await createTestDataSource().initialize();
     fixtures = new Fixtures(dataSource);
-    dives = new DivesService(dataSource, SYNC_SETTINGS_90_DAYS);
-    buddies = new BuddiesService(dataSource, SYNC_SETTINGS_90_DAYS);
+    dives = new DivesService(dataSource);
+    buddies = new BuddiesService(dataSource);
     diveLog = new DiveLogService(dataSource);
-    writes = new DiveWriteService(
-      dataSource,
-      dives,
-      new DiveSitesService(dataSource, SYNC_SETTINGS_90_DAYS),
-      buddies,
-      diveLog,
-    );
+    const sites = new DiveSitesService(dataSource);
+    writes = new DiveWriteService(dataSource, dives, sites, buddies, diveLog);
+    pushes = new SyncPushService(dataSource, SYNC_SETTINGS_90_DAYS, sites, dives, writes);
     shares = new SharesService(dataSource);
     connections = new ConnectionsService(
       dataSource,
@@ -333,22 +333,18 @@ describe('dive proposals (db)', () => {
       const { sender, site, contacts } = await senderWithTeam([recipient]);
       await fixtures.connection(sender.id, recipient.id);
       const write = diveWrite(site.id);
-      await dives.upsertDive(sender.id, write, recentPull());
+      await dives.upsertDive(sender.id, write);
       await dives.deleteDive(sender.id, write.event.id);
 
-      const result = await dives.upsertDive(
-        sender.id,
-        {
-          ...write,
-          event: { ...write.event, baseUpdatedAt: syncInstantAt(new Date(Date.now() - 3_600_000)) },
-          participation: {
-            ...write.participation,
-            baseUpdatedAt: syncInstantAt(new Date(Date.now() - 3_600_000)),
-          },
-          buddyIds: contacts.map((contact) => contact.id),
+      const result = await dives.upsertDive(sender.id, {
+        ...write,
+        event: { ...write.event, baseUpdatedAt: syncInstantAt(new Date(Date.now() - 3_600_000)) },
+        participation: {
+          ...write.participation,
+          baseUpdatedAt: syncInstantAt(new Date(Date.now() - 3_600_000)),
         },
-        recentPull(),
-      );
+        buddyIds: contacts.map((contact) => contact.id),
+      });
 
       expect(result.status).toBe('rejected');
       expect(await count('dive_shares')).toBe(0);
@@ -385,6 +381,176 @@ describe('dive proposals (db)', () => {
       // The last write wins, and the proposals follow it.
       expect((await sharesOf(source.event.id)).length).toBeGreaterThanOrEqual(1);
     }, 30_000);
+  });
+
+  describe('reconciliation by the sync push (D85, D-54)', () => {
+    /** A UUIDv7 shape (version nibble 7): an id the mobile app creates (D-45 amended). */
+    function uuidV7(): string {
+      const id = randomUUID();
+      return `${id.slice(0, 14)}7${id.slice(15)}`;
+    }
+
+    /** The results of a push of `changes` by `diverId`, its last pull just now. */
+    async function push(diverId: string, changes: readonly UncheckedChange[]) {
+      const { results } = await pushes.push(asDiverId(diverId), {
+        lastPulledAt: syncInstantAt(new Date()),
+        changes,
+      });
+      return results;
+    }
+
+    /** A `dive` change of `request`, as the mobile app sends it (no proposal, no link, D85). */
+    function syncDive(request: DiveWriteRequest, baseUpdatedAt: string | null): UncheckedChange {
+      const { event, participation, observations, site } = request;
+      return {
+        kind: 'dive',
+        record: {
+          event,
+          participation,
+          observations,
+          site,
+          buddies: request.buddies.map(({ id, firstName, lastName, levelCode, isNew }) => ({
+            id,
+            firstName,
+            lastName,
+            levelCode,
+            isNew,
+          })),
+          baseUpdatedAt,
+        },
+      };
+    }
+
+    /** The base the pull gives the client: `max(event.updated_at, participation.updated_at)`. */
+    async function baseOf(diverId: string, eventId: string): Promise<SyncInstant> {
+      const base = await dives.readDiveUpdatedAtIn(dataSource.manager, asDiverId(diverId), eventId);
+      if (base === null) {
+        throw new Error('Dive not found');
+      }
+      return base;
+    }
+
+    it('a creation proposes the dive to the linked contacts with an accepted connection, like the web', async () => {
+      const [friend, asked] = [await fixtures.diver(), await fixtures.diver()];
+      const { sender, site, contacts } = await senderWithTeam([friend, asked]);
+      await fixtures.connection(sender.id, friend.id);
+      await fixtures.connection(sender.id, asked.id, 'pending');
+      const unlinked = await fixtures.buddy(sender.id);
+      const request = diveWriteRequest({
+        event: { id: uuidV7(), siteId: site.id },
+        buddies: [...contacts, unlinked].map(member),
+      });
+
+      const results = await push(sender.id, [syncDive(request, null)]);
+
+      expect(results).toEqual([
+        { status: 'applied', id: request.event.id, updatedAt: expect.any(String) as unknown },
+      ]);
+      expect(await sharesOf(request.event.id)).toEqual([
+        { recipient_id: friend.id, status: 'pending' },
+      ]);
+    });
+
+    it('an update follows the team: a member removed loses the pending proposal, added back gets it again', async () => {
+      const { sender, recipient, contacts, source } = await proposal();
+
+      const removed = await push(sender.id, [
+        syncDive({ ...source, buddies: [] }, await baseOf(sender.id, source.event.id)),
+      ]);
+      expect(removed[0]).toMatchObject({ status: 'applied' });
+      expect(await sharesOf(source.event.id)).toEqual([]);
+
+      const added = await push(sender.id, [
+        syncDive(
+          { ...source, buddies: contacts.map(member) },
+          await baseOf(sender.id, source.event.id),
+        ),
+      ]);
+      expect(added[0]).toMatchObject({ status: 'applied' });
+      expect(await sharesOf(source.event.id)).toEqual([
+        { recipient_id: recipient.id, status: 'pending' },
+      ]);
+    });
+
+    it('a dive-delete withdraws the pending proposals only, like DELETE /api/dives/:id', async () => {
+      const [waiting, accepting, declining] = [
+        await fixtures.diver(),
+        await fixtures.diver(),
+        await fixtures.diver(),
+      ];
+      const { sender, site, contacts } = await senderWithTeam([waiting, accepting, declining]);
+      for (const recipient of [waiting, accepting, declining]) {
+        await fixtures.connection(sender.id, recipient.id);
+      }
+      const source = await record(sender.id, site.id, contacts);
+      await shares.decline(declining.id, (await shareOf(source.event.id, declining.id)).id);
+      await writes.create(
+        asDiverId(accepting.id),
+        acceptance(await shareOf(source.event.id, accepting.id), sender.id),
+      );
+      const accepted = await shareOf(source.event.id, accepting.id);
+      const declined = await shareOf(source.event.id, declining.id);
+
+      const results = await push(sender.id, [
+        {
+          kind: 'dive-delete',
+          fields: { id: source.event.id, baseUpdatedAt: await baseOf(sender.id, source.event.id) },
+        },
+      ]);
+
+      expect(results[0]).toMatchObject({ status: 'applied', id: source.event.id });
+      expect(await sharesOf(source.event.id)).toEqual(
+        [
+          { recipient_id: accepting.id, status: 'accepted' },
+          { recipient_id: declining.id, status: 'declined' },
+        ].sort((left, right) => left.recipient_id.localeCompare(right.recipient_id)),
+      );
+      expect(await shareOf(source.event.id, accepting.id)).toEqual(accepted);
+      expect(await shareOf(source.event.id, declining.id)).toEqual(declined);
+      await expect(notifications.count(waiting.id)).resolves.toMatchObject({ proposals: 0 });
+    });
+
+    it('a rejected or invalid push touches no proposal', async () => {
+      const { sender, recipient, source, share } = await proposal();
+      const base = await baseOf(sender.id, source.event.id);
+      const stale = shiftSyncInstant(base, -1n);
+      const withoutTeam = { ...source, buddies: [] };
+
+      const results = await push(sender.id, [
+        syncDive(withoutTeam, stale),
+        syncDive(withoutTeam, null),
+        syncDive(
+          { ...withoutTeam, participation: { ...source.participation, maxDepthM: -1 } },
+          base,
+        ),
+        { kind: 'dive-delete', fields: { id: source.event.id, baseUpdatedAt: stale } },
+      ]);
+
+      expect(results.map((result) => result.status)).toEqual([
+        'rejected',
+        'rejected',
+        'invalid',
+        'rejected',
+      ]);
+      expect(await sharesOf(source.event.id)).toEqual([
+        { recipient_id: recipient.id, status: 'pending' },
+      ]);
+      expect(await shareOf(source.event.id, recipient.id)).toEqual(share);
+      expect(await baseOf(sender.id, source.event.id)).toBe(base);
+    });
+
+    it('a stale restore of a deleted dive proposes nothing again', async () => {
+      const { sender, contacts, source } = await proposal();
+      const base = await baseOf(sender.id, source.event.id);
+      await writes.delete(asDiverId(sender.id), source.event.id);
+
+      const results = await push(sender.id, [
+        syncDive({ ...source, buddies: contacts.map(member) }, base),
+      ]);
+
+      expect(results[0]).toMatchObject({ status: 'rejected', reason: 'stale-restore' });
+      expect(await sharesOf(source.event.id)).toEqual([]);
+    });
   });
 
   describe('inbox and pre-filling (GET /api/shares, /api/shares/:id)', () => {
@@ -854,7 +1020,7 @@ describe('dive proposals (db)', () => {
         const { owner, other } = await pair(status, blocked);
 
         await expect(
-          buddies.upsert(owner.id, buddyWrite({ linkedDiverId: other.id }), recentPull()),
+          buddies.upsert(owner.id, buddyWrite({ linkedDiverId: other.id })),
         ).rejects.toThrow(InvalidReferenceError);
       },
     );
@@ -896,7 +1062,6 @@ describe('dive proposals (db)', () => {
           lastName: 'Renamed',
           baseUpdatedAt: await fixtures.updatedAt(Buddy, contact.id),
         }),
-        recentPull(),
       );
       const unlinked = await buddies.upsert(
         owner.id,
@@ -905,7 +1070,6 @@ describe('dive proposals (db)', () => {
           linkedDiverId: null,
           baseUpdatedAt: syncInstantAt(new Date()),
         }),
-        recentPull(),
       );
 
       expect(kept.current.linkedDiverId).toBe(other.id);

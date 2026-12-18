@@ -4,7 +4,6 @@ import { asDiverId } from '../../src/common/auth/diver-id';
 import type { SyncInstant } from '../../src/common/sync/sync-instant';
 import {
   DuplicateObservationError,
-  FullSyncRequiredError,
   IdentifierConflictError,
   InvalidReferenceError,
   TooManyObservationsError,
@@ -16,17 +15,9 @@ import { DiveEvent } from '../../src/modules/dives/dive-event.entity';
 import { DiveObservation } from '../../src/modules/dives/dive-observation.entity';
 import { DiveParticipation } from '../../src/modules/dives/dive-participation.entity';
 import { DivesService } from '../../src/modules/dives/dives.service';
-import {
-  diveWrite,
-  Fixtures,
-  recentPull,
-  shiftSyncInstant,
-  SYNC_SETTINGS_90_DAYS,
-} from './support/fixtures';
+import { diveWrite, Fixtures, shiftSyncInstant } from './support/fixtures';
 import { selectRows } from './support/sql';
 import { createTestDataSource, resetDatabase } from './support/test-database';
-
-const DAY = 86_400_000;
 
 describe('DivesService', () => {
   let dataSource: DataSource;
@@ -37,7 +28,7 @@ describe('DivesService', () => {
   beforeAll(async () => {
     dataSource = await createTestDataSource().initialize();
     fixtures = new Fixtures(dataSource);
-    dives = new DivesService(dataSource, SYNC_SETTINGS_90_DAYS);
+    dives = new DivesService(dataSource);
     divers = new DiversService(dataSource);
   });
 
@@ -61,7 +52,7 @@ describe('DivesService', () => {
       const buddy = await fixtures.buddy(diver.id);
       const write = diveWrite(site.id, { buddyIds: [buddy.id, buddy.id] });
 
-      const result = await dives.upsertDive(diver.id, write, recentPull());
+      const result = await dives.upsertDive(diver.id, write);
 
       expect(result).toMatchObject({
         status: 'applied',
@@ -92,13 +83,12 @@ describe('DivesService', () => {
         fixtures.buddy(diver.id),
       ]);
       const write = diveWrite(site.id, { buddyIds: [first.id, second.id] });
-      await dives.upsertDive(diver.id, write, recentPull());
+      await dives.upsertDive(diver.id, write);
 
-      const result = await dives.upsertDive(
-        diver.id,
-        { ...write, buddyIds: [second.id, third.id] },
-        recentPull(),
-      );
+      const result = await dives.upsertDive(diver.id, {
+        ...write,
+        buddyIds: [second.id, third.id],
+      });
 
       expect([...result.current.buddyIds].sort()).toEqual([second.id, third.id].sort());
     });
@@ -107,7 +97,7 @@ describe('DivesService', () => {
       const { diver, site } = await diverWithSite();
       const write = diveWrite(site.id, { participation: { maxDepthM: 500 } });
 
-      await expect(dives.upsertDive(diver.id, write, recentPull())).rejects.toBeDefined();
+      await expect(dives.upsertDive(diver.id, write)).rejects.toBeDefined();
 
       expect(await dataSource.manager.existsBy(DiveEvent, { id: write.event.id })).toBe(false);
       expect(await dataSource.manager.count(DiveParticipation)).toBe(0);
@@ -117,13 +107,12 @@ describe('DivesService', () => {
       const alice = await diverWithSite();
       const bob = await diverWithSite();
       const bobDive = diveWrite(bob.site.id);
-      await dives.upsertDive(bob.diver.id, bobDive, recentPull());
+      await dives.upsertDive(bob.diver.id, bobDive);
 
       await expect(
         dives.upsertDive(
           alice.diver.id,
           diveWrite(alice.site.id, { event: { id: bobDive.event.id } }),
-          recentPull(),
         ),
       ).rejects.toThrow(IdentifierConflictError);
     });
@@ -132,13 +121,12 @@ describe('DivesService', () => {
       const alice = await diverWithSite();
       const bob = await diverWithSite();
       const bobDive = diveWrite(bob.site.id);
-      await dives.upsertDive(bob.diver.id, bobDive, recentPull());
+      await dives.upsertDive(bob.diver.id, bobDive);
 
       await expect(
         dives.upsertDive(
           alice.diver.id,
           diveWrite(alice.site.id, { participation: { id: bobDive.participation.id } }),
-          recentPull(),
         ),
       ).rejects.toThrow(IdentifierConflictError);
     });
@@ -148,23 +136,12 @@ describe('DivesService', () => {
       const bob = await diverWithSite();
       const bobBuddy = await fixtures.buddy(bob.diver.id);
 
+      await expect(dives.upsertDive(alice.diver.id, diveWrite(bob.site.id))).rejects.toThrow(
+        InvalidReferenceError,
+      );
       await expect(
-        dives.upsertDive(alice.diver.id, diveWrite(bob.site.id), recentPull()),
+        dives.upsertDive(alice.diver.id, diveWrite(alice.site.id, { buddyIds: [bobBuddy.id] })),
       ).rejects.toThrow(InvalidReferenceError);
-      await expect(
-        dives.upsertDive(
-          alice.diver.id,
-          diveWrite(alice.site.id, { buddyIds: [bobBuddy.id] }),
-          recentPull(),
-        ),
-      ).rejects.toThrow(InvalidReferenceError);
-    });
-
-    it('requires a full sync when the last pull predates the purge horizon', async () => {
-      const { diver, site } = await diverWithSite();
-      await expect(
-        dives.upsertDive(diver.id, diveWrite(site.id), new Date(Date.now() - 91 * DAY)),
-      ).rejects.toThrow(FullSyncRequiredError);
     });
 
     it('restores a tombstoned site and buddies referenced by a live dive', async () => {
@@ -172,7 +149,7 @@ describe('DivesService', () => {
       const buddy = await fixtures.buddy(diver.id, { deletedAt: new Date() });
       await dataSource.manager.update(DiveSite, { id: site.id }, { deletedAt: new Date() });
 
-      await dives.upsertDive(diver.id, diveWrite(site.id, { buddyIds: [buddy.id] }), recentPull());
+      await dives.upsertDive(diver.id, diveWrite(site.id, { buddyIds: [buddy.id] }));
 
       expect(await dataSource.manager.findOneByOrFail(DiveSite, { id: site.id })).toMatchObject({
         deletedAt: null,
@@ -185,7 +162,7 @@ describe('DivesService', () => {
     it('restores a tombstoned participation of the same event instead of recreating it', async () => {
       const { diver, site } = await diverWithSite();
       const write = diveWrite(site.id);
-      await dives.upsertDive(diver.id, write, recentPull());
+      await dives.upsertDive(diver.id, write);
       await dives.deleteDive(diver.id, write.event.id);
       const event = await dataSource.manager.findOneByOrFail(DiveEvent, { id: write.event.id });
       const participation = await dataSource.manager.findOneByOrFail(DiveParticipation, {
@@ -201,7 +178,6 @@ describe('DivesService', () => {
             baseUpdatedAt: await fixtures.updatedAt(DiveParticipation, participation.id),
           },
         }),
-        recentPull(),
       );
 
       expect(result).toMatchObject({
@@ -217,46 +193,35 @@ describe('DivesService', () => {
     it('rejects a late device reviving a deleted dive, accepts an up-to-date restore', async () => {
       const { diver, site } = await diverWithSite();
       const write = diveWrite(site.id);
-      await dives.upsertDive(diver.id, write, recentPull());
+      await dives.upsertDive(diver.id, write);
       const eventBase = await fixtures.updatedAt(DiveEvent, write.event.id);
       const participationBase = await fixtures.updatedAt(DiveParticipation, write.participation.id);
       await dives.deleteDive(diver.id, write.event.id);
 
-      const late = await dives.upsertDive(
-        diver.id,
-        {
-          ...write,
-          event: { ...write.event, baseUpdatedAt: eventBase },
-          participation: {
-            ...write.participation,
-            maxDepthM: 40,
-            baseUpdatedAt: participationBase,
-          },
+      const late = await dives.upsertDive(diver.id, {
+        ...write,
+        event: { ...write.event, baseUpdatedAt: eventBase },
+        participation: {
+          ...write.participation,
+          maxDepthM: 40,
+          baseUpdatedAt: participationBase,
         },
-        recentPull(),
-      );
+      });
       expect(late.status).toBe('rejected');
       expect(late.current.participation).toMatchObject({ maxDepthM: 32.5 });
       expect(late.current.event.deletedAt).toBeInstanceOf(Date);
 
-      const restored = await dives.upsertDive(
-        diver.id,
-        {
-          ...write,
-          event: {
-            ...write.event,
-            baseUpdatedAt: await fixtures.updatedAt(DiveEvent, late.current.event.id),
-          },
-          participation: {
-            ...write.participation,
-            baseUpdatedAt: await fixtures.updatedAt(
-              DiveParticipation,
-              late.current.participation.id,
-            ),
-          },
+      const restored = await dives.upsertDive(diver.id, {
+        ...write,
+        event: {
+          ...write.event,
+          baseUpdatedAt: await fixtures.updatedAt(DiveEvent, late.current.event.id),
         },
-        recentPull(),
-      );
+        participation: {
+          ...write.participation,
+          baseUpdatedAt: await fixtures.updatedAt(DiveParticipation, late.current.participation.id),
+        },
+      });
       expect(restored).toMatchObject({
         status: 'applied',
         current: { event: { deletedAt: null }, participation: { deletedAt: null } },
@@ -266,7 +231,7 @@ describe('DivesService', () => {
     it('compares at the microsecond: a base 1 µs before the tombstone is stale, its own is not (D-41)', async () => {
       const { diver, site } = await diverWithSite();
       const write = diveWrite(site.id);
-      await dives.upsertDive(diver.id, write, recentPull());
+      await dives.upsertDive(diver.id, write);
       await dives.deleteDive(diver.id, write.event.id);
       const eventTombstone = await fixtures.updatedAt(DiveEvent, write.event.id);
       const participationTombstone = await fixtures.updatedAt(
@@ -274,15 +239,11 @@ describe('DivesService', () => {
         write.participation.id,
       );
       const restore = (eventBase: SyncInstant, participationBase: SyncInstant) =>
-        dives.upsertDive(
-          diver.id,
-          {
-            ...write,
-            event: { ...write.event, baseUpdatedAt: eventBase },
-            participation: { ...write.participation, baseUpdatedAt: participationBase },
-          },
-          recentPull(),
-        );
+        dives.upsertDive(diver.id, {
+          ...write,
+          event: { ...write.event, baseUpdatedAt: eventBase },
+          participation: { ...write.participation, baseUpdatedAt: participationBase },
+        });
 
       // Either part one microsecond behind its tombstone: stale.
       await expect(
@@ -324,18 +285,14 @@ describe('DivesService', () => {
     it("stamps a dive deleted through upsert with one server instant for both parts, never the client's", async () => {
       const { diver, site } = await diverWithSite();
       const write = diveWrite(site.id);
-      await dives.upsertDive(diver.id, write, recentPull());
+      await dives.upsertDive(diver.id, write);
 
       const before = new Date();
-      const deleted = await dives.upsertDive(
-        diver.id,
-        {
-          ...write,
-          event: { ...write.event, deleted: true, ...clientClaim },
-          participation: { ...write.participation, deleted: true, ...clientClaim },
-        },
-        recentPull(),
-      );
+      const deleted = await dives.upsertDive(diver.id, {
+        ...write,
+        event: { ...write.event, deleted: true, ...clientClaim },
+        participation: { ...write.participation, deleted: true, ...clientClaim },
+      });
       const after = new Date();
 
       expect(deleted.status).toBe('applied');
@@ -352,7 +309,7 @@ describe('DivesService', () => {
         event: { deleted: true },
         participation: { deleted: true },
       });
-      await dives.upsertDive(diver.id, write, recentPull());
+      await dives.upsertDive(diver.id, write);
       const written = await tombstonesOf(write.event.id, write.participation.id);
       expect(written.participation.deletedAt).toEqual(written.event.deletedAt);
       // Aged (two different instants), so that a rewrite of `deleted_at` cannot hide in the same
@@ -361,19 +318,15 @@ describe('DivesService', () => {
       await fixtures.ageTombstone('dive_participations', write.participation.id, 2);
       const tombstones = await tombstonesOf(write.event.id, write.participation.id);
 
-      await dives.upsertDive(
-        diver.id,
-        {
-          ...write,
-          event: { ...write.event, baseUpdatedAt: tombstones.event.updatedAt, ...clientClaim },
-          participation: {
-            ...write.participation,
-            baseUpdatedAt: tombstones.participation.updatedAt,
-            ...clientClaim,
-          },
+      await dives.upsertDive(diver.id, {
+        ...write,
+        event: { ...write.event, baseUpdatedAt: tombstones.event.updatedAt, ...clientClaim },
+        participation: {
+          ...write.participation,
+          baseUpdatedAt: tombstones.participation.updatedAt,
+          ...clientClaim,
         },
-        recentPull(),
-      );
+      });
 
       // The instant of each deletion is kept exactly. `updated_at` is not: the upsert rewrites the
       // rows and the `set_updated_at()` trigger moves it (unlike `DELETE /api/dives/:id`, which
@@ -389,25 +342,21 @@ describe('DivesService', () => {
         event: { deleted: true },
         participation: { deleted: true },
       });
-      await dives.upsertDive(diver.id, write, recentPull());
+      await dives.upsertDive(diver.id, write);
 
-      const restored = await dives.upsertDive(
-        diver.id,
-        {
-          ...write,
-          event: {
-            ...write.event,
-            deleted: false,
-            baseUpdatedAt: await fixtures.updatedAt(DiveEvent, write.event.id),
-          },
-          participation: {
-            ...write.participation,
-            deleted: false,
-            baseUpdatedAt: await fixtures.updatedAt(DiveParticipation, write.participation.id),
-          },
+      const restored = await dives.upsertDive(diver.id, {
+        ...write,
+        event: {
+          ...write.event,
+          deleted: false,
+          baseUpdatedAt: await fixtures.updatedAt(DiveEvent, write.event.id),
         },
-        recentPull(),
-      );
+        participation: {
+          ...write.participation,
+          deleted: false,
+          baseUpdatedAt: await fixtures.updatedAt(DiveParticipation, write.participation.id),
+        },
+      });
 
       expect(restored).toMatchObject({
         status: 'applied',
@@ -446,7 +395,7 @@ describe('DivesService', () => {
       const { diver, site } = await diverWithSite();
       const write = diveWrite(site.id, { event: CONDITIONS, participation: DETAIL });
 
-      const created = await dives.upsertDive(diver.id, write, recentPull());
+      const created = await dives.upsertDive(diver.id, write);
       expect(created.current.event).toMatchObject(CONDITIONS);
       expect(created.current.participation).toMatchObject(DETAIL);
 
@@ -456,7 +405,6 @@ describe('DivesService', () => {
           event: { id: write.event.id, diveCenter: null, airTemperatureC: null },
           participation: { id: write.participation.id, weightKg: null },
         }),
-        recentPull(),
       );
       expect(erased.current.event).toMatchObject({ diveCenter: null, airTemperatureC: null });
       expect(erased.current.participation).toMatchObject({ weightKg: null, o2Percent: null });
@@ -471,24 +419,20 @@ describe('DivesService', () => {
           { label: 'Murène', count: null },
         ],
       });
-      const created = await dives.upsertDive(diver.id, write, recentPull());
+      const created = await dives.upsertDive(diver.id, write);
       expect(created.current.observations).toStrictEqual([
         { label: 'Mérou brun', count: 2 },
         { label: 'Barracudas', count: null },
         { label: 'Murène', count: null },
       ]);
 
-      const replaced = await dives.upsertDive(
-        diver.id,
-        {
-          ...write,
-          observations: [
-            { label: 'Murène', count: 1 },
-            { label: 'Mérou brun', count: 3 },
-          ],
-        },
-        recentPull(),
-      );
+      const replaced = await dives.upsertDive(diver.id, {
+        ...write,
+        observations: [
+          { label: 'Murène', count: 1 },
+          { label: 'Mérou brun', count: 3 },
+        ],
+      });
       expect(replaced.current.observations).toStrictEqual([
         { label: 'Murène', count: 1 },
         { label: 'Mérou brun', count: 3 },
@@ -502,11 +446,7 @@ describe('DivesService', () => {
         [1, 'Mérou brun'],
       ]);
 
-      const cleared = await dives.upsertDive(
-        diver.id,
-        { ...write, observations: [] },
-        recentPull(),
-      );
+      const cleared = await dives.upsertDive(diver.id, { ...write, observations: [] });
       expect(cleared.current.observations).toStrictEqual([]);
       expect(await dataSource.manager.count(DiveObservation)).toBe(0);
     });
@@ -521,7 +461,6 @@ describe('DivesService', () => {
             { label: 'murène', count: null },
           ],
         }),
-        recentPull(),
       );
       expect(result.current.observations.map(({ label }) => label)).toStrictEqual([
         'Murène',
@@ -535,11 +474,7 @@ describe('DivesService', () => {
         label: `Espèce ${String(index)}`,
         count: null,
       }));
-      const result = await dives.upsertDive(
-        diver.id,
-        diveWrite(site.id, { observations }),
-        recentPull(),
-      );
+      const result = await dives.upsertDive(diver.id, diveWrite(site.id, { observations }));
       expect(result.current.observations).toHaveLength(50);
     });
 
@@ -564,7 +499,7 @@ describe('DivesService', () => {
       const { diver, site } = await diverWithSite();
       const write = diveWrite(site.id, { observations });
 
-      await expect(dives.upsertDive(diver.id, write, recentPull())).rejects.toThrow(error);
+      await expect(dives.upsertDive(diver.id, write)).rejects.toThrow(error);
 
       expect(await dataSource.manager.existsBy(DiveEvent, { id: write.event.id })).toBe(false);
       expect(await dataSource.manager.count(DiveParticipation)).toBe(0);
@@ -574,18 +509,14 @@ describe('DivesService', () => {
     it('rolls back the dive when an observation breaks a constraint', async () => {
       const { diver, site } = await diverWithSite();
       const write = diveWrite(site.id, { observations: [{ label: 'Corb', count: 1 }] });
-      await dives.upsertDive(diver.id, write, recentPull());
+      await dives.upsertDive(diver.id, write);
 
       await expect(
-        dives.upsertDive(
-          diver.id,
-          {
-            ...write,
-            participation: { ...write.participation, maxDepthM: 12 },
-            observations: [{ label: 'Corb', count: 0 }],
-          },
-          recentPull(),
-        ),
+        dives.upsertDive(diver.id, {
+          ...write,
+          participation: { ...write.participation, maxDepthM: 12 },
+          observations: [{ label: 'Corb', count: 0 }],
+        }),
       ).rejects.toBeDefined();
 
       expect(
@@ -601,7 +532,7 @@ describe('DivesService', () => {
     it('does not rewrite unchanged observations', async () => {
       const { diver, site } = await diverWithSite();
       const write = diveWrite(site.id, { observations: [{ label: 'Corb', count: 1 }] });
-      await dives.upsertDive(diver.id, write, recentPull());
+      await dives.upsertDive(diver.id, write);
       // The physical row id changes on any UPDATE or re-INSERT.
       const physicalRows = () =>
         selectRows<{ ctid: string }>(
@@ -610,7 +541,7 @@ describe('DivesService', () => {
         );
       const before = await physicalRows();
 
-      await dives.upsertDive(diver.id, write, recentPull());
+      await dives.upsertDive(diver.id, write);
 
       expect(await physicalRows()).toStrictEqual(before);
     });
@@ -624,7 +555,6 @@ describe('DivesService', () => {
       const result = await dives.upsertDive(
         diver.id,
         diveWrite(site.id, { participation: { certificationLevelId: n3 } }),
-        recentPull(),
       );
 
       expect(result.current.participation.certificationLevelId).toBe(n3);
@@ -637,7 +567,6 @@ describe('DivesService', () => {
       const result = await dives.upsertDive(
         diver.id,
         diveWrite(site.id, { participation: { certificationLevelId: retired.id } }),
-        recentPull(),
       );
 
       expect(result.current.participation.certificationLevelId).toBe(retired.id);
@@ -646,11 +575,10 @@ describe('DivesService', () => {
     it('copies the current level when none is sent', async () => {
       const { diver, site } = await diverWithSite('N2');
 
-      const omitted = await dives.upsertDive(diver.id, diveWrite(site.id), recentPull());
+      const omitted = await dives.upsertDive(diver.id, diveWrite(site.id));
       const nulled = await dives.upsertDive(
         diver.id,
         diveWrite(site.id, { participation: { certificationLevelId: null } }),
-        recentPull(),
       );
 
       expect(omitted.current.participation.certificationLevelId).toBe(diver.certificationLevelId);
@@ -662,7 +590,7 @@ describe('DivesService', () => {
       const site = await fixtures.site(diver.id);
       const write = diveWrite(site.id);
 
-      await expect(dives.upsertDive(asDiverId(diver.id), write, recentPull())).rejects.toThrow(
+      await expect(dives.upsertDive(asDiverId(diver.id), write)).rejects.toThrow(
         'Incomplete diver profile: no certification level',
       );
       expect(await dataSource.manager.existsBy(DiveEvent, { id: write.event.id })).toBe(false);
@@ -674,14 +602,13 @@ describe('DivesService', () => {
         dives.upsertDive(
           diver.id,
           diveWrite(site.id, { participation: { certificationLevelId: randomUUID() } }),
-          recentPull(),
         ),
       ).rejects.toThrow(InvalidReferenceError);
     });
 
     it('does not follow a later change of the current level', async () => {
       const { diver, site } = await diverWithSite('N1');
-      const result = await dives.upsertDive(diver.id, diveWrite(site.id), recentPull());
+      const result = await dives.upsertDive(diver.id, diveWrite(site.id));
 
       await divers.changeCertificationLevel(diver.id, await fixtures.levelId('N2'));
 
@@ -695,7 +622,7 @@ describe('DivesService', () => {
   it('deleteDive tombstones the event and the participation together', async () => {
     const { diver, site } = await diverWithSite();
     const write = diveWrite(site.id);
-    await dives.upsertDive(diver.id, write, recentPull());
+    await dives.upsertDive(diver.id, write);
 
     await dives.deleteDive(diver.id, write.event.id);
 
@@ -710,7 +637,7 @@ describe('DivesService', () => {
   it('pulls events and participations with their dive team, tombstones included', async () => {
     const { diver, site } = await diverWithSite();
     const other = await diverWithSite();
-    await dives.upsertDive(other.diver.id, diveWrite(other.site.id), recentPull());
+    await dives.upsertDive(other.diver.id, diveWrite(other.site.id));
     const buddy = await fixtures.buddy(diver.id);
     const kept = diveWrite(site.id, {
       buddyIds: [buddy.id],
@@ -720,8 +647,8 @@ describe('DivesService', () => {
       ],
     });
     const deleted = diveWrite(site.id);
-    await dives.upsertDive(diver.id, kept, recentPull());
-    await dives.upsertDive(diver.id, deleted, recentPull());
+    await dives.upsertDive(diver.id, kept);
+    await dives.upsertDive(diver.id, deleted);
     await dives.deleteDive(diver.id, deleted.event.id);
 
     const events = await dives.pullEventsIn(dataSource.manager, diver.id, null);

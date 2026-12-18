@@ -19,10 +19,14 @@ import { UniqueBy } from '../../../common/validation/cross-field-rules';
 import { IsIsoDateTime, Nullable, Required } from '../../../common/validation/field-rules';
 
 /**
- * Body of `POST /api/dives` and `PUT /api/dives/:id`. Every field is required, `null` only where
- * the contract allows it (D-22). `event.siteId` must equal `site.id` (`requestConsistencyErrors`).
+ * The dive itself, shared by the web body (`DiveWriteRequestDto`) and the `dive` record of the sync
+ * push (`SyncDiveWriteDto`, D-39): every field required, `null` only where the contract allows it
+ * (D-22). `event.siteId` must equal `site.id` (`requestConsistencyErrors`).
  */
-export class DiveWriteRequestDto implements DiveWriteRequest {
+export class DiveWriteContentDto implements Omit<
+  DiveWriteRequest,
+  'buddies' | 'baseUpdatedAt' | 'fromShareId'
+> {
   @Required()
   @IsObject()
   @ValidateNested()
@@ -49,7 +53,10 @@ export class DiveWriteRequestDto implements DiveWriteRequest {
   @ValidateNested()
   @Type(() => DiveWriteSiteDto)
   site: DiveWriteSiteDto;
+}
 
+/** Body of `POST /api/dives` and `PUT /api/dives/:id`. */
+export class DiveWriteRequestDto extends DiveWriteContentDto implements DiveWriteRequest {
   /** 0 to 50 members, each once whatever the case of its id. */
   @Required()
   @IsArray()

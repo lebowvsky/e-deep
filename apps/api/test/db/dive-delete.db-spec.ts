@@ -10,7 +10,7 @@ import { DiveLogService } from '../../src/modules/dives/dive-log.service';
 import { DiveParticipation } from '../../src/modules/dives/dive-participation.entity';
 import { DiveWriteService } from '../../src/modules/dives/dive-write.service';
 import { DivesService } from '../../src/modules/dives/dives.service';
-import { diveWrite, Fixtures, recentPull, SYNC_SETTINGS_90_DAYS } from './support/fixtures';
+import { diveWrite, Fixtures } from './support/fixtures';
 import { createTestDataSource, resetDatabase } from './support/test-database';
 
 // Deletion of a dive by the web (`DELETE /api/dives/:id`, D-43): `DivesService.deleteDive` and its
@@ -26,12 +26,12 @@ describe('dive deletion (db)', () => {
   beforeAll(async () => {
     dataSource = await createTestDataSource().initialize();
     fixtures = new Fixtures(dataSource);
-    dives = new DivesService(dataSource, SYNC_SETTINGS_90_DAYS);
+    dives = new DivesService(dataSource);
     writes = new DiveWriteService(
       dataSource,
       dives,
-      new DiveSitesService(dataSource, SYNC_SETTINGS_90_DAYS),
-      new BuddiesService(dataSource, SYNC_SETTINGS_90_DAYS),
+      new DiveSitesService(dataSource),
+      new BuddiesService(dataSource),
       new DiveLogService(dataSource),
     );
   });
@@ -49,7 +49,7 @@ describe('dive deletion (db)', () => {
     const diver = await fixtures.diver();
     const site = await fixtures.site(diver.id);
     const write = diveWrite(site.id);
-    await dives.upsertDive(diver.id, write, recentPull());
+    await dives.upsertDive(diver.id, write);
     return { diver, eventId: write.event.id, participationId: write.participation.id };
   }
 

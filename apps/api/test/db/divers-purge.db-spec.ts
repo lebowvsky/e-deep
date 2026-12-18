@@ -366,12 +366,8 @@ describe('DiversService, CertificationLevelsService and PurgeService', () => {
       );
       // A full pull afterwards no longer serves the purged tombstones, still serves the recent ones.
       const manager = dataSource.manager;
-      const sites = await new DiveSitesService(dataSource, SYNC_SETTINGS_90_DAYS).pullIn(
-        manager,
-        diver.id,
-        null,
-      );
-      const dives = new DivesService(dataSource, SYNC_SETTINGS_90_DAYS);
+      const sites = await new DiveSitesService(dataSource).pullIn(manager, diver.id, null);
+      const dives = new DivesService(dataSource);
       const events = await dives.pullEventsIn(manager, diver.id, null);
       const participations = await dives.pullParticipationsIn(manager, diver.id, null);
       expect(sites.items.map(({ value }) => value.id)).toEqual([recent.site.id]);

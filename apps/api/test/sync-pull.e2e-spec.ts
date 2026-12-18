@@ -10,6 +10,7 @@ import { FullSyncRequiredError } from '../src/common/errors/domain-errors';
 import { configureApp } from '../src/configure-app';
 import type { ResolvedSession } from '../src/modules/auth/session.service';
 import { SyncPullService } from '../src/modules/sync/sync-pull.service';
+import { SyncPushService } from '../src/modules/sync/sync-push.service';
 import { SyncThrottle } from '../src/modules/sync/sync-throttle';
 import { SyncController } from '../src/modules/sync/sync.controller';
 import {
@@ -62,6 +63,8 @@ describe('GET /api/sync/pull (e2e)', () => {
       providers: [
         ...accessControlProviders(),
         { provide: SyncPullService, useValue: pullService },
+        // The push shares the controller; its own e2e covers it.
+        { provide: SyncPushService, useValue: { push: jest.fn() } },
         { provide: SyncThrottle, useValue: new SyncThrottle({ clock: { nowMs: () => nowMs } }) },
       ],
     }).compile();

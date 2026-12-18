@@ -1,5 +1,16 @@
 import { ValidationPipe } from '@nestjs/common';
+import type { ValidatorOptions } from 'class-validator';
 import { toFieldErrors, validationFailed } from './field-errors';
+
+/**
+ * The class-validator options of every DTO check: the global pipe's, and the sync push's own
+ * validation of each record (D-39), so that a record is judged exactly like a web body.
+ */
+export const VALIDATOR_OPTIONS: Readonly<ValidatorOptions> = Object.freeze({
+  whitelist: true,
+  forbidNonWhitelisted: true,
+  validationError: { target: false, value: false },
+});
 
 /**
  * Global validation of bodies and parameters: unknown properties are refused (`_unknown: ['unknown']`,
@@ -9,10 +20,8 @@ import { toFieldErrors, validationFailed } from './field-errors';
  */
 export function createValidationPipe(): ValidationPipe {
   return new ValidationPipe({
-    whitelist: true,
-    forbidNonWhitelisted: true,
+    ...VALIDATOR_OPTIONS,
     transform: true,
-    validationError: { target: false, value: false },
     exceptionFactory: (errors) => validationFailed(toFieldErrors(errors)),
   });
 }

@@ -1,5 +1,5 @@
 import type { BuddyListItem, BuddyListResponse } from '@e-deep/shared';
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { DataSource, IsNull, type EntityManager } from 'typeorm';
 import { upsertOwnedRow } from '../../common/database/owned-upsert';
 import { isUniqueViolation } from '../../common/database/postgres-errors';
@@ -13,8 +13,7 @@ import {
   InvalidReferenceError,
 } from '../../common/errors/domain-errors';
 import type { DiverId } from '../../common/auth/diver-id';
-import { assertWithinPurgeHorizon, tombstoneToWrite } from '../../common/sync/sync-rules';
-import { SYNC_SETTINGS, type SyncSettings } from '../../common/sync/sync-settings';
+import { tombstoneToWrite } from '../../common/sync/sync-rules';
 import type {
   PullPage,
   SyncCursor,
@@ -52,10 +51,7 @@ export interface LinkedContactNames {
  */
 @Injectable()
 export class BuddiesService {
-  constructor(
-    private readonly dataSource: DataSource,
-    @Inject(SYNC_SETTINGS) private readonly settings: SyncSettings,
-  ) {}
+  constructor(private readonly dataSource: DataSource) {}
 
   /**
    * `GET /api/buddies` (D83): the live contacts of the owner, with the number of the owner's live
@@ -70,15 +66,14 @@ export class BuddiesService {
 
   /**
    * Synchronised write (create, update, tombstone or restore). A tombstone also removes the buddy
-   * from every dive team.
+   * from every dive team. The purge horizon is the caller's (the sync push checks it once per
+   * batch, D-39).
    *
-   * @throws {FullSyncRequiredError} | {IdentifierConflictError} | {InvalidReferenceError} (unknown
-   *   level) | {BuddyLinkConflictError} (restoring a contact whose account is already linked)
+   * @throws {IdentifierConflictError} | {InvalidReferenceError} (unknown level) |
+   *   {BuddyLinkConflictError} (restoring a contact whose account is already linked)
    */
-  upsert(ownerId: DiverId, write: BuddyWrite, lastPulledAt: Date): Promise<SyncWriteResult<Buddy>> {
-    return this.dataSource.transaction((manager) =>
-      this.upsertIn(manager, ownerId, write, lastPulledAt),
-    );
+  upsert(ownerId: DiverId, write: BuddyWrite): Promise<SyncWriteResult<Buddy>> {
+    return this.dataSource.transaction((manager) => this.upsertIn(manager, ownerId, write));
   }
 
   /**
@@ -90,10 +85,8 @@ export class BuddiesService {
     manager: EntityManager,
     ownerId: DiverId,
     write: BuddyWrite,
-    lastPulledAt: Date,
   ): Promise<SyncWriteResult<Buddy>> {
     const now = new Date();
-    assertWithinPurgeHorizon(lastPulledAt, now, this.settings.purgeHorizonDays);
 
     const existing = await manager.findOne(Buddy, {
       where: { id: write.id },

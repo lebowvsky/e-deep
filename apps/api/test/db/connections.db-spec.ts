@@ -22,7 +22,7 @@ import { HandlesService } from '../../src/modules/connections/handles.service';
 import { InviteCodesService } from '../../src/modules/connections/invite-codes.service';
 import { orderedPair } from '../../src/modules/connections/ordered-pair';
 import { Diver } from '../../src/modules/divers/diver.entity';
-import { Fixtures, SYNC_SETTINGS_90_DAYS } from './support/fixtures';
+import { Fixtures } from './support/fixtures';
 import { selectRows, updatedAtOf, violating } from './support/sql';
 import { createTestDataSource, resetDatabase } from './support/test-database';
 
@@ -48,11 +48,7 @@ describe('connections between divers (db)', () => {
       tokenKey: randomBytes(32),
       webPublicUrl: WEB_PUBLIC_URL,
     });
-    connections = new ConnectionsService(
-      dataSource,
-      inviteCodes,
-      new BuddiesService(dataSource, SYNC_SETTINGS_90_DAYS),
-    );
+    connections = new ConnectionsService(dataSource, inviteCodes, new BuddiesService(dataSource));
     blocks = new BlocksService(dataSource, connections);
     handles = new HandlesService(dataSource);
   });
