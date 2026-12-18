@@ -20,7 +20,7 @@ const ADMIN = ['admin'] as const;
  *
  * The rule: the reads are shared by the web and the mobile app; every online write is the web's
  * (the app writes through the sync), except the account's own life (`logout-all`, re-consent,
- * deletion), shared, and the mobile sign-out, the app's only. `GET /api/dashboard` stays web-only.
+ * deletion), shared, and the mobile sign-out and synchronisation, the app's only. `GET /api/dashboard` stays web-only.
  */
 export const ROUTE_AUDIENCES: Readonly<Record<string, RouteAudience>> = Object.freeze({
   // Public: no credential yet (sign-up, sign-in, sign-out, references).
@@ -39,6 +39,9 @@ export const ROUTE_AUDIENCES: Readonly<Record<string, RouteAudience>> = Object.f
 
   // The mobile app's own sign-out.
   'POST /api/mobile/auth/logout': MOBILE,
+
+  // The offline synchronisation (D54): the app's only.
+  'GET /api/sync/pull': MOBILE,
 
   // The account: read, re-consent, sign out everywhere, delete — shared.
   'GET /api/me': SHARED,

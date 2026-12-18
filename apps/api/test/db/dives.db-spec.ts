@@ -724,13 +724,13 @@ describe('DivesService', () => {
     await dives.upsertDive(diver.id, deleted, recentPull());
     await dives.deleteDive(diver.id, deleted.event.id);
 
-    const events = await dives.pullEvents(diver.id, null);
-    const participations = await dives.pullParticipations(diver.id, null);
+    const events = await dives.pullEventsIn(dataSource.manager, diver.id, null);
+    const participations = await dives.pullParticipationsIn(dataSource.manager, diver.id, null);
 
-    expect(events.items.map((event) => event.id)).toEqual([kept.event.id, deleted.event.id]);
+    expect(events.items.map(({ value }) => value.id)).toEqual([kept.event.id, deleted.event.id]);
     expect(events.nextCursor).toBeNull();
     expect(
-      participations.items.map(({ participation, buddyIds, observations }) => [
+      participations.items.map(({ value: { participation, buddyIds, observations } }) => [
         participation.id,
         buddyIds,
         observations,

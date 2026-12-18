@@ -29,6 +29,18 @@ export class FullSyncRequiredError extends DomainError {
   }
 }
 
+/**
+ * The client speaks a version of the synchronisation protocol the server no longer supports (D-44):
+ * the app must be updated. Takes precedence over any validation error of the same request.
+ */
+export class ClientOutdatedError extends DomainError {
+  readonly code = 'client-outdated';
+  constructor() {
+    super('Client outdated');
+    this.name = ClientOutdatedError.name;
+  }
+}
+
 /** A site still used by a live dive event cannot be deleted. */
 export class SiteInUseError extends DomainError {
   readonly code = 'site-in-use';

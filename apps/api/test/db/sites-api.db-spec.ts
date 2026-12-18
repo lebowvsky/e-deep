@@ -513,9 +513,9 @@ describe('DiveSitesService: online API (D-33)', () => {
       const source = await fixtures.site(diver.id);
       await sites.merge(asDiverId(diver.id), source.id, target.id);
 
-      const page = await sites.pull(diver.id, null);
+      const page = await sites.pullIn(dataSource.manager, diver.id, null);
 
-      expect(page.items.find((item) => item.id === source.id)).toMatchObject({
+      expect(page.items.find(({ value }) => value.id === source.id)?.value).toMatchObject({
         mergedIntoId: target.id,
       });
     });
