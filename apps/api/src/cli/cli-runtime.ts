@@ -45,6 +45,30 @@ export interface CliContextOptions {
  */
 export async function openCliContext({ enrolsTotp }: CliContextOptions): Promise<CliContext> {
   const { database, totpKey } = loadCliEnvironment(enrolsTotp);
+  const dataSource = await openCliDataSource(database);
+  try {
+    const provisioning = new AccountProvisioningService(
+      dataSource,
+      await PasswordHasher.create(),
+      new PasswordPolicy(await loadCompromisedPasswords()),
+      new SessionService(dataSource, systemClock),
+      new AuthEventsService(dataSource),
+      StaffTotp.fromEncodedKey(totpKey, systemClock),
+    );
+    return { provisioning, close: () => dataSource.destroy() };
+  } catch (error) {
+    await dataSource.destroy();
+    throw error;
+  }
+}
+
+/**
+ * A connection of an operator command to the database of `database`, refused while migrations are
+ * pending (the command would run against a schema its code does not know). The caller destroys it.
+ *
+ * @throws {CliUsageError} when migrations are pending.
+ */
+export async function openCliDataSource(database: DatabaseEnvironment): Promise<DataSource> {
   const dataSource = new DataSource({
     ...buildDataSourceOptions(database),
     // Compiled code (`dist/cli`): the entities of `dist/**`.
@@ -55,15 +79,7 @@ export async function openCliContext({ enrolsTotp }: CliContextOptions): Promise
     if (await dataSource.showMigrations()) {
       throw new CliUsageError('Pending migrations: run `pnpm migration:run` first');
     }
-    const provisioning = new AccountProvisioningService(
-      dataSource,
-      await PasswordHasher.create(),
-      new PasswordPolicy(await loadCompromisedPasswords()),
-      new SessionService(dataSource, systemClock),
-      new AuthEventsService(dataSource),
-      StaffTotp.fromEncodedKey(totpKey, systemClock),
-    );
-    return { provisioning, close: () => dataSource.destroy() };
+    return dataSource;
   } catch (error) {
     await dataSource.destroy();
     throw error;

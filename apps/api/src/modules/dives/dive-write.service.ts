@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type {
   DiveWriteBuddy,
   DiveWriteRequest,
@@ -7,7 +6,9 @@ import type {
 } from '@e-deep/shared';
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
+import type { DiverId } from '../../common/auth/diver-id';
 import { lockIdForTransaction } from '../../common/database/advisory-lock';
+import { drawUuidV7In } from '../../common/database/uuidv7';
 import { IdentifierConflictError, InvalidReferenceError } from '../../common/errors/domain-errors';
 import { normalizeUuid } from '../../common/ids/uuid';
 import { Buddy } from '../buddies/buddy.entity';
@@ -26,7 +27,6 @@ import { diveNotFound, DiveLogService } from './dive-log.service';
 import { isSameDiveWrite, toDiveWrite } from './dive-write.mapper';
 import type { Dive, DiveWrite } from './dive.types';
 import { DivesService } from './dives.service';
-import type { DiverId } from '../../common/auth/diver-id';
 
 /**
  * Agency of the level codes the write contract carries (`levelCode: 'N3'`, without agency): the
@@ -99,10 +99,12 @@ export class DiveWriteService {
       }
       const accepted = fromShareId === null ? null : assertAcceptable(share, diverId);
       await this.writeContacts(manager, diverId, request);
+      // Drawn by the server in v7 (D-45), like every id the server decides.
+      const participationId = await drawUuidV7In(manager);
       await this.writeDive(
         manager,
         diverId,
-        withSite(toDiveWrite(request, { id: randomUUID(), certificationLevelId: null }), siteId),
+        withSite(toDiveWrite(request, { id: participationId, certificationLevelId: null }), siteId),
       );
       if (accepted !== null) {
         await acceptShareIn(manager, accepted.id, request.event.id);
@@ -137,9 +139,22 @@ export class DiveWriteService {
     });
   }
 
+  /**
+   * `DELETE /api/dives/:id` (D-43): tombstones a dive of the diver and withdraws its pending
+   * proposals, in one transaction (`DivesService.deleteDive`). Idempotent: a dive already deleted
+   * answers the same, without writing.
+   *
+   * @throws {NotFoundException} when the dive is absent or another diver's (same 404).
+   */
+  async delete(diverId: DiverId, id: string): Promise<void> {
+    if (!(await this.dives.deleteDive(diverId, id))) {
+      throw diveNotFound();
+    }
+  }
+
   private async writeContacts(
     manager: EntityManager,
-    diverId: string,
+    diverId: DiverId,
     request: DiveWriteRequest,
   ): Promise<void> {
     if (request.site.isNew) {
@@ -166,7 +181,7 @@ export class DiveWriteService {
    */
   private async createSite(
     manager: EntityManager,
-    diverId: string,
+    diverId: DiverId,
     site: DiveWriteSite,
   ): Promise<void> {
     const existing = await manager.findOneBy(DiveSite, { id: site.id });
@@ -192,7 +207,7 @@ export class DiveWriteService {
         accessNotes: null,
         createdVia: 'quick',
         baseUpdatedAt: null,
-        deletedAt: null,
+        deleted: false,
       },
       new Date(),
     );
@@ -208,7 +223,7 @@ export class DiveWriteService {
    */
   private async createBuddy(
     manager: EntityManager,
-    diverId: string,
+    diverId: DiverId,
     buddy: DiveWriteBuddy,
   ): Promise<void> {
     const existing = await manager.findOneBy(Buddy, { id: buddy.id });
@@ -227,7 +242,7 @@ export class DiveWriteService {
         certificationLevelId:
           buddy.levelCode === null ? null : await levelIdOf(manager, buddy.levelCode),
         baseUpdatedAt: null,
-        deletedAt: null,
+        deleted: false,
       },
       new Date(),
     );
@@ -242,7 +257,7 @@ export class DiveWriteService {
    */
   private async updateBuddyLevel(
     manager: EntityManager,
-    diverId: string,
+    diverId: DiverId,
     buddy: DiveWriteBuddy,
   ): Promise<void> {
     if (buddy.levelCode === null) {
@@ -272,8 +287,10 @@ export class DiveWriteService {
         firstName: current.firstName,
         lastName: current.lastName,
         certificationLevelId,
-        baseUpdatedAt: current.updatedAt,
-        deletedAt: current.deletedAt,
+        // The locked row's own state: a contact already deleted stays so, with its instant (D-42).
+        // Never a live write onto a tombstone, so no stale restore check reads the base: none sent.
+        baseUpdatedAt: null,
+        deleted: current.deletedAt !== null,
       },
       new Date(),
     );
@@ -285,7 +302,7 @@ export class DiveWriteService {
    */
   private async writeDive(
     manager: EntityManager,
-    diverId: string,
+    diverId: DiverId,
     write: DiveWrite,
   ): Promise<void> {
     const result = await this.dives.upsertDiveIn(manager, diverId, write, new Date());
@@ -302,7 +319,7 @@ export class DiveWriteService {
  */
 function resolveSiteFirst(
   manager: EntityManager,
-  diverId: string,
+  diverId: DiverId,
   request: DiveWriteRequest,
 ): Promise<string> {
   return resolveMergedSiteIn(manager, diverId, request.event.siteId);

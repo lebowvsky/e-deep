@@ -1,5 +1,12 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { DataSource } from 'typeorm';
+import type { DataSource, EntityTarget, ObjectLiteral } from 'typeorm';
+import { asDiverId, type DiverId } from '../../../src/common/auth/diver-id';
+import { readUpdatedAtIn } from '../../../src/common/database/sync-instant-sql';
+import {
+  syncInstantMicros,
+  toSyncInstant,
+  type SyncInstant,
+} from '../../../src/common/sync/sync-instant';
 import type { SyncSettings } from '../../../src/common/sync/sync-settings';
 import { Account } from '../../../src/modules/accounts/account.entity';
 import { AuthEvent } from '../../../src/modules/auth/auth-event.entity';
@@ -37,12 +44,36 @@ export const SYNC_SETTINGS_90_DAYS: SyncSettings = { purgeHorizonDays: 90 };
 /** A last pull that is always within the purge horizon. */
 export const recentPull = (): Date => new Date();
 
+/**
+ * `date` as a `SyncInstant`, its microseconds at zero: for a base that only has to be well before or
+ * after a row. A base meant to be a row's own `updated_at` is read by `Fixtures.updatedAt`.
+ */
+export function syncInstantAt(date: Date): SyncInstant {
+  return toSyncInstant(date.toISOString().replace(/Z$/, '000Z'));
+}
+
+/** `instant` moved by `micros` microseconds (after the epoch only): a base just before a row's own. */
+export function shiftSyncInstant(instant: SyncInstant, micros: bigint): SyncInstant {
+  const shifted = syncInstantMicros(instant) + micros;
+  const milliseconds = new Date(Number(shifted / 1_000n)).toISOString();
+  const microsecondDigits = (shifted % 1_000n).toString().padStart(3, '0');
+  return toSyncInstant(milliseconds.replace(/Z$/, `${microsecondDigits}Z`));
+}
+
+/** A diver of the fixtures: its id is branded, as the services take it from the session. */
+export type FixtureDiver = CompleteDiver & { id: DiverId };
+
 /** Rows inserted directly (bypassing the services) to test the schema itself. */
 export class Fixtures {
   constructor(private readonly dataSource: DataSource) {}
 
   private get manager() {
     return this.dataSource.manager;
+  }
+
+  /** The row's `updated_at` at the microsecond, as the pull serves it: the base of a next write. */
+  updatedAt(target: EntityTarget<ObjectLiteral>, id: string): Promise<SyncInstant> {
+    return readUpdatedAtIn(this.manager, target, id);
   }
 
   async levelId(code = 'N1', agency = 'FFESSM'): Promise<string> {
@@ -63,7 +94,7 @@ export class Fixtures {
   }
 
   /** A diver past onboarding (D36): with a level. */
-  async diver(values: Partial<CompleteDiver> = {}): Promise<CompleteDiver> {
+  async diver(values: Partial<CompleteDiver> = {}): Promise<FixtureDiver> {
     const id = randomUUID();
     await this.manager.insert(Diver, {
       id,
@@ -75,7 +106,7 @@ export class Fixtures {
     });
     const diver = await this.manager.findOneByOrFail(Diver, { id });
     assertCompleteDiver(diver);
-    return diver;
+    return Object.assign(diver, { id: asDiverId(diver.id) });
   }
 
   /** A diver right after the minimal sign-up (D36): no last name, no level. */
@@ -273,7 +304,7 @@ export function siteWrite(values: Partial<DiveSiteWrite> = {}): DiveSiteWrite {
     accessNotes: null,
     createdVia: 'full',
     baseUpdatedAt: null,
-    deletedAt: null,
+    deleted: false,
     ...values,
   };
 }
@@ -285,7 +316,7 @@ export function buddyWrite(values: Partial<BuddyWrite> = {}): BuddyWrite {
     lastName: 'Bernard',
     certificationLevelId: null,
     baseUpdatedAt: null,
-    deletedAt: null,
+    deleted: false,
     ...values,
   };
 }
@@ -307,7 +338,7 @@ export function diveWrite(
       utcOffsetMinutes: 120,
       ...NO_EVENT_CONDITIONS,
       baseUpdatedAt: null,
-      deletedAt: null,
+      deleted: false,
       ...values.event,
     },
     participation: {
@@ -322,7 +353,7 @@ export function diveWrite(
       notes: null,
       ...NO_PARTICIPATION_DETAIL,
       baseUpdatedAt: null,
-      deletedAt: null,
+      deleted: false,
       ...values.participation,
     },
     buddyIds: values.buddyIds ?? [],

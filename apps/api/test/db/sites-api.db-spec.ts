@@ -23,6 +23,7 @@ import {
   Fixtures,
   recentPull,
   siteWrite,
+  syncInstantAt,
   SYNC_SETTINGS_90_DAYS,
 } from './support/fixtures';
 import { updatedAtOf } from './support/sql';
@@ -482,7 +483,7 @@ describe('DiveSitesService: online API (D-33)', () => {
 
       const restore = await sites.upsert(
         diver.id,
-        siteWrite({ id: merged.id, baseUpdatedAt: new Date(Date.now() + 60_000) }),
+        siteWrite({ id: merged.id, baseUpdatedAt: syncInstantAt(new Date(Date.now() + 60_000)) }),
         recentPull(),
       );
 
@@ -512,9 +513,9 @@ describe('DiveSitesService: online API (D-33)', () => {
       const source = await fixtures.site(diver.id);
       await sites.merge(asDiverId(diver.id), source.id, target.id);
 
-      const page = await sites.pull(diver.id, null);
+      const page = await sites.pullIn(dataSource.manager, diver.id, null);
 
-      expect(page.items.find((item) => item.id === source.id)).toMatchObject({
+      expect(page.items.find(({ value }) => value.id === source.id)?.value).toMatchObject({
         mergedIntoId: target.id,
       });
     });

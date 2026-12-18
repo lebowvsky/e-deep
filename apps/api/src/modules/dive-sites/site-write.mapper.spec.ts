@@ -11,7 +11,7 @@ describe('toDiveSiteWrite', () => {
       ...fields,
       createdVia: 'quick',
       baseUpdatedAt: null,
-      deletedAt: null,
+      deleted: false,
     });
   });
 });
@@ -23,6 +23,7 @@ describe('isSameSiteWrite', () => {
     ...write,
     ownerId: 'diver-1',
     mergedIntoId: null,
+    deletedAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   } as DiveSite;

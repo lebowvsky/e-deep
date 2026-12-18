@@ -6,6 +6,7 @@ import {
 } from './domain-error-http';
 import {
   BuddyLinkConflictError,
+  ClientOutdatedError,
   ConsentRequiredError,
   DomainValidationError,
   DuplicateObservationError,
@@ -39,6 +40,7 @@ describe('toDomainErrorResponse', () => {
     [new BuddyLinkConflictError(), 409],
     [new SiteInUseError(), 409],
     [new FullSyncRequiredError(), 409],
+    [new ClientOutdatedError(), 409],
     [new InvalidReferenceError(), 422],
     [new InactiveCertificationLevelError(), 422],
     [new MergeIntoSelfError(), 422],
@@ -60,7 +62,7 @@ describe('toDomainErrorResponse', () => {
   });
 
   it('maps every code', () => {
-    expect(Object.keys(DOMAIN_ERROR_STATUS)).toHaveLength(24);
+    expect(Object.keys(DOMAIN_ERROR_STATUS)).toHaveLength(25);
   });
 
   it('keeps the retry delay out of the body, rounded up to a whole second', () => {

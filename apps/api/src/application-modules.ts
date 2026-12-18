@@ -1,5 +1,5 @@
 import { AccessControlModule } from './common/auth/access-control.module';
-import { SyncModule } from './common/sync/sync.module';
+import { SyncSettingsModule } from './common/sync/sync-settings.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { AuthHttpModule } from './modules/auth/auth-http.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -14,6 +14,7 @@ import { DiversModule } from './modules/divers/divers.module';
 import { DivesModule } from './modules/dives/dives.module';
 import { HealthModule } from './modules/health/health.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { SyncModule } from './modules/sync/sync.module';
 
 /**
  * Every module of the application but the infrastructure (`ConfigModule.forRoot`, which reads and
@@ -22,7 +23,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
  * added to any of them is inventoried.
  */
 export const APPLICATION_MODULES = [
-  SyncModule,
+  SyncSettingsModule,
   HealthModule,
   CertificationLevelsModule,
   DiversModule,
@@ -37,6 +38,7 @@ export const APPLICATION_MODULES = [
   AuthModule,
   AuthHttpModule,
   ConsentsModule,
+  SyncModule,
   // The global guards (`APP_GUARD`): `OriginGuard`, `JsonBodyGuard`, then `SessionGuard`.
   AccessControlModule,
 ];

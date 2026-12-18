@@ -22,6 +22,7 @@ import { Diver } from '../../src/modules/divers/diver.entity';
 import { DiveLogService } from '../../src/modules/dives/dive-log.service';
 import { DiveWriteService } from '../../src/modules/dives/dive-write.service';
 import { DivesService } from '../../src/modules/dives/dives.service';
+import { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { diveWriteRequest } from '../support/dive-write-request';
 import {
   diveWrite,
@@ -29,6 +30,7 @@ import {
   recentPull,
   SYNC_SETTINGS_90_DAYS,
   buddyWrite,
+  syncInstantAt,
 } from './support/fixtures';
 import { selectRows } from './support/sql';
 import { createTestDataSource, resetDatabase } from './support/test-database';
@@ -48,6 +50,7 @@ describe('dive proposals (db)', () => {
   let shares: SharesService;
   let connections: ConnectionsService;
   let blocks: BlocksService;
+  let notifications: NotificationsService;
 
   beforeAll(async () => {
     dataSource = await createTestDataSource().initialize();
@@ -72,6 +75,7 @@ describe('dive proposals (db)', () => {
       buddies,
     );
     blocks = new BlocksService(dataSource, connections);
+    notifications = new NotificationsService(dataSource);
   });
 
   afterAll(async () => {
@@ -286,6 +290,44 @@ describe('dive proposals (db)', () => {
       );
     });
 
+    it('DELETE of a dive withdraws its pending proposals only; the recipient’s count drops (D85)', async () => {
+      const [waiting, accepting, declining] = [
+        await fixtures.diver(),
+        await fixtures.diver(),
+        await fixtures.diver(),
+      ];
+      const { sender, site, contacts } = await senderWithTeam([waiting, accepting, declining]);
+      for (const recipient of [waiting, accepting, declining]) {
+        await fixtures.connection(sender.id, recipient.id);
+      }
+      const source = await record(sender.id, site.id, contacts);
+      await shares.decline(declining.id, (await shareOf(source.event.id, declining.id)).id);
+      await writes.create(
+        asDiverId(accepting.id),
+        acceptance(await shareOf(source.event.id, accepting.id), sender.id),
+      );
+      const accepted = await shareOf(source.event.id, accepting.id);
+      const declined = await shareOf(source.event.id, declining.id);
+      await expect(notifications.count(waiting.id)).resolves.toMatchObject({ proposals: 1 });
+
+      await writes.delete(asDiverId(sender.id), source.event.id);
+
+      expect(await sharesOf(source.event.id)).toEqual(
+        [
+          { recipient_id: accepting.id, status: 'accepted' },
+          { recipient_id: declining.id, status: 'declined' },
+        ].sort((left, right) => left.recipient_id.localeCompare(right.recipient_id)),
+      );
+      // Kept as they were, to the instant of their answer.
+      expect(await shareOf(source.event.id, accepting.id)).toEqual(accepted);
+      expect(await shareOf(source.event.id, declining.id)).toEqual(declined);
+      await expect(notifications.count(waiting.id)).resolves.toMatchObject({ proposals: 0 });
+      // The accepted dive of the recipient is its own: it stays.
+      await expect(diveLog.findAll(asDiverId(accepting.id))).resolves.toMatchObject({
+        dives: [expect.anything()],
+      });
+    });
+
     it('creates nothing for a write rejected as stale (D-12 a)', async () => {
       const recipient = await fixtures.diver();
       const { sender, site, contacts } = await senderWithTeam([recipient]);
@@ -298,10 +340,10 @@ describe('dive proposals (db)', () => {
         sender.id,
         {
           ...write,
-          event: { ...write.event, baseUpdatedAt: new Date(Date.now() - 3_600_000) },
+          event: { ...write.event, baseUpdatedAt: syncInstantAt(new Date(Date.now() - 3_600_000)) },
           participation: {
             ...write.participation,
-            baseUpdatedAt: new Date(Date.now() - 3_600_000),
+            baseUpdatedAt: syncInstantAt(new Date(Date.now() - 3_600_000)),
           },
           buddyIds: contacts.map((contact) => contact.id),
         },
@@ -849,12 +891,20 @@ describe('dive proposals (db)', () => {
 
       const kept = await buddies.upsert(
         owner.id,
-        buddyWrite({ id: contact.id, lastName: 'Renamed', baseUpdatedAt: contact.updatedAt }),
+        buddyWrite({
+          id: contact.id,
+          lastName: 'Renamed',
+          baseUpdatedAt: await fixtures.updatedAt(Buddy, contact.id),
+        }),
         recentPull(),
       );
       const unlinked = await buddies.upsert(
         owner.id,
-        buddyWrite({ id: contact.id, linkedDiverId: null, baseUpdatedAt: new Date() }),
+        buddyWrite({
+          id: contact.id,
+          linkedDiverId: null,
+          baseUpdatedAt: syncInstantAt(new Date()),
+        }),
         recentPull(),
       );
 

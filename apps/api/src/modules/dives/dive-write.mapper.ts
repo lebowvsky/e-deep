@@ -14,25 +14,28 @@ export interface ParticipationIdentity {
  * Turns a validated request into the aggregate `upsertDive` writes: a live dive (the online
  * channel neither deletes nor restores), its team in the order sent. Site and buddies to create are
  * not part of it: they are written before (`DiveWriteService`).
+ *
+ * No `baseUpdatedAt`: the online channel is last write wins (D-25), and the request's one is the
+ * millisecond `updatedAt` of the detail, not a `SyncInstant`. Nothing reads it: the dive is written
+ * absent or live, under lock, so no write of this channel can be a stale restore (D-12 a).
  */
 export function toDiveWrite(
   request: DiveWriteRequest,
   participation: ParticipationIdentity,
 ): DiveWrite {
-  const baseUpdatedAt = request.baseUpdatedAt === null ? null : new Date(request.baseUpdatedAt);
   return {
     event: {
       ...request.event,
       startedAt: new Date(request.event.startedAt),
-      baseUpdatedAt,
-      deletedAt: null,
+      baseUpdatedAt: null,
+      deleted: false,
     },
     participation: {
       ...request.participation,
       id: participation.id,
       certificationLevelId: participation.certificationLevelId,
-      baseUpdatedAt,
-      deletedAt: null,
+      baseUpdatedAt: null,
+      deleted: false,
     },
     buddyIds: request.buddies.map(({ id }) => id),
     observations: request.observations.map(({ label, count }) => ({ label, count })),

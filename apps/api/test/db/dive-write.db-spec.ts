@@ -138,6 +138,24 @@ describe('DiveWriteService', () => {
       expect(creation.saved.updatedAt).toBe(detail.updatedAt);
     });
 
+    it('draws the participation id in UUIDv7 on the server (D-45)', async () => {
+      const { diver, site } = await diverWithSite();
+      const before = Date.now();
+
+      await service.create(asDiverId(diver.id), diveWriteRequest({ event: { siteId: site.id } }));
+
+      const [participation] = await dataSource.manager.find(DiveParticipation, {});
+      // Version nibble 7, RFC 9562 variant (10xx).
+      expect(participation?.id).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+      // Its first 48 bits are the instant it was drawn, in milliseconds (by PostgreSQL's clock:
+      // a minute of slack for a container clock drifting from the host's).
+      const drawnAt = Number.parseInt((participation?.id ?? '').replace(/-/g, '').slice(0, 12), 16);
+      expect(drawnAt).toBeGreaterThanOrEqual(before - 60_000);
+      expect(drawnAt).toBeLessThanOrEqual(Date.now() + 60_000);
+    });
+
     it('rolls everything back when the buddy level is unknown, after the site was created', async () => {
       const { diver } = await diverWithSite();
       const request = requestWithNewContacts({ buddies: [newBuddy({ levelCode: 'MF2' })] });

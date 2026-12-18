@@ -19,6 +19,7 @@ export const DOMAIN_ERROR_STATUS = {
   'buddy-link-conflict': HttpStatus.CONFLICT,
   'site-in-use': HttpStatus.CONFLICT,
   'full-sync-required': HttpStatus.CONFLICT,
+  'client-outdated': HttpStatus.CONFLICT,
   'invalid-reference': HttpStatus.UNPROCESSABLE_ENTITY,
   'inactive-certification-level': HttpStatus.UNPROCESSABLE_ENTITY,
   'merge-into-self': HttpStatus.UNPROCESSABLE_ENTITY,

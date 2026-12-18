@@ -5,6 +5,7 @@ import type {
 } from '@e-deep/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import request from 'supertest';
 import { IdentifierConflictError, InvalidReferenceError } from '../src/common/errors/domain-errors';
 import { configureApp } from '../src/configure-app';
 import { DiveLogService, diveNotFound } from '../src/modules/dives/dive-log.service';
@@ -12,10 +13,13 @@ import { DiveWriteService } from '../src/modules/dives/dive-write.service';
 import { DivesController } from '../src/modules/dives/dives.controller';
 import { diveWriteRequest } from './support/dive-write-request';
 import {
+  DIVER_SESSION,
+  TOKEN,
   WEB_COOKIE,
   accessControlProviders,
   resetAccessControlFakes,
   sameOrigin,
+  sessionFakes,
   signIn,
 } from './support/access-control';
 
@@ -29,7 +33,7 @@ const SAVED: DiveWriteResponse = {
 };
 
 /** The orchestration has its own unit and database tests: here, the HTTP contract only. */
-const diveWriteService = { create: jest.fn(), replace: jest.fn() };
+const diveWriteService = { create: jest.fn(), replace: jest.fn(), delete: jest.fn() };
 /** The session cookie of the request; `undefined`: none. */
 let cookie: string | undefined;
 
@@ -225,6 +229,72 @@ describe('/api/dives writes (e2e)', () => {
 
       expect(response.headers['cache-control']).toBe('no-store');
       expect(diveWriteService.replace).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('DELETE /api/dives/:id', () => {
+    it('deletes the dive of the current diver (204, empty, no-store)', async () => {
+      diveWriteService.delete.mockResolvedValue(undefined);
+
+      const response = await server().delete(`/api/dives/${SAVED.id}`).expect(204);
+
+      expect(response.text).toBe('');
+      expect(response.headers['cache-control']).toBe('no-store');
+      // The owner comes from the guard, never from the request.
+      expect(diveWriteService.delete).toHaveBeenCalledWith(DIVER_ID, SAVED.id);
+    });
+
+    it('answers the generic 404 of the detail, identical for any id', async () => {
+      diveWriteService.delete.mockRejectedValue(diveNotFound());
+
+      const absent = await server().delete(`/api/dives/${SAVED.id}`).expect(404);
+      const other = await server().delete(`/api/dives/${OTHER_ID}`).expect(404);
+
+      expect(absent.body).toStrictEqual({
+        message: 'Dive not found',
+        error: 'Not Found',
+        statusCode: 404,
+      });
+      expect(other.body).toStrictEqual(absent.body);
+      expect(absent.text).not.toContain(SAVED.id);
+      expect(absent.headers['cache-control']).toBe('no-store');
+    });
+
+    it('answers 400 validation-failed for an id that is not a UUID', async () => {
+      const response = await server().delete('/api/dives/abc').expect(400);
+
+      expect(response.body).toStrictEqual({
+        statusCode: 400,
+        code: 'validation-failed',
+        fieldErrors: { id: ['uuid'] },
+      } satisfies ApiValidationErrorResponse);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(diveWriteService.delete).not.toHaveBeenCalled();
+    });
+
+    it('answers 401 without a current diver (no session cookie)', async () => {
+      cookie = undefined;
+
+      const response = await server().delete(`/api/dives/${SAVED.id}`).expect(401);
+
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(diveWriteService.delete).not.toHaveBeenCalled();
+    });
+
+    it('answers 401 to a mobile Bearer: web only, the app deletes through the sync', async () => {
+      sessionFakes.resolve.mockResolvedValue({ ...DIVER_SESSION, audience: 'mobile' });
+
+      // A native client: no cookie, no `Sec-Fetch-Site`.
+      const response = await request(app.getHttpServer())
+        .delete(`/api/dives/${SAVED.id}`)
+        .set('Authorization', `Bearer edm_${TOKEN}`)
+        .expect(401);
+
+      expect(response.body).toStrictEqual({ statusCode: 401, code: 'unauthenticated' });
+      expect(response.headers['cache-control']).toBe('no-store');
+      // Refused on the audience, before any session is looked up (D52).
+      expect(sessionFakes.resolve).not.toHaveBeenCalled();
+      expect(diveWriteService.delete).not.toHaveBeenCalled();
     });
   });
 });

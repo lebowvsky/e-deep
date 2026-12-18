@@ -10,6 +10,7 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, IsNull, type EntityManager } from 'typeorm';
 import { lockIdForTransaction } from '../../common/database/advisory-lock';
 import { upsertOwnedRow } from '../../common/database/owned-upsert';
+import { isStaleRestoreIn } from '../../common/database/sync-instant-sql';
 import { pullPage } from '../../common/database/sync-pull';
 import {
   IdentifierConflictError,
@@ -18,7 +19,7 @@ import {
   SiteInUseError,
 } from '../../common/errors/domain-errors';
 import { canonicalUuids, isSameUuid, normalizeUuid } from '../../common/ids/uuid';
-import { assertWithinPurgeHorizon, isStaleRestore } from '../../common/sync/sync-rules';
+import { assertWithinPurgeHorizon, tombstoneToWrite } from '../../common/sync/sync-rules';
 import { SYNC_SETTINGS, type SyncSettings } from '../../common/sync/sync-settings';
 import type {
   PullPage,
@@ -88,7 +89,7 @@ export class DiveSitesService {
    * @throws {FullSyncRequiredError} | {IdentifierConflictError} | {SiteInUseError}
    */
   upsert(
-    ownerId: string,
+    ownerId: DiverId,
     write: DiveSiteWrite,
     lastPulledAt: Date,
   ): Promise<SyncWriteResult<DiveSite>> {
@@ -100,15 +101,17 @@ export class DiveSitesService {
   /**
    * `upsert` within the caller's transaction (e.g. a dive written with its new site, D-24). A
    * merged site never comes back (RG-36): writing it is rejected like a stale restore (D-12 a).
-   * The origin of an existing site is kept (RG-34).
+   * The origin of an existing site is kept (RG-34). A tombstone is timestamped by the server
+   * (D-42).
    */
   async upsertIn(
     manager: EntityManager,
-    ownerId: string,
+    ownerId: DiverId,
     write: DiveSiteWrite,
     lastPulledAt: Date,
   ): Promise<SyncWriteResult<DiveSite>> {
-    assertWithinPurgeHorizon(lastPulledAt, new Date(), this.settings.purgeHorizonDays);
+    const now = new Date();
+    assertWithinPurgeHorizon(lastPulledAt, now, this.settings.purgeHorizonDays);
 
     const existing = await manager.findOne(DiveSite, {
       where: { id: write.id },
@@ -117,10 +120,14 @@ export class DiveSitesService {
     if (existing !== null && existing.ownerId !== ownerId) {
       throw new IdentifierConflictError();
     }
-    if (existing !== null && (existing.mergedIntoId !== null || isStaleRestore(existing, write))) {
+    if (
+      existing !== null &&
+      (existing.mergedIntoId !== null ||
+        (await isStaleRestoreIn(manager, DiveSite, existing, write)))
+    ) {
       return { status: 'rejected', current: existing };
     }
-    if (write.deletedAt !== null && existing !== null && existing.deletedAt === null) {
+    if (write.deleted && existing !== null && existing.deletedAt === null) {
       await assertSiteUnused(manager, ownerId, write.id);
     }
 
@@ -138,7 +145,7 @@ export class DiveSitesService {
       depthMaxM: write.depthMaxM,
       accessNotes: write.accessNotes,
       createdVia: existing?.createdVia ?? write.createdVia,
-      deletedAt: write.deletedAt,
+      ...tombstoneToWrite(existing, write.deleted, now),
     });
     return {
       status: 'applied',
@@ -164,9 +171,17 @@ export class DiveSitesService {
     });
   }
 
-  /** Sync pull of the owner's sites, tombstones (and their `mergedIntoId`) included. */
-  pull(ownerId: string, cursor: SyncCursor | null, limit?: number): Promise<PullPage<DiveSite>> {
-    const query = this.dataSource.manager
+  /**
+   * Sync pull of the owner's sites, tombstones (and their `mergedIntoId`) included, within the
+   * caller's transaction (one snapshot for every table of a page, D-40).
+   */
+  pullIn(
+    manager: EntityManager,
+    ownerId: DiverId,
+    cursor: SyncCursor | null,
+    limit?: number,
+  ): Promise<PullPage<DiveSite>> {
+    const query = manager
       .createQueryBuilder(DiveSite, 'site')
       .where('site.ownerId = :ownerId', { ownerId });
     return pullPage(query, cursor, limit);
@@ -309,7 +324,7 @@ export class DiveSitesService {
  */
 export async function resolveMergedSiteIn(
   manager: EntityManager,
-  ownerId: string,
+  ownerId: DiverId,
   siteId: string,
 ): Promise<string> {
   let resolved = siteId;
@@ -329,7 +344,7 @@ export async function resolveMergedSiteIn(
 
 async function findLiveSiteForWrite(
   manager: EntityManager,
-  ownerId: string,
+  ownerId: DiverId,
   siteId: string,
 ): Promise<DiveSite | null> {
   return manager.findOne(DiveSite, {
@@ -344,7 +359,7 @@ async function findLiveSiteForWrite(
  */
 async function lockSitesInIdOrder(
   manager: EntityManager,
-  ownerId: string,
+  ownerId: DiverId,
   ids: readonly string[],
 ): Promise<Map<string, DiveSite>> {
   const locked = new Map<string, DiveSite>();
@@ -363,7 +378,7 @@ async function lockSitesInIdOrder(
 /** RG-37: tombstoned events do not count, the purge waits for theirs (D-12 c). */
 async function assertSiteUnused(
   manager: EntityManager,
-  ownerId: string,
+  ownerId: DiverId,
   siteId: string,
 ): Promise<void> {
   const used = await manager.exists(DiveEvent, {
