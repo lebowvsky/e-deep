@@ -8,6 +8,24 @@ import tseslint from 'typescript-eslint';
 /** Front-end apps (React + Vite). */
 const FRONT_FILES = ['apps/web/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}'];
 
+/** React Native belongs to apps/mobile only (D58). */
+const REACT_NATIVE_OUTSIDE_MOBILE = {
+  group: ['react-native', 'react-native/*', 'expo', 'expo-*', '@expo/*'],
+  message: 'React Native and Expo are only allowed in apps/mobile (D58).',
+};
+
+/** D58: no style object written in the JSX (style, contentContainerStyle…): use StyleSheet.create. */
+const INLINE_STYLE = {
+  selector: 'JSXAttribute[name.name=/[sS]tyle$/] ObjectExpression',
+  message: 'No inline style object: use StyleSheet.create with the theme (D58).',
+};
+
+/** D58: colors come from the theme (src/theme/), never written in a component. */
+const COLOR_LITERAL = {
+  selector: 'Literal[value=/^(#[0-9a-fA-F]{3,8}|rgba?\\(|hsla?\\()/]',
+  message: 'No color literal outside src/theme/: use the theme (D58).',
+};
+
 export default defineConfig([
   globalIgnores([
     '**/node_modules/',
@@ -132,7 +150,8 @@ export default defineConfig([
     },
   },
 
-  // Tailwind is allowed in apps/admin only (required by shadcn/ui).
+  // Tailwind is allowed in apps/admin only (required by shadcn/ui); React Native in apps/mobile only
+  // (D58).
   {
     files: ['apps/web/**/*.{ts,tsx}', 'packages/**/*.ts'],
     rules: {
@@ -144,9 +163,69 @@ export default defineConfig([
               group: ['tailwindcss', 'tailwindcss/*', '@tailwindcss/*'],
               message: 'Tailwind is only allowed in apps/admin.',
             },
+            REACT_NATIVE_OUTSIDE_MOBILE,
           ],
         },
       ],
+    },
+  },
+  {
+    files: ['apps/admin/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [REACT_NATIVE_OUTSIDE_MOBILE] }],
+    },
+  },
+
+  // apps/mobile (D56, D57, D58): StyleSheet with values from @e-deep/design-tokens, no web styling,
+  // no unencrypted storage, no network detection, no console (§9).
+  {
+    files: ['apps/mobile/**/*.{ts,tsx}'],
+    extends: [reactHooks.configs.flat.recommended],
+    rules: {
+      'no-console': 'error',
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['react-dom', 'react-dom/*'],
+              message: 'apps/mobile renders React Native, never the DOM (D58).',
+            },
+            {
+              group: ['*.scss', '*.sass', '*.css'],
+              message: 'apps/mobile styles with StyleSheet and the theme (D58).',
+            },
+            {
+              group: ['tailwindcss', 'tailwindcss/*', '@tailwindcss/*'],
+              message: 'Tailwind is only allowed in apps/admin.',
+            },
+            {
+              group: ['@react-native-async-storage/*'],
+              message:
+                'No unencrypted storage: data lives in the SQLCipher database, secrets in SecureStore (D57).',
+            },
+            {
+              group: ['@react-native-community/netinfo', 'expo-network'],
+              message:
+                'No network detection: sync runs on foreground, after a write and on pull-to-refresh (D56).',
+            },
+            {
+              group: ['zod'],
+              message: 'Responses are checked by the guards of @e-deep/client.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': ['error', INLINE_STYLE, COLOR_LITERAL],
+    },
+  },
+  // The theme converts the design tokens: the only place where a color literal may appear. The app
+  // config too: Expo evaluates it on its own and it cannot import @e-deep/design-tokens, so its few
+  // colors are copied from the tokens there.
+  {
+    files: ['apps/mobile/src/theme/**/*.{ts,tsx}', 'apps/mobile/app.config.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', INLINE_STYLE],
     },
   },
 
@@ -192,6 +271,7 @@ export default defineConfig([
               message:
                 'The front packages hold no React code: hooks and components stay in each app.',
             },
+            REACT_NATIVE_OUTSIDE_MOBILE,
             {
               group: ['@tanstack/*', 'react-router', 'react-router/*'],
               message:
@@ -240,6 +320,7 @@ export default defineConfig([
               ],
               message: 'The API does not import the front packages (D47).',
             },
+            REACT_NATIVE_OUTSIDE_MOBILE,
           ],
         },
       ],

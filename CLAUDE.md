@@ -16,6 +16,7 @@ pnpm migration:run                  # migrations API (build puis CLI TypeORM)
 pnpm db:seed                        # données fictives de dev (vide puis remplit le carnet ; base locale seulement)
 pnpm dev                            # api :3000, web :5173, admin :5174
 pnpm dev:api | dev:web | dev:admin
+pnpm --filter @e-deep/mobile run ios|android   # dev build de l'app mobile (apps/mobile/CLAUDE.md)
 
 pnpm lint && pnpm typecheck && pnpm test && pnpm build   # à lancer avant chaque commit
 pnpm --filter web run check:public-bundle   # + avant chaque commit web : `/` n'embarque pas l'app connectée
@@ -38,6 +39,9 @@ jetable et le build des images Docker. Actions épinglées par SHA, mises à jou
 - Pas de `any`. `@e-deep/shared` = types seulement, importés avec `import type`.
 - `synchronize: false` toujours ; le schéma ne change que par migrations ; entités en `*.entity.ts`.
 - Tailwind **uniquement** dans `apps/admin` ; `apps/web` = SCSS modules, `@use` jamais `@import`.
+- `StyleSheet` **uniquement** dans `apps/mobile` (D58, ARCHITECTURE §5) : valeurs de
+  `@e-deep/design-tokens` via `src/theme/`, aucune valeur en dur ni `style={{…}}` ;
+  `react-native` interdit hors `apps/mobile`, SCSS, Tailwind et `react-dom` interdits dedans.
 - Tokens édités **uniquement** dans `packages/design-tokens/src/tokens.ts`
   (`@e-deep/design-tokens`, partagé avec le mobile, D50) puis `pnpm --filter web run tokens` ;
   aucune valeur en dur dans les `*.module.scss` de `apps/web`.

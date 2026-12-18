@@ -1,0 +1,85 @@
+# apps/mobile — guide agent
+
+App compagnon iOS et Android du carnet E-Deep (`@e-deep/mobile`) : Expo SDK 58 en CNG, React Native
+0.88, Expo Router, TypeScript strict. Lire d'abord le `CLAUDE.md` racine et **`ARCHITECTURE.md`**
+(§4, §5 « exception `StyleSheet` », §9, D56 à D60, D87, D88, D90) ; le plan est
+`docs/plans/mobile-app.md`. En cas de conflit entre une skill (ou l'agent `react-native-developer`)
+et ces documents : le dépôt gagne, s'arrêter et signaler.
+
+## Règles du dépôt (elles priment sur les habitudes de la skill)
+
+1. **Un seul thème, sombre** (D17) : `userInterfaceStyle: 'dark'`, jamais `useColorScheme`. Polices
+   système (D50).
+2. **Aucun persister TanStack** : la vérité locale est la base SQLCipher (D56, D57) ; jamais
+   AsyncStorage.
+3. **Aucune détection réseau** (ni NetInfo ni expo-network) : `focusManager` branché sur `AppState`
+   seulement ; la sync part au premier plan, après chaque écriture locale et au tirer-pour-rafraîchir.
+4. **Validation par les guards de `@e-deep/client`** (`/guards`, `/contracts`), jamais zod.
+5. **`src/theme/` ne fait que convertir `@e-deep/design-tokens`** : une valeur absente s'ajoute dans
+   `packages/design-tokens/src/tokens.ts` (validation du porteur), jamais en dur dans l'app.
+6. **Routes dans `src/app/`** (D56), fichiers minces : l'écran vit dans `src/features/<domaine>/`.
+   Tout fichier de `src/app/` devient une route : aucun test ni utilitaire dedans.
+7. **Pas de Maestro ni de Detox en V1** : Jest 30 + `jest-expo` + RNTL, `*.test.ts(x)` à côté du code.
+8. **Ne jamais deviner un visuel** : lire `apps/mobile/design/` (maquettes de la phase D) ; sans
+   maquette, demander.
+9. **Le protocole de sync vit dans `packages/client`** (Vitest) : l'app ne fait que l'adaptateur
+   `LocalStore` (expo-sqlite) et l'orchestration.
+10. **Ne jamais toucher `apps/web` ni `apps/admin`** : un besoin côté web passe par une autre PR.
+
+## Code
+
+- Pas de `any`, pas de `@ts-ignore`, pas de `as` de confort ; exports nommés (seul `export default` :
+  les fichiers de route, imposé par Expo Router). Alias `@/` → `src/`. `@e-deep/shared` en
+  `import type` seulement.
+- Styles : `StyleSheet.create` et valeurs de `@/theme/theme` (`theme`, `textVariant`) ; aucun
+  `style={{…}}`, aucun littéral de couleur hors `src/theme/` et `app.config.ts` (ESLint, D58).
+  ESLint n'attrape que l'hexadécimal, `rgb()` et `hsl()` : couleurs nommées, tailles et
+  espacements en dur sont refusés en revue.
+- Aucun `console.*`, aucune donnée personnelle ou de santé dans un log ni un message d'erreur (§9).
+- Dates : formateurs de `@e-deep/client/format` ; une date et une heure viennent de **deux**
+  `Intl.DateTimeFormat`, jamais d'un seul : la jointure diffère entre Hermes sur iOS (« à ») et
+  Node ou Chrome (« , ») (constat de `/_dev/intl`, M0).
+- Accessibilité : rôle, nom et état sur chaque élément interactif, cibles ≥ 44 pt / 48 dp
+  (`theme.hitTarget`), `allowFontScaling` laissé actif, cartes regroupées, ordre de lecture = ordre
+  visuel.
+- Code et commentaires en anglais ; texte vu par l'utilisateur en français.
+- Écran de développement : `src/app/_dev/` ; son implémentation se charge sous `if (__DEV__)` (ou
+  `__DEV__ ? … : null`) pour être absente des builds de release, et la route refuse toute variante
+  autre que `development`.
+
+## Variantes (D88)
+
+`APP_VARIANT` = `development` | `preview` | `production` ; absente ou inconnue = `production`.
+`app.config.ts` la pose dans `extra.variant`, lue par `appVariant()` (`src/shared/config/variant.ts`).
+`development` : identifiant `.dev`, API du poste en http (`.env.local`, copie de `.env.example`).
+`preview` et `production` : HTTPS seulement. Trafic en clair : sur iOS, exception ATS de la seule
+variante `development` ; sur Android, autorisé par le seul build debug. `eas.json` n'a pas de profil
+`development` : un dev build se fait par `expo run`. Aucun secret dans `EXPO_PUBLIC_*` ni dans le
+bundle.
+
+## Interdits sans validation explicite du porteur
+
+- `eas build`, `eas submit`, `eas update` : jamais lancés par un agent (D87) ; donner la commande.
+- Ajouter, retirer ou monter une dépendance ; modifier `app.config.ts`, `eas.json`,
+  `metro.config.js`, `jest.config.js`, `tsconfig.json`, `eslint.config.js`, `pnpm-workspace.yaml`,
+  la CI ; ajouter une permission.
+- **CNG** : `ios/` et `android/` sont générés, ignorés par git, jamais commités ni retouchés.
+
+## Commandes (depuis la racine)
+
+```bash
+pnpm --filter @e-deep/mobile run start      # Metro (variante development)
+pnpm --filter @e-deep/mobile run ios        # dev build iOS (npx expo run:ios)
+pnpm --filter @e-deep/mobile run android    # dev build Android
+pnpm --filter @e-deep/mobile run lint
+pnpm --filter @e-deep/mobile run typecheck
+pnpm --filter @e-deep/mobile run test
+pnpm --filter @e-deep/mobile run export     # bundles de release iOS et Android (dist/, ignoré)
+cd apps/mobile && npx expo-doctor           # après tout changement de dépendance validé
+```
+
+## Restitution de chaque changement
+
+Dire **« nouveau build natif nécessaire : oui / non »** et pourquoi : dépendance native, permission,
+`app.config.ts`, config plugin, SDK, icône ou scheme = oui ; TS, styles et images seuls = non.
+Lister les vérifications restantes sur appareil (iOS, Android, VoiceOver, TalkBack).
