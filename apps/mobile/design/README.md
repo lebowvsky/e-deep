@@ -170,18 +170,18 @@ qui diffère (§ 2) ; « 200 % » vaut pour la capture iOS.
 
 ### 3x · Formulaire et suppression (M2)
 
-| #   | Écran                    | États                                                                                          | Android             | 200 % | Spec | Captures |
-| --- | ------------------------ | ---------------------------------------------------------------------------------------------- | ------------------- | ----- | ---- | -------- |
-| 30  | Nouvelle plongée         | vide (n° prérempli, date du jour), « L'essentiel » ouvert, sections 2 à 6 repliées avec résumé | en-tête de modale   | oui   |      |          |
-| 31  | Saisie                   | champ numérique actif, pavé décimal, barre au-dessus du clavier                                | clavier             | non   |      |          |
-| 32  | Choix du site            | recherche, surlignage, nombre de plongées, « Créer le site « … » »                             | sheet               | non   |      |          |
-| 33  | Création express de site | nom, région, type ; « Position à préciser »                                                    | clavier             | non   |      |          |
-| 34  | Palanquée                | binômes existants ou ajout par nom, rôles                                                      | sheet               | non   |      |          |
-| 35  | Date et heures           | contenu des sélecteurs système ; durée liée aux heures                                         | sélecteurs Material | non   |      |          |
-| 36  | Erreurs                  | résumé + champs en erreur ; erreurs renvoyées par le serveur                                   | —                   | oui   |      |          |
-| 37  | Avertissements           | profondeur au-delà du niveau, n° en double (non bloquants)                                     | —                   | non   |      |          |
-| 38  | Modifier et quitter      | mode Modifier ; « Abandonner les modifications ? » ; toast « En attente de synchronisation »   | —                   | non   |      |          |
-| 39  | Suppression              | confirmation destructive ; retour au carnet + toast                                            | —                   | non   |      |          |
+| #   | Écran                    | États                                                                                        | Android             | 200 % | Spec                              | Captures                                                                                        |
+| --- | ------------------------ | -------------------------------------------------------------------------------------------- | ------------------- | ----- | --------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 30  | Nouvelle plongée         | vide (n° calculé, date du jour), « L'essentiel » ouvert, sections 2 à 6 repliées avec résumé | en-tête de modale   | oui   | [formulaire](pages/formulaire.md) | `30-dive-form-android`, `30-dive-form-ios`, `30-dive-form-ios-200`, `30-dive-form-sections-ios` |
+| 31  | Saisie                   | champ numérique actif, pavé décimal, barre au-dessus du clavier                              | clavier             | non   | [formulaire](pages/formulaire.md) | `31-dive-form-keyboard-android`, `31-dive-form-keyboard-ios`                                    |
+| 32  | Choix du site            | recherche, surlignage, nombre de plongées, « Créer le site « … » »                           | sheet               | non   | [formulaire](pages/formulaire.md) | `32-site-picker-android`, `32-site-picker-ios`                                                  |
+| 33  | Création express de site | nom, région, type ; « Position à préciser »                                                  | clavier             | non   | [formulaire](pages/formulaire.md) | `33-site-quick-create-android`, `33-site-quick-create-ios`                                      |
+| 34  | Palanquée                | binômes existants ou ajout par nom, rôles                                                    | sheet               | non   | [formulaire](pages/formulaire.md) | `34-team-picker-android`, `34-team-picker-ios`                                                  |
+| 35  | Date et heures           | contenu des sélecteurs système ; durée liée aux heures                                       | sélecteurs Material | non   | [formulaire](pages/formulaire.md) | `35-dive-form-datetime-android`, `35-dive-form-datetime-ios`                                    |
+| 36  | Erreurs                  | résumé + champs en erreur ; erreurs renvoyées par le serveur                                 | —                   | oui   | [formulaire](pages/formulaire.md) | `36-dive-form-errors-ios`, `36-dive-form-errors-ios-200`, `36-dive-form-server-errors-ios`      |
+| 37  | Avertissements           | profondeur au-delà du niveau (non bloquant) ; pas de n° en double (§ 9)                      | —                   | non   | [formulaire](pages/formulaire.md) | `37-dive-form-warnings-ios`                                                                     |
+| 38  | Modifier et quitter      | mode Modifier ; « Abandonner les modifications ? » ; toast « En attente de synchronisation » | —                   | non   | [formulaire](pages/formulaire.md) | `38-dive-form-discard-ios`, `38-dive-form-edit-ios`, `38-dive-saved-toast-ios`                  |
+| 39  | Suppression              | confirmation destructive ; retour au carnet + toast                                          | —                   | non   | [formulaire](pages/formulaire.md) | `39-dive-delete-ios`, `39-dive-deleted-ios`                                                     |
 
 ### 6x · Synchronisation et conflits (M3)
 
@@ -262,3 +262,16 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   `20-dive-detail-ios-200` et `21-dive-detail-partial-ios` déroulent tout le contenu ; à l'écran, la
   liste défile sous la barre d'onglets.
 - **S2, tokens proposés** : [`pages/carnet-detail.md`](pages/carnet-detail.md) § 1, avec ceux de S1.
+- **S3, numéro de plongée (30, 37)** : calculé selon la date (D26), donc en lecture seule avec « Calculé
+  selon la date ». L'avertissement « Le n° 127 existe déjà » du brief n'est pas dessiné.
+- **S3, « Paliers respectés » (30)** : absent du brief, ajouté dans « Déroulé » car le modèle le requiert.
+  À confirmer par le porteur.
+- **S3, paliers de décompression et intervalle de surface (30)** : dessinés, mais non enregistrés par le
+  modèle (D-16, D-17). À trancher avant M2 : les stocker ou les retirer.
+- **S3, refus du serveur (36)** : `422 invalid-reference` ne nomme pas la référence manquante. La capture
+  désigne le membre : l'app doit le retrouver localement, ou l'API le nommer. À trancher avant M2.
+- **S3, action principale** : seule la barre collante est en turquoise ; « Enregistrer » dans l'en-tête
+  reste neutre. La barre collante disparaît quand un clavier ou un sélecteur est ouvert.
+- **S3, captures hautes** : `30-dive-form-ios`, `30-dive-form-ios-200`, `30-dive-form-sections-ios`, les
+  trois `36-*`, `37-dive-form-warnings-ios` et `38-dive-form-edit-ios` déroulent tout le contenu.
+- **S3, tokens proposés** : [`pages/formulaire.md`](pages/formulaire.md) § 1, avec ceux de S1 et S2.

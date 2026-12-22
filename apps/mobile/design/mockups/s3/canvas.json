@@ -1,0 +1,262 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-22T18:28:37Z"
+ },
+ "title": "E-Deep mobile · S3 formulaire et suppression",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "30-dive-form-ios.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 393,
+   "h": 1153,
+   "title": "30-dive-form-ios"
+  },
+  "30-dive-form-sections-ios.dc.html": {
+   "x": 473,
+   "y": 0,
+   "w": 393,
+   "h": 3279,
+   "title": "30-dive-form-sections-ios"
+  },
+  "30-dive-form-ios-200.dc.html": {
+   "x": 946,
+   "y": 0,
+   "w": 393,
+   "h": 2179,
+   "title": "30-dive-form-ios-200"
+  },
+  "30-dive-form-android.dc.html": {
+   "x": 1419,
+   "y": 0,
+   "w": 412,
+   "h": 915,
+   "title": "30-dive-form-android"
+  },
+  "31-dive-form-keyboard-ios.dc.html": {
+   "x": 1911,
+   "y": 0,
+   "w": 393,
+   "h": 852,
+   "title": "31-dive-form-keyboard-ios"
+  },
+  "31-dive-form-keyboard-android.dc.html": {
+   "x": 2384,
+   "y": 0,
+   "w": 412,
+   "h": 915,
+   "title": "31-dive-form-keyboard-android"
+  },
+  "32-site-picker-ios.dc.html": {
+   "x": 0,
+   "y": 3699,
+   "w": 393,
+   "h": 852,
+   "title": "32-site-picker-ios"
+  },
+  "32-site-picker-android.dc.html": {
+   "x": 473,
+   "y": 3699,
+   "w": 412,
+   "h": 915,
+   "title": "32-site-picker-android"
+  },
+  "33-site-quick-create-ios.dc.html": {
+   "x": 965,
+   "y": 3699,
+   "w": 393,
+   "h": 852,
+   "title": "33-site-quick-create-ios"
+  },
+  "33-site-quick-create-android.dc.html": {
+   "x": 1438,
+   "y": 3699,
+   "w": 412,
+   "h": 915,
+   "title": "33-site-quick-create-android"
+  },
+  "34-team-picker-ios.dc.html": {
+   "x": 1930,
+   "y": 3699,
+   "w": 393,
+   "h": 852,
+   "title": "34-team-picker-ios"
+  },
+  "34-team-picker-android.dc.html": {
+   "x": 2403,
+   "y": 3699,
+   "w": 412,
+   "h": 915,
+   "title": "34-team-picker-android"
+  },
+  "35-dive-form-datetime-ios.dc.html": {
+   "x": 0,
+   "y": 5034,
+   "w": 393,
+   "h": 852,
+   "title": "35-dive-form-datetime-ios"
+  },
+  "35-dive-form-datetime-android.dc.html": {
+   "x": 473,
+   "y": 5034,
+   "w": 412,
+   "h": 915,
+   "title": "35-dive-form-datetime-android"
+  },
+  "36-dive-form-errors-ios.dc.html": {
+   "x": 0,
+   "y": 6369,
+   "w": 393,
+   "h": 2075,
+   "title": "36-dive-form-errors-ios"
+  },
+  "36-dive-form-errors-ios-200.dc.html": {
+   "x": 473,
+   "y": 6369,
+   "w": 393,
+   "h": 4165,
+   "title": "36-dive-form-errors-ios-200"
+  },
+  "36-dive-form-server-errors-ios.dc.html": {
+   "x": 946,
+   "y": 6369,
+   "w": 393,
+   "h": 1638,
+   "title": "36-dive-form-server-errors-ios"
+  },
+  "37-dive-form-warnings-ios.dc.html": {
+   "x": 1419,
+   "y": 6369,
+   "w": 393,
+   "h": 1215,
+   "title": "37-dive-form-warnings-ios"
+  },
+  "38-dive-form-edit-ios.dc.html": {
+   "x": 0,
+   "y": 10954,
+   "w": 393,
+   "h": 1179,
+   "title": "38-dive-form-edit-ios"
+  },
+  "38-dive-form-discard-ios.dc.html": {
+   "x": 473,
+   "y": 10954,
+   "w": 393,
+   "h": 852,
+   "title": "38-dive-form-discard-ios"
+  },
+  "38-dive-saved-toast-ios.dc.html": {
+   "x": 946,
+   "y": 10954,
+   "w": 393,
+   "h": 852,
+   "title": "38-dive-saved-toast-ios"
+  },
+  "39-dive-delete-ios.dc.html": {
+   "x": 1419,
+   "y": 10954,
+   "w": 393,
+   "h": 852,
+   "title": "39-dive-delete-ios"
+  },
+  "39-dive-deleted-ios.dc.html": {
+   "x": 1892,
+   "y": 10954,
+   "w": 393,
+   "h": 852,
+   "title": "39-dive-deleted-ios"
+  }
+ },
+ "order": [
+  "30-dive-form-ios.dc.html",
+  "30-dive-form-sections-ios.dc.html",
+  "30-dive-form-ios-200.dc.html",
+  "30-dive-form-android.dc.html",
+  "31-dive-form-keyboard-ios.dc.html",
+  "31-dive-form-keyboard-android.dc.html",
+  "32-site-picker-ios.dc.html",
+  "32-site-picker-android.dc.html",
+  "33-site-quick-create-ios.dc.html",
+  "33-site-quick-create-android.dc.html",
+  "34-team-picker-ios.dc.html",
+  "34-team-picker-android.dc.html",
+  "35-dive-form-datetime-ios.dc.html",
+  "35-dive-form-datetime-android.dc.html",
+  "36-dive-form-errors-ios.dc.html",
+  "36-dive-form-errors-ios-200.dc.html",
+  "36-dive-form-server-errors-ios.dc.html",
+  "37-dive-form-warnings-ios.dc.html",
+  "38-dive-form-edit-ios.dc.html",
+  "38-dive-form-discard-ios.dc.html",
+  "38-dive-saved-toast-ios.dc.html",
+  "39-dive-delete-ios.dc.html",
+  "39-dive-deleted-ios.dc.html"
+ ],
+ "notes": {
+  "titre-0": {
+   "x": 0,
+   "y": -240,
+   "text": "Formulaire et saisie",
+   "kind": "title1",
+   "maxW": 2796
+  },
+  "lecture-0": {
+   "x": 2876,
+   "y": 0,
+   "w": 560,
+   "text": "Ordre de lecture, 30-dive-form-ios\n1. « Annuler », bouton\n2. « Nouvelle plongée, numéro 128 », titre (le focus y entre)\n3. « Enregistrer », bouton\n4. « L’essentiel, section 1 sur 6 », titre, puis « les champs marqués d’une étoile sont obligatoires »\n5. « Site, obligatoire, aucun choix », bouton\n6. « Numéro de plongée, 128, calculé selon la date », texte (pas un champ)\n7. « Date, obligatoire, jeudi 9 avril 2026 », bouton\n8. « Immersion, obligatoire, à remplir », puis « Sortie », boutons\n9. « Durée, en minutes, calculée depuis les heures, modifiable », champ\n10. « Profondeur max, en mètres, obligatoire », champ\n11. Sections 2 à 6 : « Déroulé, section 2 sur 6, vide, réduite », bouton, et ainsi de suite\n12. « Enregistrer la plongée », bouton\n13. « Brouillon enregistré sur l’appareil à 10 heures 42 », texte, jamais annoncé tout seul",
+   "fill": "blue",
+   "size": "s"
+  },
+  "titre-1": {
+   "x": 0,
+   "y": 3459,
+   "text": "Site et palanquée",
+   "kind": "title1",
+   "maxW": 2815
+  },
+  "lecture-1": {
+   "x": 2895,
+   "y": 3699,
+   "w": 560,
+   "text": "Ordre de lecture, 32-site-picker-ios\n1. « Choisir un site », titre de la sheet\n2. « Fermer », bouton\n3. « Rechercher, revel », champ, en cours de saisie\n4. « Effacer la recherche », bouton\n5. « 2 sites trouvés » (annoncé après une pause)\n6. « Pointe de la Revellata, Calvi, Corse, 8 plongées », bouton\n7. « Grotte de la Revellata, Calvi, Corse, aucune plongée », bouton\n8. « Créer le site Revel », bouton\n9. Clavier",
+   "fill": "blue",
+   "size": "s"
+  },
+  "titre-2": {
+   "x": 0,
+   "y": 4794,
+   "text": "Date et heures",
+   "kind": "title1",
+   "maxW": 885
+  },
+  "titre-3": {
+   "x": 0,
+   "y": 6129,
+   "text": "Erreurs et avertissements",
+   "kind": "title1",
+   "maxW": 1812
+  },
+  "lecture-3": {
+   "x": 1892,
+   "y": 6369,
+   "w": 560,
+   "text": "Ordre de lecture, 36-dive-form-errors-ios\n1. « 2 champs à corriger », annoncé ; le focus y va\n2. « Sortie », puis « Pression fin », boutons qui mènent au champ\n3. En-tête et formulaire comme `30-dive-form-ios`\n4. « Sortie, 14 heures 12, erreur, la sortie doit être après l’immersion… », bouton\n5. « Équipement et gaz, section 4 sur 6, à corriger, développée », bouton\n6. « Pression fin, 210 bars, erreur, la pression de fin doit être inférieure… », champ",
+   "fill": "blue",
+   "size": "s"
+  },
+  "titre-4": {
+   "x": 0,
+   "y": 10714,
+   "text": "Modifier, quitter, supprimer",
+   "kind": "title1",
+   "maxW": 2285
+  }
+ },
+ "designSystems": []
+}
