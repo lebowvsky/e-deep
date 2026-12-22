@@ -133,14 +133,14 @@
    "x": 0,
    "y": 6423,
    "w": 393,
-   "h": 1068,
+   "h": 964,
    "title": "70-settings-ios"
   },
   "70-settings-android.dc.html": {
    "x": 473,
    "y": 6423,
    "w": 412,
-   "h": 1086,
+   "h": 978,
    "title": "70-settings-android"
   },
   "76-about-ios.dc.html": {
@@ -340,7 +340,7 @@
    "x": 1930,
    "y": 6423,
    "w": 560,
-   "text": "Ordre de lecture, 70-settings-ios\n1. « Réglages », titre\n2. « Compte », titre, puis « Camille Durand, camille.durand@example.com, niveau N2 »\n3. « Synchronisation », titre, puis « À jour, dernière synchronisation il y a 2 minutes, voir le détail », bouton, et « Synchroniser maintenant », bouton\n4. « Appareil », titre, puis « Effacer les données de cet appareil », bouton\n5. « Session », titre, puis « Se déconnecter » et « Déconnecter tous les appareils », boutons\n6. « Zone sensible », titre, puis « Supprimer mon compte », bouton, action destructive\n7. « À propos », titre, puis « Version 1.0.0, build 42 » et « Mentions, attributions et licences », bouton\n8. Onglets, « Réglages » sélectionné",
+   "text": "Ordre de lecture, 70-settings-ios\n1. « Réglages », titre\n2. « Compte », titre, puis « Camille Durand, camille.durand@example.com, niveau N2 »\n3. « Synchronisation », titre, puis « À jour, dernière synchronisation il y a 2 minutes, voir le détail », bouton, et « Synchroniser maintenant », bouton\n4. « Session », titre, puis « Se déconnecter » et « Déconnecter tous les appareils », boutons\n5. « Zone sensible », titre, puis « Supprimer mon compte », bouton, action destructive\n6. « À propos », titre, puis « Version 1.0.0, build 42 » et « Mentions, attributions et licences », bouton\n7. Onglets, « Réglages » sélectionné",
    "fill": "blue",
    "size": "s"
   },

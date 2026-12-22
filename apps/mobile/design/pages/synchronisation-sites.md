@@ -66,7 +66,7 @@ Un état qui change est annoncé sans déplacer le focus. Les marqueurs de la ca
 
 1. « Nouvelle plongée », bouton
 2. « Carnet », titre
-3. « 3 en attente, voir le détail de la synchronisation », bouton
+3. « 3 modifications en attente, 2 bloquées, voir le détail de la synchronisation », bouton
 4. La suite comme `10-dives-ios`
 
 ### `60-sync-running-ios`

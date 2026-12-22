@@ -28,7 +28,7 @@
    "x": 946,
    "y": 0,
    "w": 393,
-   "h": 2179,
+   "h": 2089,
    "title": "30-dive-form-ios-200"
   },
   "30-dive-form-android.dc.html": {
@@ -209,7 +209,7 @@
    "x": 2876,
    "y": 0,
    "w": 560,
-   "text": "Ordre de lecture, 30-dive-form-ios\n1. « Annuler », bouton\n2. « Nouvelle plongée, numéro 128 », titre (le focus y entre)\n3. « Enregistrer », bouton\n4. « L’essentiel, section 1 sur 6 », titre, puis « les champs marqués d’une étoile sont obligatoires »\n5. « Site, obligatoire, aucun choix », bouton\n6. « Numéro de plongée, 128, calculé selon la date », texte (pas un champ)\n7. « Date, obligatoire, jeudi 9 avril 2026 », bouton\n8. « Immersion, obligatoire, à remplir », puis « Sortie », boutons\n9. « Durée, en minutes, calculée depuis les heures, modifiable », champ\n10. « Profondeur max, en mètres, obligatoire », champ\n11. Sections 2 à 6 : « Déroulé, section 2 sur 6, vide, réduite », bouton, et ainsi de suite\n12. « Enregistrer la plongée », bouton\n13. « Brouillon enregistré sur l’appareil à 10 heures 42 », texte, jamais annoncé tout seul",
+   "text": "Ordre de lecture, 30-dive-form-ios\n1. « Annuler », bouton\n2. « Nouvelle plongée, numéro 128 », titre (le focus y entre)\n3. « Enregistrer », bouton\n4. « L’essentiel, section 1 sur 6 », titre, puis « les champs marqués d’une étoile sont obligatoires »\n5. « Site, obligatoire, aucun choix », bouton\n6. « Date, obligatoire, jeudi 9 avril 2026 », bouton\n7. « Numéro 128, calculé selon la date », texte\n8. « Immersion, obligatoire, à remplir », puis « Sortie », boutons\n9. « Durée, en minutes, calculée depuis les heures, modifiable », champ\n10. « Profondeur max, en mètres, obligatoire », champ\n11. Sections 2 à 6 : « Déroulé, section 2 sur 6, vide, réduite », bouton, et ainsi de suite\n12. « Enregistrer la plongée », bouton\n13. « Brouillon enregistré sur l’appareil à 10 heures 42 », texte, jamais annoncé tout seul",
    "fill": "blue",
    "size": "s"
   },
