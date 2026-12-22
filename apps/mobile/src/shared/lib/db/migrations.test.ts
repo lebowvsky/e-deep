@@ -22,10 +22,12 @@ describe('migrateDatabase', () => {
       [
         'buddies',
         'conflict_drafts',
+        'downloaded',
         'events',
         'levels',
         'outbox',
         'participations',
+        'profile',
         'sites',
         'sync_state',
       ].map((name) => ({ name })),

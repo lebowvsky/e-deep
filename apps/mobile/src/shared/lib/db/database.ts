@@ -10,8 +10,10 @@ import {
 } from '@/shared/lib/secureStore/secureStore';
 
 import { excludeFromBackup, isExcludedFromBackup } from '../../../../modules/device-privacy';
+import type { SqlConnection } from './connection';
 import { migrateDatabase } from './migrations';
 import { isNotADatabaseError } from './sqliteError';
+import { endTransactions } from './transaction';
 
 /**
  * `PRAGMA cipher_version` is empty: SQLite runs without SQLCipher and has ignored `PRAGMA key`
@@ -57,8 +59,8 @@ export function databaseBackupStatus(): { directory: string; excludedFromBackup:
 }
 
 /** The SQLCipher version, or `null` when SQLite runs without SQLCipher. */
-export async function readCipherVersion(database: SQLite.SQLiteDatabase): Promise<string | null> {
-  const row: unknown = await database.getFirstAsync('PRAGMA cipher_version');
+export async function readCipherVersion(database: SqlConnection): Promise<string | null> {
+  const row: unknown = await database.getFirstAsync('PRAGMA cipher_version', []);
   if (typeof row !== 'object' || row === null || !('cipher_version' in row)) return null;
   const version = row.cipher_version;
   return typeof version === 'string' && version !== '' ? version : null;
@@ -77,15 +79,41 @@ export function openDiverId(): string | null {
   return current?.diverId ?? null;
 }
 
+/** An opening was asked while the diver's data is being purged. */
+export class DatabasePurgingError extends Error {
+  override readonly name = 'DatabasePurgingError';
+  constructor() {
+    super('The local data is being purged');
+  }
+}
+
+let purging = false;
+
+/**
+ * Runs `purge` with every opening refused until it settles: an opening slipping between the close
+ * and the deletion of the file would write to a deleted database, or create one again with a new
+ * key. An opening already in progress is waited for by `closeDiverDatabase`. For `purgeLocalData`
+ * only, which never runs two purges at once.
+ */
+export async function withOpeningsRefused(purge: () => Promise<void>): Promise<void> {
+  purging = true;
+  try {
+    await purge();
+  } finally {
+    purging = false;
+  }
+}
+
 /**
  * Opens the encrypted database of `diverId`, closing another diver's first, and brings its
  * schema up to date.
- * @throws InvalidDiverIdError, DatabaseNotEncryptedError, DatabaseKeyMismatchError,
- * UnreadableDatabaseResetError, DatabaseTooRecentError, or a SecureStore or SQLite error.
+ * @throws InvalidDiverIdError, DatabasePurgingError, DatabaseNotEncryptedError,
+ * DatabaseKeyMismatchError, UnreadableDatabaseResetError, DatabaseTooRecentError, or a SecureStore or SQLite error.
  */
-export async function openDiverDatabase(diverId: string): Promise<SQLite.SQLiteDatabase> {
+export async function openDiverDatabase(diverId: string): Promise<SqlConnection> {
   // Everything up to the first `await` runs synchronously: a second call sees `current` already set.
   assertDiverId(diverId);
+  if (purging) throw new DatabasePurgingError();
   if (current?.diverId === diverId) return current.database;
 
   const previous = current;
@@ -101,7 +129,7 @@ export async function openDiverDatabase(diverId: string): Promise<SQLite.SQLiteD
   return database;
 }
 
-/** Closes the open database, if any. A database whose opening failed has nothing to close. */
+/** Closes the open database, if any, once its transactions have ended. A database whose opening failed has nothing to close. */
 export async function closeDiverDatabase(): Promise<void> {
   const open = current;
   current = null;
@@ -115,6 +143,7 @@ async function closeQuietly(open: OpenDatabase): Promise<void> {
   } catch {
     return;
   }
+  await endTransactions(database);
   await database.closeAsync();
 }
 

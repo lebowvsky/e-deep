@@ -60,8 +60,22 @@ const VERSION_1 = `
   );
 `;
 
+/**
+ * Version 2: who is signed in, to open the log without the network (never outside this encrypted
+ * database, D56), and whether the log was downloaded whole once. One row each.
+ */
+const VERSION_2 = `
+  CREATE TABLE profile (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    record TEXT NOT NULL
+  );
+  CREATE TABLE downloaded (
+    id INTEGER PRIMARY KEY CHECK (id = 1)
+  );
+`;
+
 /** In order; a script already released is never edited, a change is a new one at the end. */
-const MIGRATIONS: readonly string[] = [VERSION_1];
+const MIGRATIONS: readonly string[] = [VERSION_1, VERSION_2];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 

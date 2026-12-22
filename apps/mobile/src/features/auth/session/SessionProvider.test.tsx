@@ -1,12 +1,15 @@
 // The session at launch and at sign-out, rendered by Expo Router; the API is a fake `fetch`, the
 // device storage the mocked phase 5 modules (fakeDevice).
-import { act, render, userEvent } from '@testing-library/react-native';
+import type { SyncPullResponse } from '@e-deep/shared';
+import { act, render, userEvent, waitFor } from '@testing-library/react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
-import { Text } from 'react-native';
+import { AppState, Text, type AppStateStatus } from 'react-native';
 
 import { openDiverDatabase } from '@/shared/lib/db/database';
 import { DatabasePurgeError, purgeLocalData } from '@/shared/lib/db/purge';
+import { endTransactions } from '@/shared/lib/db/transaction';
 
+import { toStoredProfile } from '../api/sessionMe';
 import { installFakeDevice, type FakeDevice } from '../testing/fakeDevice';
 import {
   API_BASE_URL,
@@ -18,6 +21,7 @@ import {
   jsonResponse,
   loginResponse,
   meResponse,
+  OTHER_DIVER_ID,
   PASSWORD,
   TOKEN,
   type FakeRoutes,
@@ -71,6 +75,12 @@ const FINISH_ON_THE_WEB = 'Termine ton inscription sur edeep-diving.com, puis re
 let device: FakeDevice;
 let fetchSpy: jest.SpiedFunction<typeof fetch>;
 
+// The app going to the background and back, for every mounted listener.
+const appStateListeners = new Set<(state: AppStateStatus) => void>();
+const changeAppState = (state: AppStateStatus) => {
+  for (const listener of appStateListeners) listener(state);
+};
+
 const answer = (routes: FakeRoutes) => fetchSpy.mockImplementation(fakeFetch(routes));
 const respond = (status: number, body?: unknown) => () =>
   Promise.resolve(jsonResponse(status, body));
@@ -82,6 +92,10 @@ beforeEach(() => {
   setApiBaseUrl(API_BASE_URL);
   fetchSpy = jest.spyOn(globalThis, 'fetch');
   device = installFakeDevice();
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+    appStateListeners.add(listener);
+    return { remove: () => appStateListeners.delete(listener) };
+  });
 });
 
 afterEach(() => {
@@ -272,6 +286,165 @@ describe('session at launch', () => {
 
     expect(await screen.findByText(FINISH_ON_THE_WEB)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeOnTheScreen();
+  });
+});
+
+describe('launch with a stored profile', () => {
+  const EMPTY_PAGE: SyncPullResponse = {
+    sites: [],
+    buddies: [],
+    events: [],
+    participations: [],
+    levels: null,
+    nextCursor: 'cursor',
+    hasMore: false,
+    serverTime: '2026-12-22T10:00:00.000000Z',
+  };
+  // The first download, then the pull of the same cycle.
+  const pulls = {
+    'GET sync/pull?v=1': respond(200, EMPTY_PAGE),
+    'GET sync/pull?v=1&cursor=cursor': respond(200, EMPTY_PAGE),
+  };
+  const pulled = () =>
+    fetchedPaths().filter((path) => typeof path === 'string' && path.includes('/sync/pull'));
+
+  beforeEach(() => {
+    device = installFakeDevice({ token: TOKEN, diverId: DIVER_ID }, toStoredProfile(meResponse()));
+  });
+
+  it('opens on the app without a network, and says the download failed', async () => {
+    answer({});
+
+    await renderRouter(APP_ROOT, { initialUrl: '/' });
+
+    expect(await screen.findByRole('header', { name: 'Bonjour Léa' })).toBeOnTheScreen();
+    expect(await screen.findByText('Le téléchargement n’a pas abouti')).toBeOnTheScreen();
+    expect(device.token).toBe(TOKEN);
+    expect(purgeLocalData).not.toHaveBeenCalled();
+
+    answer({ 'GET me': respond(200, meResponse()), ...pulls });
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Réessayer' }));
+
+    expect(await screen.findByText('Carnet à jour')).toBeOnTheScreen();
+  });
+
+  it('syncs again back from the background only', async () => {
+    answer({ 'GET me': respond(200, meResponse()), ...pulls });
+    await renderRouter(APP_ROOT, { initialUrl: '/' });
+    await screen.findByText('Carnet à jour');
+    expect(pulled()).toHaveLength(2);
+
+    await act(() => {
+      changeAppState('inactive');
+      changeAppState('active');
+    });
+    expect(pulled()).toHaveLength(2);
+
+    await act(() => {
+      changeAppState('background');
+      changeAppState('active');
+    });
+    expect(await screen.findByText('Carnet à jour')).toBeOnTheScreen();
+    expect(pulled()).toHaveLength(3);
+  });
+
+  it('purges and returns to the sign-in when the API refuses the token afterwards', async () => {
+    answer({ 'GET me': respond(401, { code: 'unauthenticated' }) });
+
+    await renderRouter(APP_ROOT, { initialUrl: '/' });
+
+    expect(await screen.findByRole('header', { name: 'Connexion' })).toBeOnTheScreen();
+    expect(device).toEqual({ token: null, diverId: null, dbKey: false });
+    expect(purgeLocalData).toHaveBeenCalledTimes(1);
+    expect(pulled()).toHaveLength(0);
+  });
+
+  it('revokes, purges and pulls nothing when the token is another diver’s', async () => {
+    const other = meResponse({ diver: { ...meResponse().diver, id: OTHER_DIVER_ID } });
+    answer({ 'GET me': respond(200, other), 'POST mobile/auth/logout': respond(204) });
+
+    await renderRouter(APP_ROOT, { initialUrl: '/' });
+
+    expect(await screen.findByRole('header', { name: 'Connexion' })).toBeOnTheScreen();
+    expect(fetchedPaths()).toContain(`${API_BASE_URL}/mobile/auth/logout`);
+    expect(device.token).toBeNull();
+    expect(pulled()).toHaveLength(0);
+  });
+
+  it('never opens the app again on a session it could not end', async () => {
+    answer({ 'GET me': respond(401, { code: 'unauthenticated' }) });
+    jest.mocked(purgeLocalData).mockRejectedValueOnce(new DatabasePurgeError());
+    await renderRouter(APP_ROOT, { initialUrl: '/' });
+    await screen.findByRole('header', { name: 'Déconnexion inachevée' });
+
+    // Offline now: the stored profile would sign in again.
+    answer({});
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Réessayer' }));
+
+    expect(await screen.findByRole('header', { name: 'Connexion' })).toBeOnTheScreen();
+    expect(device.token).toBeNull();
+  });
+
+  it('blocks on « Déconnexion inachevée » when a sign-out fails with the database closed', async () => {
+    answer({ 'GET me': respond(200, meResponse()), ...pulls });
+    await renderRouter(APP_ROOT, { initialUrl: '/' });
+    await screen.findByText('Carnet à jour');
+    const connection = await openDiverDatabase(DIVER_ID);
+    jest.mocked(purgeLocalData).mockImplementationOnce(async () => {
+      await endTransactions(connection);
+      throw new DatabasePurgeError();
+    });
+
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Se déconnecter' }));
+
+    expect(await screen.findByRole('header', { name: 'Déconnexion inachevée' })).toBeOnTheScreen();
+  });
+
+  it('joins a sign-out to the end already in progress', async () => {
+    const other = meResponse({ diver: { ...meResponse().diver, id: OTHER_DIVER_ID } });
+    let finishLogout: () => void = () => undefined;
+    answer({
+      'GET me': respond(200, other),
+      'POST mobile/auth/logout': () =>
+        new Promise((resolve) => {
+          finishLogout = () => resolve(jsonResponse(204));
+        }),
+    });
+    await renderRouter(APP_ROOT, { initialUrl: '/' });
+    const signOut = await screen.findByRole('button', { name: 'Se déconnecter' });
+    await waitFor(() => expect(fetchedPaths()).toContain(`${API_BASE_URL}/mobile/auth/logout`));
+
+    await userEvent.setup().press(signOut);
+    await act(() => {
+      finishLogout();
+    });
+
+    expect(await screen.findByRole('header', { name: 'Connexion' })).toBeOnTheScreen();
+    expect(purgeLocalData).toHaveBeenCalledTimes(1);
+    expect(
+      fetchedPaths().filter((path) => path === `${API_BASE_URL}/mobile/auth/logout`),
+    ).toHaveLength(1);
+  });
+
+  it('still syncs after a sign-out that failed', async () => {
+    answer({
+      'GET me': respond(200, meResponse()),
+      'POST mobile/auth/logout': respond(204),
+      ...pulls,
+    });
+    await renderRouter(APP_ROOT, { initialUrl: '/' });
+    await screen.findByText('Carnet à jour');
+    jest.mocked(purgeLocalData).mockRejectedValueOnce(new DatabasePurgeError());
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Se déconnecter' }));
+    await screen.findByRole('alert');
+
+    await act(() => {
+      changeAppState('background');
+      changeAppState('active');
+    });
+
+    expect(await screen.findByText('Carnet à jour')).toBeOnTheScreen();
+    expect(pulled()).toHaveLength(3);
   });
 });
 

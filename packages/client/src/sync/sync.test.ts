@@ -84,6 +84,28 @@ describe('syncCycle', () => {
     expect(store.snapshot().outbox).toEqual([]);
   });
 
+  it('reports each page once applied, those of the full resync included', async () => {
+    const store = createMemoryLocalStore();
+    const { api } = scriptedSyncApi({
+      pulls: [
+        syncPage({ sites: [syncSite('s1')], hasMore: true }),
+        syncPage({ sites: [syncSite('s2')] }),
+        syncPage(),
+      ],
+    });
+    const sites: number[] = [];
+
+    await syncCycle({
+      api,
+      store,
+      onPage: (page) => {
+        sites.push(page.sites.length);
+      },
+    });
+
+    expect(sites).toEqual([1, 1, 0]);
+  });
+
   it('stops on a 401 with the batches already settled kept', async () => {
     const outbox = Array.from({ length: 26 }, (_, index) => pending(`s${index}`, index + 1));
     const store = createMemoryLocalStore({ syncState: RETAINED, outbox });

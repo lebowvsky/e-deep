@@ -198,7 +198,8 @@ e-deep/
 │           ├── app/              routes Expo Router (_layout, (auth)/login, _dev/intl en dev seulement)
 │           ├── theme/            conversion de @e-deep/design-tokens pour StyleSheet (D58)
 │           ├── shared/lib/db/    base SQLCipher du plongeur : ouverture, migrations, transactions, purge
-│           ├── shared/lib/localStore/ adaptateur du port LocalStore de la sync (SQL brut)
+│           ├── shared/lib/localStore/ adaptateur du port LocalStore de la sync (SQL brut), profil stocké
+│           ├── features/sync/    quand la sync part, son état (SyncProvider, useSync)
 │           └── shared/, features/ même découpage que le web
 ├── packages/
 │   ├── shared/                   @e-deep/shared : types des contrats d'API

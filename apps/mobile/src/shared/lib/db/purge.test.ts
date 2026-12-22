@@ -11,7 +11,7 @@ import {
   writeDiverId,
 } from '@/shared/lib/secureStore/secureStore';
 
-import { closeDiverDatabase, openDiverId } from './database';
+import { closeDiverDatabase, openDiverId, withOpeningsRefused } from './database';
 import { DatabasePurgeError, hasLeftoverData, purgeLocalData, switchDiver } from './purge';
 
 jest.mock('@/shared/lib/secureStore/secureStore', () => {
@@ -32,6 +32,7 @@ jest.mock('./database', () => ({
   databaseFileName: (diverId: string) => `diver-${diverId}.db`,
   openDiverId: jest.fn(() => null),
   closeDiverDatabase: jest.fn(() => Promise.resolve()),
+  withOpeningsRefused: jest.fn((purge: () => Promise<void>) => purge()),
 }));
 jest.mock('expo-sqlite', () => ({
   deleteDatabaseAsync: jest.fn(() => Promise.resolve()),
@@ -60,6 +61,13 @@ describe('purgeLocalData', () => {
     expect(callOrder(clearToken)).toBeLessThan(callOrder(closeDiverDatabase));
     expect(callOrder(closeDiverDatabase)).toBeLessThan(callOrder(SQLite.deleteDatabaseAsync));
     expect(callOrder(SQLite.deleteDatabaseAsync)).toBeLessThan(callOrder(clearSecureStore));
+  });
+
+  it('refuses the openings of the database from the start', async () => {
+    await purgeLocalData();
+
+    expect(withOpeningsRefused).toHaveBeenCalledTimes(1);
+    expect(callOrder(withOpeningsRefused)).toBeLessThan(callOrder(clearToken));
   });
 
   it('deletes the open database too when it is not the stored diver’s', async () => {

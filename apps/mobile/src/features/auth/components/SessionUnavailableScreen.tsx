@@ -30,9 +30,8 @@ const TEXT = {
 } as const satisfies Record<UnavailableReason, { title: string; body: string }>;
 
 /**
- * A session is stored but could not be loaded, or could not be ended. Nothing of the diver is kept
- * outside the encrypted database (D56), so there is nothing to show yet. The API cannot be reached
- * (`network`) or the device storage fails (`storage`, often transient): retry, or sign out. The
+ * A session is stored but could not be loaded, or could not be ended. The API cannot be reached and
+ * the device holds no profile yet (`network`) or the device storage fails (`storage`, often transient): retry, or sign out. The
  * session had to end but its token may still be there (`sign-out`): retry only, until it is gone.
  */
 export function SessionUnavailableScreen({

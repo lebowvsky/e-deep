@@ -82,6 +82,13 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   mêmes scénarios sur le faux en mémoire de `@e-deep/client/testing` et sur le SQLite de Node
   (`testing/nodeConnection.ts`, `node:sqlite`) ; SQLCipher se vérifie sur `/_dev/db` (« Base
   locale »). Ligne illisible : `MalformedLocalRowError`, sans citer de valeur.
+- `localStore/storedProfile.ts` : le profil minimal (`toStoredProfile` : id, prénom, consentement,
+  onboarding ; ni email ni nom), dans la base chiffrée seulement. Illisible = absent, redemandé à
+  l'API.
+- **Verrou de purge** : pendant `purgeLocalData()`, `openDiverDatabase` est refusé
+  (`DatabasePurgingError`) ; la base se ferme après la transaction en cours, et toute transaction
+  demandée ensuite est refusée (`ConnectionClosingError`) : une sync en cours n'écrit plus rien. Une
+  feature n'ouvre jamais la base : elle reçoit `session.store`.
 - `db/purge.ts` : `purgeLocalData()`, une seule à la fois (un appel pendant une purge reçoit
   celle-ci), **dans cet ordre** : token (`clearToken()`), base, puis id du plongeur et clé (en
   dernier : une purge interrompue retrouve la base). Les futurs caches TanStack et tuiles se
@@ -121,28 +128,45 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   (`DatabaseNotEncryptedError` = refus), `writeToken`. Tout échec après le login révoque le token
   puis purge.
 - Démarrage : pas de token → connexion, après une purge (échec ignoré, retentée au lancement
-  suivant) si `hasLeftoverData()` ; token → `GET /api/me` ; 401 → purge ; plongeur différent
-  de l'id stocké, valeur stockée mal formée (token, id, clé), base non chiffrée ou clé qui ne la lit
+  suivant) si `hasLeftoverData()` ; token → base du plongeur stocké, dont le profil connecte
+  **aussitôt, sans réseau** ; sans profil lisible → `GET /api/me` d'abord ; 401 → purge ; token sans
+  id de plongeur, plongeur différent de l'id stocké, valeur stockée mal formée (token, id, clé), base non chiffrée ou clé qui ne la lit
   pas (NOTADB) → révocation du token (au mieux, 3 s) puis purge, déconnecté ; réseau ou 5xx →
   « Connexion impossible » (token gardé, réessayer ou se déconnecter) ; autre échec local
   (SecureStore, SQLite) → « Données illisibles » (token gardé, réessayer ou se déconnecter). Aucune
   identité n'est gardée hors de la base chiffrée (D56).
+- `session.check()` : `GET /api/me` avant chaque cycle de sync ; met `me` et le profil stocké à
+  jour, révoque et purge si le token est celui d'un autre plongeur. Hors ligne, une session révoquée
+  reste lisible jusqu'au retour du réseau (choix du porteur, 2026-12-22).
 - **Déconnecté seulement sur preuve** (`purgeSession()`) : la purge a réussi, ou, après son échec,
   une relecture réussie du token rend exactement `null`. Sinon (`SignOutError`) : une déconnexion
   demandée laisse connecté avec « La déconnexion n'a pas abouti. Réessaie. », bouton toujours
   actif ; une purge imposée (401, données inutilisables) bloque sur « Déconnexion inachevée »
-  (`unavailable`, `sign-out`), dont « Réessayer » recharge la session et purge à nouveau.
+  (`unavailable`, `sign-out`), dont « Réessayer » purge à nouveau, sans jamais recharger la session.
 - Toute purge d'une session que l'API n'a pas terminée révoque d'abord son token
   (`logout(token).catch(() => undefined)`). Jamais de token dans une erreur.
 - `signOut` : lecture du token (échec = `SignOutError`, rien n'est purgé ; mal formé = rien à
   révoquer), `POST /api/mobile/auth/logout` au mieux (3 s, échec ignoré), puis `purgeSession()`.
 - `signIn` : une garde `useRef` dans `useSignInForm` ; deux appuis dans le même rendu ne lancent
   qu'un login (un second ouvrirait une session serveur jamais révoquée).
-- 401 : en M0, seul `GET /api/me` (au démarrage) déclenche `onUnauthenticated`, qui purge et ramène
-  à la connexion. Un futur appel authentifié lit le token par `readToken()` et passe
-  `session.onUnauthenticated` (état `signed-in` de `useSession()`) à `createAppApiClient` : ce
-  rappel est lié à sa session (un 401 arrivé après sa fin, ou après une nouvelle connexion, ne fait
-  rien) et plusieurs 401 simultanés ne font qu'une purge.
+- 401 : tout appel authentifié lit le token par `readToken()` et passe `session.onUnauthenticated`
+  (état `signed-in` de `useSession()`) à `createAppApiClient` : purge et retour à la connexion
+  (masquage au lieu de la purge : M2). Ce rappel est lié à sa session (un 401 arrivé après sa fin, ou
+  après une nouvelle connexion, ne fait rien) et plusieurs 401 simultanés ne font qu'une purge.
+
+## Synchronisation (`src/features/sync/`)
+
+- `SyncProvider`, dans `(app)/_layout`, sous `SignedInGate` : un cycle à la connexion ou au
+  lancement, et à chaque retour de l'arrière-plan (`background` puis `active` ; `inactive` seul ne
+  compte pas). `useSync()` rend l'état et `refresh()` (tirer-pour-rafraîchir, « Réessayer »).
+- `syncController.ts`, sans React : `session.check()`, puis `syncCycle` ; un seul cycle à la fois ;
+  relancé une fois si l'app est revenue au premier plan pendant un cycle coupé par le réseau. Ne
+  rejette jamais : l'échec est `issue` (`unreachable`, `finish-on-web`, `client-outdated`,
+  `throttled`, `failed`). Après un 429, les cycles automatiques attendent `Retry-After`
+  (60 s à défaut).
+- `hasLog` : `false` = carnet jamais téléchargé en entier, **ne pas l'afficher** (écran 15) ;
+  `undefined` = pas encore lu. Gardé à part (`localStore/downloadMark.ts`) : `lastPulledAt`
+  repasse à `null` pendant une resynchronisation complète, qui ne doit pas masquer le carnet. `receivedDives` : plongées reçues pendant le cycle.
 
 ## Variantes (D88)
 

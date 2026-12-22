@@ -1,3 +1,4 @@
+import { createMemoryLocalStore } from '@e-deep/client/testing';
 import { render, screen, userEvent } from '@testing-library/react-native';
 
 import { useSession, type SessionState } from '@/features/auth/session/SessionProvider';
@@ -125,6 +126,9 @@ describe('DevDbScreen', () => {
           currentPolicyVersion: '2026-11',
           onboarding: 'complete',
         },
+        store: createMemoryLocalStore(),
+        downloadMark: { read: jest.fn(), write: jest.fn() },
+        check: jest.fn(),
         onUnauthenticated: jest.fn(),
       },
     ],
