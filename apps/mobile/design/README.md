@@ -295,12 +295,13 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   masquées jusqu'à la reconnexion. L'app M0 efface tout au premier 401 ; à changer avec la sync (M3).
 - **S5, autre compte (53)** : l'app M0 efface l'ancien compte sans demander ; la maquette demande avant.
   L'ancien compte n'est jamais nommé.
-- **S5, nouvel accord (71)** : ouvert. Le web propose aussi « Se déconnecter », pas la maquette. « Refuser »
-  ouvre la suppression du compte (74), il ne supprime rien tout seul.
+- **S5, nouvel accord (71)** : « Se déconnecter » en lien discret sous « Refuser », comme sur le web.
+  « Refuser » ouvre la suppression du compte (74), il ne supprime rien tout seul. La synchronisation est
+  en pause : avec des modifications en attente, la confirmation n'a pas « Synchroniser d'abord ».
 - **S5, pages légales (71, 76)** : ouvert. La politique de confidentialité et les mentions légales du web
   sont provisoires ; leur texte doit exister avant tout nouvel accord et avant les stores.
-- **S5, inscription (51)** : le lien mène au web, où l'inscription est fermée pendant la bêta (D39, D75) ;
-  la page web doit le dire tant qu'elle l'est.
+- **S5, inscription (51)** : tant qu'elle est fermée (D39, D75), « Pas encore de compte ? Les inscriptions
+  ouvriront bientôt sur edeep-diving.com. », sans lien. Le lien vers le web revient à l'ouverture.
 - **S5, logo (50, 51, 76)** : logo « edeep-diving » retenu le 2026-12-21, symbole seul au démarrage.
 - **S5, alertes** : le bouton destructif est sur `surface1`, pas `dangerSoft`, pour le contraste.
 - **S5, captures hautes** : `51-login-ios-200`, `70-settings-ios` et `70-settings-android` déroulent tout

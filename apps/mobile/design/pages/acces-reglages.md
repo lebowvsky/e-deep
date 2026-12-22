@@ -11,7 +11,7 @@ Toutes les captures sont en @3x. iOS en pt, Android en dp.
 | `50-startup-ios.png`                     | 393 × 852               |
 | `50-startup-failed-ios.png`              | 393 × 852               |
 | `51-login-ios.png`                       | 393 × 852               |
-| `51-login-ios-200.png`                   | 393 × 873 (cadre haut)  |
+| `51-login-ios-200.png`                   | 393 × 913 (cadre haut)  |
 | `51-login-keyboard-ios.png`              | 393 × 852               |
 | `51-login-keyboard-android.png`          | 412 × 915               |
 | `51-login-busy-ios.png`                  | 393 × 852               |
@@ -79,7 +79,7 @@ Aucune couleur nouvelle. S'ajoute aux listes de S1 à S4.
 5. « Afficher le mot de passe », bouton
 6. « Se connecter », bouton
 7. « Mot de passe oublié ? », lien, ouvre le navigateur
-8. « Pas encore de compte ? L’inscription se fait sur edeep-diving.com », lien, ouvre le navigateur
+8. « Pas encore de compte ? Les inscriptions ouvriront bientôt sur edeep-diving.com », texte, sans lien
 9. « Effacer les données de cet appareil », bouton
 
 ### `51-login-ios-200`
@@ -107,7 +107,7 @@ Identique à `51-login-ios`.
 5. « Afficher le mot de passe », bouton
 6. « Connexion en cours », bouton occupé, annoncé
 7. « Mot de passe oublié ? », lien, ouvre le navigateur
-8. « Pas encore de compte ? L’inscription se fait sur edeep-diving.com », lien, ouvre le navigateur
+8. « Pas encore de compte ? Les inscriptions ouvriront bientôt sur edeep-diving.com », texte, sans lien
 9. « Effacer les données de cet appareil », bouton
 
 ### `51-login-error-ios`
@@ -120,7 +120,7 @@ Identique à `51-login-ios`.
 6. « Afficher le mot de passe », bouton
 7. « Se connecter », bouton
 8. « Mot de passe oublié ? », lien, ouvre le navigateur
-9. « Pas encore de compte ? L’inscription se fait sur edeep-diving.com », lien, ouvre le navigateur
+9. « Pas encore de compte ? Les inscriptions ouvriront bientôt sur edeep-diving.com », texte, sans lien
 10. « Effacer les données de cet appareil », bouton
 
 ### `51-login-rate-limited-ios`
@@ -133,7 +133,7 @@ Identique à `51-login-ios`.
 6. « Afficher le mot de passe », bouton
 7. « Se connecter », bouton désactivé. « Tu peux réessayer » est annoncé à la fin
 8. « Mot de passe oublié ? », lien, ouvre le navigateur
-9. « Pas encore de compte ? L’inscription se fait sur edeep-diving.com », lien, ouvre le navigateur
+9. « Pas encore de compte ? Les inscriptions ouvriront bientôt sur edeep-diving.com », texte, sans lien
 10. « Effacer les données de cet appareil », bouton
 
 ### `51-login-network-ios`
@@ -146,7 +146,7 @@ Identique à `51-login-ios`.
 6. « Afficher le mot de passe », bouton
 7. « Se connecter », bouton
 8. « Mot de passe oublié ? », lien, ouvre le navigateur
-9. « Pas encore de compte ? L’inscription se fait sur edeep-diving.com », lien, ouvre le navigateur
+9. « Pas encore de compte ? Les inscriptions ouvriront bientôt sur edeep-diving.com », texte, sans lien
 10. « Effacer les données de cet appareil », bouton
 
 ### `51-login-server-ios`
@@ -159,7 +159,7 @@ Identique à `51-login-ios`.
 6. « Afficher le mot de passe », bouton
 7. « Se connecter », bouton
 8. « Mot de passe oublié ? », lien, ouvre le navigateur
-9. « Pas encore de compte ? L’inscription se fait sur edeep-diving.com », lien, ouvre le navigateur
+9. « Pas encore de compte ? Les inscriptions ouvriront bientôt sur edeep-diving.com », texte, sans lien
 10. « Effacer les données de cet appareil », bouton
 
 ### `52-session-expired-ios`
@@ -172,7 +172,7 @@ Identique à `51-login-ios`.
 6. « Afficher le mot de passe », bouton
 7. « Se connecter », bouton
 8. « Mot de passe oublié ? », lien, ouvre le navigateur
-9. « Pas encore de compte ? L’inscription se fait sur edeep-diving.com », lien, ouvre le navigateur
+9. « Pas encore de compte ? Les inscriptions ouvriront bientôt sur edeep-diving.com », texte, sans lien
 10. « Effacer les données de cet appareil », bouton
 
 ### `53-other-diver-ios`
@@ -238,6 +238,7 @@ Identique à `51-login-ios`.
 4. « Accepter et continuer », bouton désactivé
 5. « Refuser », bouton
 6. « Sans ton accord, ton carnet ne peut pas être conservé : refuser revient à supprimer ton compte »
+7. « Se déconnecter », bouton
 
 ### `71-consent-checked-ios`
 
@@ -247,6 +248,7 @@ Identique à `51-login-ios`.
 4. « Accepter et continuer », bouton
 5. « Refuser », bouton
 6. « Sans ton accord, ton carnet ne peut pas être conservé : refuser revient à supprimer ton compte »
+7. « Se déconnecter », bouton
 
 ### `72-sign-out-ios`
 
@@ -280,7 +282,7 @@ Identique à `51-login-ios`.
 6. « Afficher le mot de passe », bouton
 7. « Se connecter », bouton
 8. « Mot de passe oublié ? », lien, ouvre le navigateur
-9. « Pas encore de compte ? L’inscription se fait sur edeep-diving.com », lien, ouvre le navigateur
+9. « Pas encore de compte ? Les inscriptions ouvriront bientôt sur edeep-diving.com », texte, sans lien
 10. « Effacer les données de cet appareil », bouton
 
 ### `74-delete-account-ios`
@@ -330,7 +332,7 @@ Identique à `51-login-ios`.
 6. « Afficher le mot de passe », bouton
 7. « Se connecter », bouton
 8. « Mot de passe oublié ? », lien, ouvre le navigateur
-9. « Pas encore de compte ? L’inscription se fait sur edeep-diving.com », lien, ouvre le navigateur
+9. « Pas encore de compte ? Les inscriptions ouvriront bientôt sur edeep-diving.com », texte, sans lien
 10. « Effacer les données de cet appareil », bouton
 
 ### `75-wipe-device-ios`
@@ -369,12 +371,15 @@ Identique à `51-login-ios`.
 
 ## 3. Écarts et questions
 
+### Tranché (Brice, 2026-12-22)
+
+- **Quitter l'écran du nouvel accord** (71) : « Se déconnecter », en lien discret sous « Refuser » et son explication, comme sur le web. Le brief ne laissait que « Accepter et continuer » et « Refuser ».
+- **Inscription** (51) : tant qu'elle est fermée (D39, D75), « Pas encore de compte ? Les inscriptions ouvriront bientôt sur edeep-diving.com. », sans lien. À l'ouverture, le texte redevient un lien vers le web, comme dans le brief.
+
 ### À trancher
 
-1. **Quitter l'écran du nouvel accord** (71) : le brief ne laisse que « Accepter et continuer » et « Refuser », donc supprimer le compte. Le web propose aussi « Se déconnecter ». Recommandation : l'ajouter, pour laisser le temps de réfléchir sans perdre le carnet. Non dessiné.
-2. **Pages légales** (71, 76) : sur le web, la politique de confidentialité et les mentions légales sont encore des pages provisoires. Leur texte doit exister avant de demander un nouvel accord et avant les stores.
-3. **Inscription** (51) : le lien suit le brief, mais l'inscription est fermée pendant la bêta (D39, D75). Tant qu'elle l'est, la page web doit le dire.
-4. **Fond de carte** (76) : « © OpenStreetMap » reste provisoire, comme dans S4.
+1. **Pages légales** (71, 76) : sur le web, la politique de confidentialité et les mentions légales sont encore des pages provisoires. Leur texte doit exister avant de demander un nouvel accord et avant les stores.
+2. **Fond de carte** (76) : « © OpenStreetMap » reste provisoire, comme dans S4.
 
 ### Écarts au code de M0
 
@@ -390,7 +395,7 @@ Identique à `51-login-ios`.
 - **53** : l'ancien compte n'est jamais nommé. « Annuler » déconnecte le nouveau compte et garde les données de l'ancien.
 - **56** : le nombre de modifications perdues n'est pas connu, donc le message n'en donne pas.
 - **70** : une icône à la place de l'avatar de Camille. Profil et mot de passe se modifient sur le web. Ajouté : l'état de synchronisation ouvre la sheet `61`.
-- **71** : « Refuser » ouvre l'écran `74`, il ne supprime rien tout seul. Le texte de l'accord vient de `@e-deep/client/consent`.
+- **71** : « Refuser » ouvre l'écran `74`, il ne supprime rien tout seul. Le texte de l'accord vient de `@e-deep/client/consent`. « Se déconnecter » ouvre la confirmation de `72`. Avec des modifications en attente, elle n'a pas « Synchroniser d'abord », car la synchronisation est en pause tant que l'accord n'est pas donné : seulement « Se déconnecter quand même » et « Annuler ».
 - **72, 73** : avec des modifications en attente, « Tout déconnecter » passe par les mêmes choix que `72-sign-out-pending-ios`. Pendant l'envoi, le bouton est occupé, comme sur `74-delete-account-busy-ios`.
 - **73, 74** : l'app revient à la connexion, avec un bandeau. Celui-ci disparaît à la première saisie.
 - **74** : demande du réseau. Sans réseau, même message que `51-login-network-ios`, et rien n'est supprimé.

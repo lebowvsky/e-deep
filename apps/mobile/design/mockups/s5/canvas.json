@@ -35,7 +35,7 @@
    "x": 473,
    "y": 1272,
    "w": 393,
-   "h": 873,
+   "h": 913,
    "title": "51-login-ios-200"
   },
   "51-login-keyboard-ios.dc.html": {
@@ -304,7 +304,7 @@
    "x": 2384,
    "y": 1272,
    "w": 560,
-   "text": "Ordre de lecture, 51-login-ios\n1. « edeep-diving », image\n2. « Connexion », titre\n3. « E-mail », champ\n4. « Mot de passe », champ masqué\n5. « Afficher le mot de passe », bouton\n6. « Se connecter », bouton\n7. « Mot de passe oublié ? », lien, ouvre le navigateur\n8. « Pas encore de compte ? L’inscription se fait sur edeep-diving.com », lien, ouvre le navigateur\n9. « Effacer les données de cet appareil », bouton",
+   "text": "Ordre de lecture, 51-login-ios\n1. « edeep-diving », image\n2. « Connexion », titre\n3. « E-mail », champ\n4. « Mot de passe », champ masqué\n5. « Afficher le mot de passe », bouton\n6. « Se connecter », bouton\n7. « Mot de passe oublié ? », lien, ouvre le navigateur\n8. « Pas encore de compte ? Les inscriptions ouvriront bientôt sur edeep-diving.com », texte, sans lien\n9. « Effacer les données de cet appareil », bouton",
    "fill": "blue",
    "size": "s"
   },
@@ -355,7 +355,7 @@
    "x": 946,
    "y": 7929,
    "w": 560,
-   "text": "Ordre de lecture, 71-consent-ios\n1. « Notre politique a changé », titre (le focus y entre), puis le message\n2. « Lire la politique de confidentialité », lien, ouvre le navigateur\n3. Le texte complet de l’accord, case à cocher, non cochée\n4. « Accepter et continuer », bouton désactivé\n5. « Refuser », bouton\n6. « Sans ton accord, ton carnet ne peut pas être conservé : refuser revient à supprimer ton compte »",
+   "text": "Ordre de lecture, 71-consent-ios\n1. « Notre politique a changé », titre (le focus y entre), puis le message\n2. « Lire la politique de confidentialité », lien, ouvre le navigateur\n3. Le texte complet de l’accord, case à cocher, non cochée\n4. « Accepter et continuer », bouton désactivé\n5. « Refuser », bouton\n6. « Sans ton accord, ton carnet ne peut pas être conservé : refuser revient à supprimer ton compte »\n7. « Se déconnecter », bouton",
    "fill": "blue",
    "size": "s"
   },
