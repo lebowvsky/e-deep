@@ -72,12 +72,13 @@ describe('createQueryClient', () => {
 describe('createQueryClient — session errors', () => {
   const LOG_KEY = ['dives', 'log'];
 
-  function setup() {
+  function setup({ leavingForLogin = false } = {}) {
     const onUnauthenticated = vi.fn();
     const onOnboardingRequired = vi.fn();
     const queryClient = createQueryClient({
       classify: sessionEventOf,
       sessionKey: sessionKeys.all,
+      isLeavingForLogin: () => leavingForLogin,
       onUnauthenticated,
       onOnboardingRequired,
     });
@@ -98,6 +99,20 @@ describe('createQueryClient — session errors', () => {
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
     expect(onUnauthenticated).toHaveBeenCalledOnce();
     expect(onOnboardingRequired).not.toHaveBeenCalled();
+  });
+
+  it('leaves the cache alone on a 401 while the move to /login is under way', async () => {
+    // The first 401 cleared the cache and started the move. A query still mounted on the page
+    // being left fails again: clearing once more would drop that query, whose observer would
+    // build it again and call the API again, and so on until the login page renders.
+    const { queryClient, onUnauthenticated } = setup({ leavingForLogin: true });
+
+    await queryClient
+      .fetchQuery({ queryKey: LOG_KEY, queryFn: failWith(http(401)), retry: false })
+      .catch(() => undefined);
+
+    expect(queryClient.getQueryCache().find({ queryKey: LOG_KEY })?.state.status).toBe('error');
+    expect(onUnauthenticated).not.toHaveBeenCalled();
   });
 
   it('ignores session errors without a policy (tests, tools)', async () => {
