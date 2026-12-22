@@ -9,10 +9,9 @@ import {
   type ReactNode,
 } from 'react';
 
-import { purgeLocalData } from '@/shared/lib/db/purge';
-
 import type { SessionMe } from '../api/sessionMe';
 import {
+  purgeSession,
   restoreSession,
   signInDiver,
   signOutDiver,
@@ -32,15 +31,21 @@ export type SessionState =
        */
       onUnauthenticated: () => void;
     }
-  /** A token is stored but the session could not be loaded: retry (network) or sign out. */
+  /**
+   * A token is stored but the session could not be loaded (`network`, `storage`: retry or sign out),
+   * or could not be ended (`sign-out`: retry).
+   */
   | { status: 'unavailable'; reason: UnavailableReason };
 
 export interface SessionActions {
   /** @throws what `signInDiver` throws; the state only changes on success. */
   signIn: (email: string, password: string) => Promise<void>;
-  /** Always ends signed out, even when the API or the purge failed. */
+  /**
+   * Ends signed out, even when the API failed, once the token is verifiably gone.
+   * @throws SignOutError when it may still be on the device: the state does not change.
+   */
   signOut: () => Promise<void>;
-  /** Loads the session again after `unavailable`. */
+  /** Loads the session again after `unavailable` (a 401 or unusable data then purge again). */
   retry: () => void;
 }
 
@@ -61,11 +66,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const generation = useRef(0);
 
   // A 401 on an authenticated call: purge, then back to the sign-in. `purgeLocalData` is shared by
-  // concurrent callers. A failed purge still signs out: the token goes first, what is left is
-  // purged at the next sign-in.
+  // concurrent callers. Signed out only once the token is verifiably gone; otherwise a blocking
+  // screen, whose retry loads the session again (the 401 then purges again).
   const endSession = useCallback(async (): Promise<void> => {
     generation.current += 1;
-    await purgeLocalData().catch(() => undefined);
+    try {
+      await purgeSession();
+    } catch {
+      setState({ status: 'unavailable', reason: 'sign-out' });
+      return;
+    }
     setState(SIGNED_OUT);
   }, []);
 
@@ -109,13 +119,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     generation.current += 1;
     try {
       await signOutDiver();
-    } catch {
-      // The purge failed: signed out all the same, the diver asked to leave. The token is deleted
-      // first (`purgeLocalData`), so the next launch is signed out; what is left is purged at the
-      // next sign-in.
+    } catch (error) {
+      // The token may still be on the device: the session goes on, with a handler of its own again
+      // (the previous one is stale since the increment above).
+      const onUnauthenticated = bindSession();
+      setState((previous) =>
+        previous.status === 'signed-in' ? { ...previous, onUnauthenticated } : previous,
+      );
+      throw error;
     }
     setState(SIGNED_OUT);
-  }, []);
+  }, [bindSession]);
 
   const retry = useCallback(() => {
     setState({ status: 'loading' });

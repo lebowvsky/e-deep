@@ -47,7 +47,11 @@ jest.mock('@/shared/lib/db/database', () => {
     openDiverDatabase: jest.fn(),
   };
 });
-jest.mock('@/shared/lib/db/purge', () => ({ purgeLocalData: jest.fn(), switchDiver: jest.fn() }));
+jest.mock('@/shared/lib/db/purge', () => ({
+  hasLeftoverData: jest.fn(),
+  purgeLocalData: jest.fn(),
+  switchDiver: jest.fn(),
+}));
 jest.mock('../modules/device-privacy');
 
 const APP_ROOT = './src/app';
