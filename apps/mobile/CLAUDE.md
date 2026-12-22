@@ -71,6 +71,24 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 - `/_dev/db` (variante `development`) : version SQLCipher, dossier, exclusion de la sauvegarde,
   bouton « Purger », sur le plongeur de développement fixe.
 
+## Session (D51 à D53)
+
+- Client HTTP : `createAppApiClient()` (`src/shared/lib/apiClient/`), seul point d'appel à l'API ;
+  le Bearer passe par l'`ApiAuth` de `createApiClient`, jamais par un en-tête écrit à la main (le
+  schéma `Bearer` est lu tel quel par l'API) ; jamais de cookie (`credentials: 'omit'`). Base :
+  `EXPO_PUBLIC_API_BASE_URL` ; absente ou invalide, ou non `https://` hors `development`
+  (`appVariant()`) : `ApiConfigurationError`, aucune requête.
+- État : `SessionProvider` (`src/features/auth/session/`), sous `DeviceGate`. `(app)` et `(auth)`
+  redirigent selon le statut ; `/_dev/*` restent hors de ces groupes.
+- `signIn` : login, guard de la réponse (hors contrat = rien n'est stocké), puis **dans cet ordre**
+  `switchDiver`, `openDiverDatabase` (`DatabaseNotEncryptedError` = refus), `writeToken`. Tout échec
+  après le login purge.
+- Démarrage : pas de token → connexion ; token → `GET /api/me` ; 401 → purge ; plongeur différent
+  de l'id stocké → purge ; réseau ou 5xx → écran « Connexion impossible » (token gardé, réessayer
+  ou se déconnecter) : aucune identité n'est gardée hors de la base chiffrée (D56).
+- `signOut` : `POST /api/mobile/auth/logout` au mieux (3 s, échec ignoré), puis `purgeLocalData()`
+  **toujours**. Tout 401 d'un appel authentifié (`onUnauthenticated`) purge et ramène à la connexion.
+
 ## Variantes (D88)
 
 `APP_VARIANT` = `development` | `preview` | `production` ; absente ou inconnue = `production`.
