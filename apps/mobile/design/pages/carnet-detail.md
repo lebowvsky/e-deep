@@ -70,7 +70,7 @@ Aucune couleur nouvelle. S'ajoute à la liste de S1.
 
 ### `10-dives-pending-ios`
 
-Comme `10-dives-ios`, avec « 2 modifications en attente » et, à la fin de chaque carte, « en attente de synchronisation » ou « à corriger, refusée par le serveur ».
+Comme `10-dives-ios`, avec « 2 modifications en attente, 1 à corriger », bouton, à la place de « À jour », et, à la fin de chaque carte, « en attente de synchronisation » ou « à corriger, refusée par le serveur ».
 
 ### `10-dives-refresh-ios`
 
@@ -249,13 +249,14 @@ Comme `20-dive-detail-ios`, avec le bandeau « À corriger… » puis « Corrige
 
 1. **Numéro de plongée** : « n° 127 » partout, cartes et détail. Le brief S2 écrivait « #127 ».
 2. **Profondeur en turquoise** : dans le détail aussi, seulement sur la plongée la plus profonde du carnet, avec « Ton record personnel ». Les autres détails affichent la profondeur en `textHigh`.
+3. **Ligne de synchronisation avec un élément bloqué** : « 2 en attente · 1 à corriger », la seconde partie en `warning` avec l'icône d'avertissement, jamais la couleur seule. État ajouté au badge des planches S1.
 
 ### Écarts au brief
 
 - **Captures plus hautes que l'écran** : `10-dives-pending-ios` (sinon « À corriger » est hors champ), les deux `-200`, `20-dive-detail-scrolled-ios` et `21-dive-detail-partial-ios`. Le contenu est déroulé d'un seul tenant, la barre d'onglets est posée en bas.
 - **« Avril 2026 · 6 plongées »** : les données fictives n'en ont que 2 en avril. J'affiche « 2 plongées · 1 h 40 ».
 - **Premier chargement sans total** : le contrat de synchronisation (`packages/shared/src/sync.ts`) ne donne pas le nombre total. J'affiche les plongées reçues et une barre indéterminée, pas un pourcentage.
-- **« À corriger »** : motif choisi « la pression de fin dépasse celle de départ », règle RG-24 vérifiée par le serveur. Le bandeau de S1 parlait d'un numéro en double, mais S3 ne traite pas le doublon comme bloquant.
+- **« À corriger »** : motif « Un membre de la palanquée n’existe plus dans ton carnet. », un refus que seul le serveur peut faire. Les erreurs que le formulaire détecte déjà ne servent pas d'exemple. Le bandeau de S1 parlait d'un numéro en double, mais S3 ne traite pas le doublon comme bloquant.
 - **« + » absent** du carnet vide (un seul appel demandé) et du premier chargement.
 - **Carte « Site »** : elle montre aussi « Ta profondeur max ici », ajout de ma part.
 - **« Plongé avec »** : 3 avatars puis « + 11 autres », pour que toute la sheet tienne sans défiler.

@@ -250,6 +250,11 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
 - **S2, numéro de plongée** : « n° 127 » partout, cartes et détail, jamais « #127 ».
 - **S2, turquoise sur la profondeur** : même règle que S1 dans le détail ; seulement avec « Ton record
   personnel ».
+- **S2, ligne de synchronisation** : avec un élément bloqué, « 2 en attente · 1 à corriger », la seconde
+  partie en `warning` avec l'icône d'avertissement, jamais la couleur seule. État ajouté au badge des
+  planches S1.
+- **S2, motif de « À corriger » (23)** : un refus que seul le serveur peut faire (« Un membre de la
+  palanquée n'existe plus dans ton carnet. »), jamais une erreur que le formulaire détecte déjà.
 - **S2, carnet vide (14)** : le bouton dit « Enregistrer ma première plongée » ; le « + » disparaît.
 - **S2, premier chargement (15)** : nombre de plongées reçues et barre indéterminée, sans pourcentage :
   le contrat de sync ne donne pas de total.
