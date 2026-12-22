@@ -185,23 +185,23 @@ qui diffère (§ 2) ; « 200 % » vaut pour la capture iOS.
 
 ### 6x · Synchronisation et conflits (M3)
 
-| #   | Écran               | États                                                                                               | Android | 200 % | Spec | Captures |
-| --- | ------------------- | --------------------------------------------------------------------------------------------------- | ------- | ----- | ---- | -------- |
-| 60  | Indicateur de sync  | à jour ; N en attente ; en cours ; resynchronisation complète ; échec + Réessayer                   | —       | non   |      |          |
-| 61  | Détail de la sync   | sheet : dernière sync, en attente, bloqués (refusés, en échec) et leur action                       | sheet   | non   |      |          |
-| 62  | Conflit             | version du serveur, ma version, champs différents ; Réappliquer ma version, Garder celle du serveur | —       | non   |      |          |
-| 63  | Cas expliqués       | plongée supprimée ailleurs, site fusionné, modification abandonnée                                  | —       | non   |      |          |
-| 64  | Mise à jour requise | bloquant, modifications conservées, lien vers le store                                              | —       | non   |      |          |
+| #   | Écran               | États                                                                                               | Android | 200 % | Spec                                                    | Captures                                                                                                         |
+| --- | ------------------- | --------------------------------------------------------------------------------------------------- | ------- | ----- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 60  | Indicateur de sync  | à jour ; N en attente ; en cours ; resynchronisation complète ; échec + Réessayer                   | —       | non   | [synchronisation-sites](pages/synchronisation-sites.md) | `60-sync-failed-ios`, `60-sync-full-ios`, `60-sync-pending-ios`, `60-sync-running-ios`, `60-sync-up-to-date-ios` |
+| 61  | Détail de la sync   | sheet : dernière sync, en attente, bloqués (refusés, en échec) et leur action                       | sheet   | non   | [synchronisation-sites](pages/synchronisation-sites.md) | `61-sync-details-android`, `61-sync-details-ios`                                                                 |
+| 62  | Conflit             | version du serveur, ma version, champs différents ; Réappliquer ma version, Garder celle du serveur | —       | non   | [synchronisation-sites](pages/synchronisation-sites.md) | `62-sync-conflict-ios`                                                                                           |
+| 63  | Cas expliqués       | plongée supprimée ailleurs, site fusionné, modification abandonnée                                  | —       | non   | [synchronisation-sites](pages/synchronisation-sites.md) | `63-sync-change-dropped-ios`, `63-sync-deleted-elsewhere-ios`, `63-sync-site-merged-ios`                         |
+| 64  | Mise à jour requise | bloquant, modifications conservées, lien vers le store                                              | —       | non   | [synchronisation-sites](pages/synchronisation-sites.md) | `64-update-required-ios`                                                                                         |
 
 ### 4x · Carte et sites (M4)
 
-| #   | Écran            | États                                                       | Android          | 200 % | Spec | Captures |
-| --- | ---------------- | ----------------------------------------------------------- | ---------------- | ----- | ---- | -------- |
-| 40  | Carte            | marqueurs avec compteur, attribution, bascule Carte / Liste | onglets, en-tête | non   |      |          |
-| 41  | Aperçu d'un site | sheet repliée, dépliée                                      | sheet            | non   |      |          |
-| 42  | Carte hors ligne | état explicite, renvoi vers la liste                        | —                | non   |      |          |
-| 43  | Liste des sites  | nominal, recherche, vide                                    | —                | non   |      |          |
-| 44  | Fiche de site    | nom, région, position ou « à préciser », mes plongées ici   | en-tête, retour  | non   |      |          |
+| #   | Écran            | États                                                       | Android          | 200 % | Spec                                                    | Captures                                                                         |
+| --- | ---------------- | ----------------------------------------------------------- | ---------------- | ----- | ------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 40  | Carte            | marqueurs avec compteur, attribution, bascule Carte / Liste | onglets, en-tête | non   | [synchronisation-sites](pages/synchronisation-sites.md) | `40-sites-map-android`, `40-sites-map-ios`                                       |
+| 41  | Aperçu d'un site | sheet repliée, dépliée                                      | sheet            | non   | [synchronisation-sites](pages/synchronisation-sites.md) | `41-site-preview-android`, `41-site-preview-expanded-ios`, `41-site-preview-ios` |
+| 42  | Carte hors ligne | état explicite, renvoi vers la liste                        | —                | non   | [synchronisation-sites](pages/synchronisation-sites.md) | `42-sites-map-offline-ios`                                                       |
+| 43  | Liste des sites  | nominal, recherche, vide                                    | —                | non   | [synchronisation-sites](pages/synchronisation-sites.md) | `43-sites-list-empty-ios`, `43-sites-list-ios`, `43-sites-list-search-ios`       |
+| 44  | Fiche de site    | nom, région, position ou « à préciser », mes plongées ici   | en-tête, retour  | non   | [synchronisation-sites](pages/synchronisation-sites.md) | `44-site-detail-android`, `44-site-detail-ios`, `44-site-detail-no-position-ios` |
 
 ### 7x · Compte et réglages (M5)
 
@@ -276,3 +276,17 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
 - **S3, captures hautes** : `30-dive-form-ios`, `30-dive-form-ios-200`, `30-dive-form-sections-ios`, les
   trois `36-*`, `37-dive-form-warnings-ios` et `38-dive-form-edit-ios` déroulent tout le contenu.
 - **S3, tokens proposés** : [`pages/formulaire.md`](pages/formulaire.md) § 1, avec ceux de S1 et S2.
+- **S4, « Réessayer » sur un élément bloqué (61)** : ouvert. Le protocole ne connaît pas l'échec répété
+  d'un seul élément : renvoyé inchangé, un refus reçoit la même réponse. Dessiné comme le brief le
+  demande ; recommandation : seulement « Abandonner cette modification ».
+- **S4, fond de carte (40, 41, 44)** : ouvert. Fournisseur de tuiles à choisir avant M4 ; la mention
+  « © OpenStreetMap » est provisoire. Le dessin de la carte est simplifié, il ne fait pas foi.
+- **S4, groupes de sites (40)** : ouvert. Marqueur à double anneau, total des plongées des sites proches,
+  absent du brief.
+- **S4, conflit (62)** : deux blocs superposés. La version du serveur est déjà affichée dans l'app, la
+  version locale est gardée en brouillon ; fermer la modale repousse le choix.
+- **S4, cas expliqués (63)** : un avis en haut du Carnet, gardé jusqu'à « J'ai compris ». Une plongée
+  absente est nommée par son site et sa date, jamais par son numéro (calculé, D26).
+- **S4, capture en plus** : `44-site-detail-no-position-ios`. `44-site-detail-ios` et
+  `44-site-detail-android` déroulent tout le contenu.
+- **S4, tokens proposés** : [`pages/synchronisation-sites.md`](pages/synchronisation-sites.md) § 1.
