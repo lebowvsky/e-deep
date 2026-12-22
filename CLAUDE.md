@@ -14,6 +14,7 @@ pnpm install
 docker compose up -d                # PostgreSQL de dev (lit .env)
 pnpm migration:run                  # migrations API (build puis CLI TypeORM)
 pnpm db:seed                        # données fictives de dev (vide puis remplit le carnet ; base locale seulement)
+pnpm purge                          # purge : tombstones hors horizon, sessions expirées, auth_events > 180 j (D55)
 pnpm dev                            # api :3000, web :5173, admin :5174
 pnpm dev:api | dev:web | dev:admin
 pnpm --filter @e-deep/mobile run ios|android   # dev build de l'app mobile (apps/mobile/CLAUDE.md)

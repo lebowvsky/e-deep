@@ -5,11 +5,11 @@ description: Règles du protocole de synchronisation hors ligne d'E-Deep (push e
 
 # Synchronisation hors ligne
 
-Sources, dans l'ordre : `ARCHITECTURE.md` (vérité), puis `docs/plans/mobile-foundations.md`
-(§1.1 D54, D55 ; §1.2 D-39 à D-45 ; §2.1 contrats ; §2.2 routes ; §2.4 et §2.5 client ; §7
-scénarios) et `docs/plans/mobile-app.md` (D85, D-54). Un conflit entre ce skill et ces documents :
-s'arrêter et signaler. Les décisions D46 à D60 et D-39 à D-45 n'entrent au §10 et dans
-`docs/data-model/decisions.md` qu'au lot 4 (F4).
+Sources, dans l'ordre : `ARCHITECTURE.md` (vérité ; §10 D54, D55, D85), puis
+`docs/data-model/decisions.md` (D-39 à D-45, D-54), puis le détail des plans terminés ou en cours :
+`docs/plans/mobile-foundations.md` (§2.1 contrats ; §2.2 routes ; §2.4 et §2.5 client ; §3 lot 3,
+choix à l'implémentation ; §7 scénarios) et `docs/plans/mobile-app.md`. Un conflit entre ce skill
+et ces documents : s'arrêter et signaler.
 
 ## Invariants (ne jamais déroger)
 
