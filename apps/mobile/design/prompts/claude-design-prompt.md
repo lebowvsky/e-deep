@@ -149,15 +149,15 @@ titre de barre 17 semi-gras, corps 17 (iOS) / 16 (Android), légende 13, libell�
 ## Données fictives (les mêmes dans toutes les sessions)
 
 Aucune donnée réelle. Plongeuse : **Camille Durand**, N2, e-mail `camille.durand@example.com`,
-**127 plongées**, 84 h 23 sous l'eau. Dernière plongée : **#127, jeudi 9 avril 2026**, Pointe de la
+**127 plongées**, 84 h 23 sous l'eau. Dernière plongée : **n° 127, jeudi 9 avril 2026**, Pointe de la
 Revellata (Corse, Calvi), bateau, jour, immersion 10:12, sortie 11:00, 48 min, 32,4 m, eau 17 °C
 au fond / 19 °C en surface, visibilité 18 m, Nitrox 32, bloc 12 L acier, 200 → 60 bar,
 combinaison 7 mm humide, lest 6 kg, palier de sécurité 3 min à 5 m, structure « Calvi Plongée ».
 Palanquée : Camille (toi), Lucas Bernard (N3), Inès Moreau (N2). Autres sites : La Bibliothèque
 (Corse), Les Moines (Bretagne), Sec de la Lune (Var), Tombant des Américains (Port-Cros),
 Épave du Donator (Var). Autres binômes : Hugo Petit, Sarah Lefèvre, Nadia Benali.
-Plongées précédentes (S1) : #126, mer. 8 avril 2026, La Bibliothèque, 18,6 m, 52 min, Camille et Inès,
-en attente ; #125, dim. 22 mars 2026, Épave du Donator, 30,8 m, 41 min, Camille, Lucas et Hugo ; #124,
+Plongées précédentes (S1) : n° 126, mer. 8 avril 2026, La Bibliothèque, 18,6 m, 52 min, Camille et Inès,
+en attente ; n° 125, dim. 22 mars 2026, Épave du Donator, 30,8 m, 41 min, Camille, Lucas et Hugo ; n° 124,
 sam. 21 mars 2026, Tombant des Américains, 27,2 m, 45 min, Camille et Sarah.
 
 ## Livraison (à la fin de la session)
@@ -265,9 +265,9 @@ Après la connexion, l'app télécharge tout le carnet avant de l'afficher.
 
 ## 20 · Détail d'une plongée — Android : en-tête, retour, menu — 200 %
 
-En-tête natif : retour « ‹ Carnet », menu « … » (Modifier, Supprimer). Puis : « Plongée #127 » ·
+En-tête natif : retour « ‹ Carnet », menu « … » (Modifier, Supprimer). Puis : « Plongée n° 127 » ·
 date longue et heure ; nom du site (lien vers sa fiche) ; région ; étiquettes (Palier OK, Nitrox
-32, Bateau). Quatre mesures clés en 2 × 2 : **profondeur max en accent** (« Ton record
+32, Bateau). Quatre mesures clés en 2 × 2 : **profondeur max**, en accent seulement si c'est la plus profonde du carnet (« Ton record
 personnel » si c'est le cas), durée (« Sortie à 11:00 »), eau au fond (« Surface 19 °C »),
 visibilité (« Bonne · 18 m »). Cartes dans cet ordre : **Déroulé** (immersion → durée → sortie
 sur une barre de temps, palier de sécurité, paliers de décompression, successive ; aucune courbe
@@ -308,7 +308,7 @@ toi. » En bas : tuiles plongée précédente / suivante.
 # Session 3 : formulaire de plongée et suppression
 
 Réutilise les composants de la session 1. Modale plein écran : « Annuler » à gauche, titre
-« Nouvelle plongée » et « #128 », « Enregistrer » à droite. **Une seule page**, pas d'assistant
+« Nouvelle plongée » et « n° 128 », « Enregistrer » à droite. **Une seule page**, pas d'assistant
 par étapes. Section 1 ouverte et seule obligatoire (`*`, légende « * obligatoire ») ; sections 2 à
 6 **repliées**, chacune avec son résumé (« Nitrox 32 · 12 L · 200 bar · 7 mm » ou « Rien pour
 l'instant ») et une pastille d'état (complète, partielle, vide). Libellés au-dessus des champs,
@@ -360,14 +360,14 @@ Sections :
   plongée renvoyée par le serveur (« Le serveur a refusé ces valeurs »).
 - **37** Avertissements : `37-dive-form-warnings-ios.png` : « Au-delà de 40 m, limite d'un N2
   encadré. Vérifie la valeur. » et « Le n° 127 existe déjà dans ton carnet », non bloquants.
-- **38** Modifier et quitter : `38-dive-form-edit-ios.png` (« Modifier la plongée #127 », valeurs
+- **38** Modifier et quitter : `38-dive-form-edit-ios.png` (« Modifier la plongée n° 127 », valeurs
   remplies, « Enregistrer les modifications ») ; `38-dive-form-discard-ios.png` (alerte « Quitter
   sans enregistrer ? Ton brouillon reste sur cet appareil. » : Rester / Quitter) ;
-  `38-dive-saved-toast-ios.png` (retour au détail, toast « Plongée #128 enregistrée · en attente
+  `38-dive-saved-toast-ios.png` (retour au détail, toast « Plongée n° 128 enregistrée · en attente
   de synchronisation »).
-- **39** Suppression : `39-dive-delete-ios.png` (feuille d'actions : « Supprimer la plongée #127 ?
+- **39** Suppression : `39-dive-delete-ios.png` (feuille d'actions : « Supprimer la plongée n° 127 ?
   Seule ta participation est supprimée, pas celle des autres membres de la palanquée. »,
-  Supprimer en rouge, Annuler) ; `39-dive-deleted-ios.png` (carnet + toast « Plongée #127
+  Supprimer en rouge, Annuler) ; `39-dive-deleted-ios.png` (carnet + toast « Plongée n° 127
   supprimée »).
 ```
 
@@ -394,7 +394,7 @@ Elle ne bloque jamais la lecture.
   `61-sync-details-android.png` : dernière synchronisation, éléments en attente (liste), éléments
   **bloqués** (refusés par le serveur : « Corriger » ; en échec répété : « Réessayer » ou
   « Abandonner cette modification »), bouton « Synchroniser maintenant ».
-- **62** Conflit (modale) : `62-sync-conflict-ios.png` : la plongée #125 a été modifiée sur le web
+- **62** Conflit (modale) : `62-sync-conflict-ios.png` : la plongée n° 125 a été modifiée sur le web
   pendant que tu la modifiais ici. Deux colonnes ou deux blocs « Version du serveur » / « Ma
   version », seuls les champs qui diffèrent (ex. profondeur 28,0 m / 28,6 m ; notes). Actions :
   « Réappliquer ma version », « Garder la version du serveur ». Rien n'est perdu tant que tu n'as
