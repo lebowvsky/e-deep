@@ -6,6 +6,8 @@ s'arrêter et signaler.
 
 Front plongeur (`apps/web`) : design system DiveLog, règles dans **`apps/web/CLAUDE.md`** et skill
 `implement-screen` (`.claude/skills/`) pour implémenter un écran depuis `apps/web/design/`.
+App mobile (`apps/mobile`) : règles dans **`apps/mobile/CLAUDE.md`** et skill `implement-native-screen`
+pour implémenter un écran depuis `apps/mobile/design/`.
 
 ## Commandes (depuis la racine)
 

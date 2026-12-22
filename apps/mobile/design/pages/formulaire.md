@@ -36,18 +36,18 @@ Toutes les captures sont en @3x. iOS en pt, Android en dp.
 
 Aucune couleur nouvelle. S'ajoute aux listes de S1 et S2.
 
-| Valeur                                                                                              | Usage                                                                           |
-| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `modalTitle` 15 / 20 · 600 (Android 20 / 26 · 400)                                                  | Titre de la modale, avec « n° 128 » dessous en 13 / 18                          |
-| En-tête de modale : 111 pt (iOS), 104 dp (Android), zone sûre comprise                              | Formulaire                                                                      |
-| Section repliée : 68 minimum, marge 12 × 16, rayon 14                                               | Sections 2 à 6                                                                  |
-| Pastille de numéro : 28                                                                             | Numéro de section                                                               |
-| Pastille d'état : icône 22                                                                          | Complète `success`, partielle `textMedium`, vide `textLow`, à corriger `danger` |
-| Barre collante : bouton 50 (Android 48) et ligne de brouillon, fond `surface0`, bord `borderStrong` | Enregistrer                                                                     |
-| Barre au-dessus du clavier : 44 (Android 48), fond `surface2`                                       | Précédent, Suivant, OK                                                          |
-| Zone de notes : 120 minimum                                                                         | S'agrandit avec le texte                                                        |
-| Alerte et feuille d'actions iOS : rayon 32, largeur d'alerte 301                                    | Dessinées par le système                                                        |
-| Boîte de l'heure Android : 328 de large, cadran 256                                                 | Dessinée par le système                                                         |
+| Valeur                                                                                            | Usage                                                                        |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `modalTitle` 15 / 20 · 600 (Android 20 / 26 · 400)                                                | Titre de la modale, avec « n° 128 » dessous en 13 / 18                       |
+| En-tête de modale : 111 pt (iOS), 104 dp (Android), zone sûre comprise                            | Formulaire                                                                   |
+| Section repliée : 68 minimum, marge 12 × 16, rayon 14                                             | Sections 2 à 6                                                               |
+| Pastille de numéro : 28                                                                           | Numéro de section                                                            |
+| Pastille d'état : icône 22                                                                        | Complète `success`, partielle `textMed`, vide `textLow`, à corriger `danger` |
+| Barre collante : bouton 50 (Android 48) et ligne de brouillon, fond `surface0`, bord `lineStrong` | Enregistrer                                                                  |
+| Barre au-dessus du clavier : 44 (Android 48), fond `surface2`                                     | Précédent, Suivant, OK                                                       |
+| Zone de notes : 120 minimum                                                                       | S'agrandit avec le texte                                                     |
+| Alerte et feuille d'actions iOS : rayon 32, largeur d'alerte 301                                  | Dessinées par le système                                                     |
+| Boîte de l'heure Android : 328 de large, cadran 256                                               | Dessinée par le système                                                      |
 
 ## 2. Ordre de lecture
 

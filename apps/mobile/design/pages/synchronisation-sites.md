@@ -40,12 +40,12 @@ Aucune couleur nouvelle. S'ajoute aux listes de S1 à S3.
 | Valeur                                                                              | Usage                                                          |
 | ----------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | Marqueur de site : 36, fond `surface3`, contour 1,5 `accent`, cible 44 (Android 48) | Un site                                                        |
-| Marqueur de groupe : 40, fond `surface2`, bord `borderStrong`, anneau 4 `surface3`  | Nombre de sites, comme sur le web                              |
+| Marqueur de groupe : 40, fond `surface2`, bord `lineStrong`, anneau 4 `surface3`    | Nombre de sites, comme sur le web                              |
 | Marqueur actif : 36, fond `accent`, texte `accentInk`, halo 6 `accentSoft`          | Site sélectionné                                               |
 | Trait de côte 1,25 `surface3`                                                       | Eau `surface0` et terre `surface1` se distinguent peu sans lui |
-| Texte de carte 11 / 16 (`textLow` pour les lieux, `textMedium` pour l'attribution)  | Carte                                                          |
+| Texte de carte 11 / 16 (`textLow` pour les lieux, `textMed` pour l'attribution)     | Carte                                                          |
 | En-tête Sites : 115 pt (iOS), 104 dp (Android), zone sûre comprise ; bascule de 184 | Carte et Liste                                                 |
-| Boutons de carte : colonne de 44 (Android 48), fond `surface2`, bord `borderStrong` | Agrandir, réduire, tout voir                                   |
+| Boutons de carte : colonne de 44 (Android 48), fond `surface2`, bord `lineStrong`   | Agrandir, réduire, tout voir                                   |
 | Aperçu replié : 214 pt (iOS), 226 dp (Android) ; déplié : 520 pt                    | Sheet sans voile, carte utilisable                             |
 | Mini-carte : 180 de haut, rayon 10                                                  | Fiche de site                                                  |
 | Ligne de plongée compacte : 60 minimum                                              | Aperçu et fiche de site                                        |

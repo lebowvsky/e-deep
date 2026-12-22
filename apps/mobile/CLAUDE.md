@@ -20,8 +20,9 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 6. **Routes dans `src/app/`** (D56), fichiers minces : l'écran vit dans `src/features/<domaine>/`.
    Tout fichier de `src/app/` devient une route : aucun test ni utilitaire dedans.
 7. **Pas de Maestro ni de Detox en V1** : Jest 30 + `jest-expo` + RNTL, `*.test.ts(x)` à côté du code.
-8. **Ne jamais deviner un visuel** : lire `apps/mobile/design/` (maquettes de la phase D) ; sans
-   maquette, demander.
+8. **Ne jamais deviner un visuel** : lire `apps/mobile/design/` (maquettes de la phase D, et
+   `critique.md`) ; sans maquette, demander. Pour implémenter un écran : skill
+   `implement-native-screen` (`.claude/skills/`).
 9. **Le protocole de sync vit dans `packages/client`** (Vitest) : l'app ne fait que l'adaptateur
    `LocalStore` (expo-sqlite) et l'orchestration.
 10. **Ne jamais toucher `apps/web` ni `apps/admin`** : un besoin côté web passe par une autre PR.
