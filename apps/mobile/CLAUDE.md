@@ -32,7 +32,8 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 - Pas de `any`, pas de `@ts-ignore`, pas de `as` de confort ; exports nommés (seul `export default` :
   les fichiers de route, imposé par Expo Router). Alias `@/` → `src/`. `@e-deep/shared` en
   `import type` seulement.
-- Styles : `StyleSheet.create` et valeurs de `@/theme/theme` (`theme`, `textVariant`) ; aucun
+- Styles : `StyleSheet.create` et valeurs de `@/theme/theme` (`theme`, `textVariant`, et pour les
+  valeurs natives `nativeTextVariant`, `theme.size`, D92) ; aucun
   `style={{…}}`, aucun littéral de couleur hors `src/theme/` et `app.config.ts` (ESLint, D58).
   ESLint n'attrape que l'hexadécimal, `rgb()` et `hsl()` : couleurs nommées, tailles et
   espacements en dur sont refusés en revue.
@@ -41,7 +42,7 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   `Intl.DateTimeFormat`, jamais d'un seul : la jointure diffère entre Hermes sur iOS (« à ») et
   Node ou Chrome (« , ») (constat de `/_dev/intl`, M0).
 - Accessibilité : rôle, nom et état sur chaque élément interactif, cibles ≥ 44 pt / 48 dp
-  (`theme.hitTarget`), `allowFontScaling` laissé actif, cartes regroupées, ordre de lecture = ordre
+  (`theme.hitTarget` : 44 pt sur iOS, 48 dp sur Android), `allowFontScaling` laissé actif, cartes regroupées, ordre de lecture = ordre
   visuel.
 - Code et commentaires en anglais ; texte vu par l'utilisateur en français.
 - Écran de développement : `src/app/_dev/` ; son implémentation se charge sous `if (__DEV__)` (ou
