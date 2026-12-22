@@ -10,7 +10,7 @@ Toutes les captures sont en @3x. iOS en pt, Android en dp.
 | ------------------------------------ | ----------------------- |
 | `30-dive-form-ios.png`               | 393 × 1153 (cadre haut) |
 | `30-dive-form-sections-ios.png`      | 393 × 3058 (cadre haut) |
-| `30-dive-form-ios-200.png`           | 393 × 2179 (cadre haut) |
+| `30-dive-form-ios-200.png`           | 393 × 2089 (cadre haut) |
 | `30-dive-form-android.png`           | 412 × 915               |
 | `31-dive-form-keyboard-ios.png`      | 393 × 852               |
 | `31-dive-form-keyboard-android.png`  | 412 × 915               |
@@ -58,8 +58,8 @@ Aucune couleur nouvelle. S'ajoute aux listes de S1 et S2.
 3. « Enregistrer », bouton
 4. « L’essentiel, section 1 sur 6 », titre, puis « les champs marqués d’une étoile sont obligatoires »
 5. « Site, obligatoire, aucun choix », bouton
-6. « Numéro de plongée, 128, calculé selon la date », texte (pas un champ)
-7. « Date, obligatoire, jeudi 9 avril 2026 », bouton
+6. « Date, obligatoire, jeudi 9 avril 2026 », bouton
+7. « Numéro 128, calculé selon la date », texte
 8. « Immersion, obligatoire, à remplir », puis « Sortie », boutons
 9. « Durée, en minutes, calculée depuis les heures, modifiable », champ
 10. « Profondeur max, en mètres, obligatoire », champ
@@ -89,8 +89,8 @@ Identique à `30-dive-form-ios`.
 3. « Enregistrer », bouton
 4. « L’essentiel, section 1 sur 6 », titre, puis « les champs marqués d’une étoile sont obligatoires »
 5. « Site, obligatoire, aucun choix », bouton
-6. « Numéro de plongée, 128, calculé selon la date », texte (pas un champ)
-7. « Date, obligatoire, jeudi 9 avril 2026 », bouton
+6. « Date, obligatoire, jeudi 9 avril 2026 », bouton
+7. « Numéro 128, calculé selon la date », texte
 8. « Immersion, obligatoire, à remplir », puis « Sortie », boutons
 9. « Durée, en minutes, calculée depuis les heures, modifiable », champ
 10. « Profondeur max, en mètres, obligatoire », champ
@@ -240,7 +240,7 @@ Comme `30-dive-form-ios`, avec « Modifier la plongée, numéro 127 » et « Enr
 
 ### `38-dive-saved-toast-ios`
 
-1. « Plongée 128 enregistrée, en attente de synchronisation », annoncé sans déplacer le focus
+1. « Plongée 128 enregistrée », annoncé sans déplacer le focus ; le bandeau dit déjà qu’elle attend la synchronisation
 2. Le détail, comme `23-dive-detail-pending-ios`
 
 ### `39-dive-delete-ios`
@@ -260,7 +260,7 @@ Comme `30-dive-form-ios`, avec « Modifier la plongée, numéro 127 » et « Enr
 
 ### Tranché (2026-12-22)
 
-1. **N° de plongée** : ARCHITECTURE (D26) le calcule selon la date et ne le stocke jamais. Le champ est en lecture seule, avec un cadenas et « Calculé selon la date », et l'avertissement « Le n° 127 existe déjà dans ton carnet » n'est pas dessiné. `37-dive-form-warnings-ios` ne montre que la profondeur.
+1. **N° de plongée** : ARCHITECTURE (D26) le calcule selon la date et ne le stocke jamais. Depuis S6, ce n'est plus un champ : un texte « n° 128 · calculé selon la date » en `caption`, sous la date dont il dépend, sans cadre ni cadenas. Et l'avertissement « Le n° 127 existe déjà dans ton carnet » n'est pas dessiné. `37-dive-form-warnings-ios` ne montre que la profondeur.
 2. **Paliers de décompression** : un interrupteur seul. Le détail (profondeur, durée) n'est pas enregistré (D-16), donc pas de champs ni de « Ajouter un palier ».
 3. **Plongée successive** : un interrupteur seul, avec dessous une proposition en texte (« Proposé : 3 h 30 après la n° 127 »). L'intervalle n'est pas enregistré (D-17), donc pas de champ.
 4. **« Paliers respectés »** : gardé dans « Déroulé », car le modèle le requiert et le web l'affiche.

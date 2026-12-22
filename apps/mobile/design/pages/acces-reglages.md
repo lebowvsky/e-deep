@@ -6,42 +6,42 @@ Canevas : https://claude.ai/artifact/66PPqHawLTQyM3rXvtVLpH
 
 Toutes les captures sont en @3x. iOS en pt, Android en dp.
 
-| Capture                                  | Taille logique          |
-| ---------------------------------------- | ----------------------- |
-| `50-startup-ios.png`                     | 393 × 852               |
-| `50-startup-failed-ios.png`              | 393 × 852               |
-| `51-login-ios.png`                       | 393 × 852               |
-| `51-login-ios-200.png`                   | 393 × 913 (cadre haut)  |
-| `51-login-keyboard-ios.png`              | 393 × 852               |
-| `51-login-keyboard-android.png`          | 412 × 915               |
-| `51-login-busy-ios.png`                  | 393 × 852               |
-| `51-login-error-ios.png`                 | 393 × 852               |
-| `51-login-rate-limited-ios.png`          | 393 × 852               |
-| `51-login-network-ios.png`               | 393 × 852               |
-| `51-login-server-ios.png`                | 393 × 852               |
-| `52-session-expired-ios.png`             | 393 × 852               |
-| `53-other-diver-ios.png`                 | 393 × 852               |
-| `53-other-diver-pending-ios.png`         | 393 × 852               |
-| `54-onboarding-required-ios.png`         | 393 × 852               |
-| `55-session-unavailable-ios.png`         | 393 × 852               |
-| `56-data-unreadable-ios.png`             | 393 × 852               |
-| `70-settings-ios.png`                    | 393 × 1068 (cadre haut) |
-| `70-settings-android.png`                | 412 × 1086 (cadre haut) |
-| `71-consent-ios.png`                     | 393 × 852               |
-| `71-consent-checked-ios.png`             | 393 × 852               |
-| `72-sign-out-ios.png`                    | 393 × 852               |
-| `72-sign-out-pending-ios.png`            | 393 × 852               |
-| `73-sign-out-all-ios.png`                | 393 × 852               |
-| `73-sign-out-all-done-ios.png`           | 393 × 852               |
-| `74-delete-account-ios.png`              | 393 × 852               |
-| `74-delete-account-keyboard-android.png` | 412 × 915               |
-| `74-delete-account-error-ios.png`        | 393 × 852               |
-| `74-delete-account-busy-ios.png`         | 393 × 852               |
-| `74-delete-account-done-ios.png`         | 393 × 852               |
-| `75-wipe-device-ios.png`                 | 393 × 852               |
-| `75-wipe-device-pending-ios.png`         | 393 × 852               |
-| `76-about-ios.png`                       | 393 × 852               |
-| `76-about-android.png`                   | 412 × 915               |
+| Capture                                  | Taille logique         |
+| ---------------------------------------- | ---------------------- |
+| `50-startup-ios.png`                     | 393 × 852              |
+| `50-startup-failed-ios.png`              | 393 × 852              |
+| `51-login-ios.png`                       | 393 × 852              |
+| `51-login-ios-200.png`                   | 393 × 913 (cadre haut) |
+| `51-login-keyboard-ios.png`              | 393 × 852              |
+| `51-login-keyboard-android.png`          | 412 × 915              |
+| `51-login-busy-ios.png`                  | 393 × 852              |
+| `51-login-error-ios.png`                 | 393 × 852              |
+| `51-login-rate-limited-ios.png`          | 393 × 852              |
+| `51-login-network-ios.png`               | 393 × 852              |
+| `51-login-server-ios.png`                | 393 × 852              |
+| `52-session-expired-ios.png`             | 393 × 852              |
+| `53-other-diver-ios.png`                 | 393 × 852              |
+| `53-other-diver-pending-ios.png`         | 393 × 852              |
+| `54-onboarding-required-ios.png`         | 393 × 852              |
+| `55-session-unavailable-ios.png`         | 393 × 852              |
+| `56-data-unreadable-ios.png`             | 393 × 852              |
+| `70-settings-ios.png`                    | 393 × 964 (cadre haut) |
+| `70-settings-android.png`                | 412 × 978 (cadre haut) |
+| `71-consent-ios.png`                     | 393 × 852              |
+| `71-consent-checked-ios.png`             | 393 × 852              |
+| `72-sign-out-ios.png`                    | 393 × 852              |
+| `72-sign-out-pending-ios.png`            | 393 × 852              |
+| `73-sign-out-all-ios.png`                | 393 × 852              |
+| `73-sign-out-all-done-ios.png`           | 393 × 852              |
+| `74-delete-account-ios.png`              | 393 × 852              |
+| `74-delete-account-keyboard-android.png` | 412 × 915              |
+| `74-delete-account-error-ios.png`        | 393 × 852              |
+| `74-delete-account-busy-ios.png`         | 393 × 852              |
+| `74-delete-account-done-ios.png`         | 393 × 852              |
+| `75-wipe-device-ios.png`                 | 393 × 852              |
+| `75-wipe-device-pending-ios.png`         | 393 × 852              |
+| `76-about-ios.png`                       | 393 × 852              |
+| `76-about-android.png`                   | 412 × 915              |
 
 ## 1. Tokens proposés
 
@@ -213,22 +213,20 @@ Identique à `51-login-ios`.
 1. « Réglages », titre
 2. « Compte », titre, puis « Camille Durand, camille.durand@example.com, niveau N2 »
 3. « Synchronisation », titre, puis « À jour, dernière synchronisation il y a 2 minutes, voir le détail », bouton, et « Synchroniser maintenant », bouton
-4. « Appareil », titre, puis « Effacer les données de cet appareil », bouton
-5. « Session », titre, puis « Se déconnecter » et « Déconnecter tous les appareils », boutons
-6. « Zone sensible », titre, puis « Supprimer mon compte », bouton, action destructive
-7. « À propos », titre, puis « Version 1.0.0, build 42 » et « Mentions, attributions et licences », bouton
-8. Onglets, « Réglages » sélectionné
+4. « Session », titre, puis « Se déconnecter » et « Déconnecter tous les appareils », boutons
+5. « Zone sensible », titre, puis « Supprimer mon compte », bouton, action destructive
+6. « À propos », titre, puis « Version 1.0.0, build 42 » et « Mentions, attributions et licences », bouton
+7. Onglets, « Réglages » sélectionné
 
 ### `70-settings-android`
 
 1. « Réglages », titre
 2. « Compte », titre, puis « Camille Durand, camille.durand@example.com, niveau N2 »
 3. « Synchronisation », titre, puis « À jour, dernière synchronisation il y a 2 minutes, voir le détail », bouton, et « Synchroniser maintenant », bouton
-4. « Appareil », titre, puis « Effacer les données de cet appareil », bouton
-5. « Session », titre, puis « Se déconnecter » et « Déconnecter tous les appareils », boutons
-6. « Zone sensible », titre, puis « Supprimer mon compte », bouton, action destructive
-7. « À propos », titre, puis « Version 1.0.0, build 42 » et « Mentions, attributions et licences », bouton
-8. Onglets, « Réglages » sélectionné
+4. « Session », titre, puis « Se déconnecter » et « Déconnecter tous les appareils », boutons
+5. « Zone sensible », titre, puis « Supprimer mon compte », bouton, action destructive
+6. « À propos », titre, puis « Version 1.0.0, build 42 » et « Mentions, attributions et licences », bouton
+7. Onglets, « Réglages » sélectionné
 
 ### `71-consent-ios`
 
@@ -399,7 +397,7 @@ Identique à `51-login-ios`.
 - **72, 73** : avec des modifications en attente, « Tout déconnecter » passe par les mêmes choix que `72-sign-out-pending-ios`. Pendant l'envoi, le bouton est occupé, comme sur `74-delete-account-busy-ios`.
 - **73, 74** : l'app revient à la connexion, avec un bandeau. Celui-ci disparaît à la première saisie.
 - **74** : demande du réseau. Sans réseau, même message que `51-login-network-ios`, et rien n'est supprimé.
-- **75** : la première capture part des réglages, la seconde de la connexion après une session expirée.
+- **75** : les deux captures partent de la connexion (S6), la première sans session, la seconde après une session expirée. L'action n'est plus dans les réglages, où « Se déconnecter » efface déjà l'appareil. Le message ne dit donc plus « il faudra te reconnecter ».
 - **Bouton destructif des alertes** : fond `surface1` et non `dangerSoft` comme en S3, pour un contraste d'au moins 4,5:1 sur le fond de l'alerte.
 
 ### Limites des captures

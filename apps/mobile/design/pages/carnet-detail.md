@@ -9,7 +9,7 @@ Toutes les captures sont en @3x. iOS en pt, Android en dp.
 | Capture                             | Taille logique          |
 | ----------------------------------- | ----------------------- |
 | `10-dives-ios.png`                  | 393 × 852               |
-| `10-dives-pending-ios.png`          | 393 × 1206 (cadre haut) |
+| `10-dives-pending-ios.png`          | 393 × 1246 (cadre haut) |
 | `10-dives-refresh-ios.png`          | 393 × 852               |
 | `10-dives-ios-200.png`              | 393 × 1133 (cadre haut) |
 | `10-dives-android.png`              | 412 × 915               |
@@ -27,10 +27,11 @@ Toutes les captures sont en @3x. iOS en pt, Android en dp.
 | `20-dive-detail-android.png`        | 412 × 915               |
 | `20-dive-detail-menu-ios.png`       | 393 × 852               |
 | `20-dive-detail-menu-android.png`   | 412 × 915               |
-| `21-dive-detail-partial-ios.png`    | 393 × 2355 (cadre haut) |
+| `21-dive-detail-partial-ios.png`    | 393 × 2302 (cadre haut) |
 | `22-dive-not-found-ios.png`         | 393 × 852               |
 | `23-dive-detail-pending-ios.png`    | 393 × 852               |
 | `23-dive-detail-invalid-ios.png`    | 393 × 852               |
+| `23-dive-detail-refused-ios.png`    | 393 × 852               |
 
 ## 1. Tokens proposés
 
@@ -70,7 +71,7 @@ Aucune couleur nouvelle. S'ajoute à la liste de S1.
 
 ### `10-dives-pending-ios`
 
-Comme `10-dives-ios`, avec « 2 modifications en attente, 1 à corriger », bouton, à la place de « À jour », et, à la fin de chaque carte, « en attente de synchronisation » ou « à corriger, refusée par le serveur ».
+Comme `10-dives-ios`, avec « 3 modifications en attente, 2 bloquées, voir le détail de la synchronisation », bouton, à la place de « À jour », et, à la fin de chaque carte, « en attente de synchronisation », « à corriger » ou « refusée ».
 
 ### `10-dives-refresh-ios`
 
@@ -226,7 +227,7 @@ Identique à `20-dive-detail-ios`.
 
 ### `21-dive-detail-partial-ios`
 
-Comme `20-dive-detail-ios`. Un champ vide se lit « Lest, non renseigné », suivi de « Compléter le lest », bouton. Le tiret n’est jamais lu.
+Comme `20-dive-detail-ios`. Une section incomplète se lit « Conditions », titre, puis « Compléter les conditions », bouton, puis ses lignes. Une valeur absente se lit « Lest, non renseigné » : le tiret n’est jamais lu.
 
 ### `22-dive-not-found-ios`
 
@@ -241,7 +242,11 @@ Comme `20-dive-detail-ios`, avec le bandeau « En attente de synchronisation » 
 
 ### `23-dive-detail-invalid-ios`
 
-Comme `20-dive-detail-ios`, avec le bandeau « À corriger… » puis « Corriger », bouton, entre les étiquettes et les mesures.
+Comme `20-dive-detail-ios`, avec, entre les étiquettes et les mesures, le bandeau « À corriger. Un membre de la palanquée n’existe plus : retire-le ou choisis-en un autre. Ta saisie est gardée. », puis « Corriger », bouton.
+
+### `23-dive-detail-refused-ios`
+
+Comme `21-dive-detail-partial-ios`, sans « Compléter », avec, entre les étiquettes et les mesures, le bandeau « Refusée. Le serveur a refusé cette modification. L’abandonner remet la version du serveur. », puis « Abandonner cette modification », bouton, qui ouvre la confirmation de `61`.
 
 ## 3. Décisions et écarts
 
@@ -249,14 +254,16 @@ Comme `20-dive-detail-ios`, avec le bandeau « À corriger… » puis « Corrige
 
 1. **Numéro de plongée** : « n° 127 » partout, cartes et détail. Le brief S2 écrivait « #127 ».
 2. **Profondeur en turquoise** : dans le détail aussi, seulement sur la plongée la plus profonde du carnet, avec « Ton record personnel ». Les autres détails affichent la profondeur en `textHigh`.
-3. **Ligne de synchronisation avec un élément bloqué** : « 2 en attente · 1 à corriger », la seconde partie en `warning` avec l'icône d'avertissement, jamais la couleur seule. État ajouté au badge des planches S1.
+3. **Ligne de synchronisation avec un élément bloqué** : « 3 en attente · 2 bloquées » (S6, remplace « 2 en attente · 1 à corriger »), la seconde partie en `warning` avec l'icône d'avertissement, jamais la couleur seule. État ajouté au badge des planches S1.
+4. **Élément bloqué** (S6) : « À corriger » avec « Corriger », ou « Refusée » avec « Abandonner cette modification » seulement. Les deux en `warning`, avec une icône différente.
+5. **Détail partiel** (S6) : un seul « Compléter » par section incomplète, dans son en-tête, qui ouvre le formulaire sur cette section. « Eau au fond » et « Visibilité » se complètent dans « Conditions ».
 
 ### Écarts au brief
 
 - **Captures plus hautes que l'écran** : `10-dives-pending-ios` (sinon « À corriger » est hors champ), les deux `-200`, `20-dive-detail-scrolled-ios` et `21-dive-detail-partial-ios`. Le contenu est déroulé d'un seul tenant, la barre d'onglets est posée en bas.
 - **« Avril 2026 · 6 plongées »** : les données fictives n'en ont que 2 en avril. J'affiche « 2 plongées · 1 h 40 ».
 - **Premier chargement sans total** : le contrat de synchronisation (`packages/shared/src/sync.ts`) ne donne pas le nombre total. J'affiche les plongées reçues et une barre indéterminée, pas un pourcentage.
-- **« À corriger »** : motif « Un membre de la palanquée n’existe plus dans ton carnet. », un refus que seul le serveur peut faire. Les erreurs que le formulaire détecte déjà ne servent pas d'exemple. Le bandeau de S1 parlait d'un numéro en double, mais S3 ne traite pas le doublon comme bloquant.
+- **« À corriger »** : motif « Un membre de la palanquée n’existe plus : retire-le ou choisis-en un autre. » (texte de S3, repris en S6), un refus que seul le serveur peut faire. Les erreurs que le formulaire détecte déjà ne servent pas d'exemple. Le bandeau de S1 parlait d'un numéro en double, mais S3 ne traite pas le doublon comme bloquant.
 - **« + » absent** du carnet vide (un seul appel demandé) et du premier chargement.
 - **Carte « Site »** : elle montre aussi « Ta profondeur max ici », ajout de ma part.
 - **« Plongé avec »** : 3 avatars puis « + 11 autres », pour que toute la sheet tienne sans défiler.

@@ -21,7 +21,7 @@
    "x": 473,
    "y": 0,
    "w": 393,
-   "h": 1206,
+   "h": 1246,
    "title": "10-dives-pending-ios"
   },
   "10-dives-refresh-ios.dc.html": {
@@ -147,7 +147,7 @@
    "x": 0,
    "y": 10525,
    "w": 393,
-   "h": 2355,
+   "h": 2302,
    "title": "21-dive-detail-partial-ios"
   },
   "22-dive-not-found-ios.dc.html": {
@@ -170,6 +170,13 @@
    "w": 393,
    "h": 852,
    "title": "23-dive-detail-invalid-ios"
+  },
+  "23-dive-detail-refused-ios.dc.html": {
+   "x": 1892,
+   "y": 10525,
+   "w": 393,
+   "h": 852,
+   "title": "23-dive-detail-refused-ios"
   }
  },
  "order": [
@@ -195,7 +202,8 @@
   "21-dive-detail-partial-ios.dc.html",
   "22-dive-not-found-ios.dc.html",
   "23-dive-detail-pending-ios.dc.html",
-  "23-dive-detail-invalid-ios.dc.html"
+  "23-dive-detail-invalid-ios.dc.html",
+  "23-dive-detail-refused-ios.dc.html"
  ],
  "notes": {
   "titre-0": {
@@ -253,9 +261,9 @@
   "titre-4": {
    "x": 0,
    "y": 10285,
-   "text": "Détail : partiel, introuvable, en attente, à corriger",
+   "text": "Détail : partiel, introuvable, en attente, à corriger, refusée",
    "kind": "title1",
-   "maxW": 1812
+   "maxW": 2285
   }
  },
  "designSystems": []
