@@ -1,6 +1,16 @@
-import { DatabaseNotEncryptedError, openDiverDatabase } from '@/shared/lib/db/database';
-import { purgeLocalData, switchDiver } from '@/shared/lib/db/purge';
-import { readDiverId, readToken, writeToken } from '@/shared/lib/secureStore/secureStore';
+import {
+  DatabaseKeyMismatchError,
+  DatabaseNotEncryptedError,
+  openDiverDatabase,
+} from '@/shared/lib/db/database';
+import { DatabasePurgeError, purgeLocalData, switchDiver } from '@/shared/lib/db/purge';
+import {
+  MalformedSecureValueError,
+  readDiverId,
+  readToken,
+  SecureStoreError,
+  writeToken,
+} from '@/shared/lib/secureStore/secureStore';
 
 import {
   API_BASE_URL,
@@ -27,6 +37,7 @@ jest.mock('@/shared/lib/secureStore/secureStore', () => {
   );
   return {
     MalformedSecureValueError: actual.MalformedSecureValueError,
+    SecureStoreError: actual.SecureStoreError,
     readToken: jest.fn(),
     writeToken: jest.fn(),
     readDiverId: jest.fn(),
@@ -37,11 +48,20 @@ jest.mock('@/shared/lib/db/database', () => {
     '@/shared/lib/db/database',
   );
   return {
+    DatabaseKeyMismatchError: actual.DatabaseKeyMismatchError,
     DatabaseNotEncryptedError: actual.DatabaseNotEncryptedError,
     openDiverDatabase: jest.fn(),
   };
 });
-jest.mock('@/shared/lib/db/purge', () => ({ purgeLocalData: jest.fn(), switchDiver: jest.fn() }));
+jest.mock('@/shared/lib/db/purge', () => {
+  const actual: typeof import('@/shared/lib/db/purge') =
+    jest.requireActual('@/shared/lib/db/purge');
+  return {
+    DatabasePurgeError: actual.DatabasePurgeError,
+    purgeLocalData: jest.fn(),
+    switchDiver: jest.fn(),
+  };
+});
 jest.mock('../../../../modules/device-privacy');
 
 let fetchSpy: jest.SpiedFunction<typeof fetch>;
@@ -51,6 +71,8 @@ function answer(routes: FakeRoutes): void {
 }
 const ok = (status: number, body?: unknown, headers?: Record<string, string>) => () =>
   Promise.resolve(jsonResponse(status, body, headers));
+
+const fetchedUrls = () => fetchSpy.mock.calls.map(([url]) => url);
 
 const callOrder = (fn: (...args: never[]) => unknown) =>
   jest.mocked(fn).mock.invocationCallOrder[0] ?? Number.NaN;
@@ -161,6 +183,30 @@ describe('signInDiver', () => {
     expect(writeToken).not.toHaveBeenCalled();
   });
 
+  it('revokes the session an answer off contract opened, storing nothing', async () => {
+    answer({
+      'POST mobile/auth/login': ok(200, { ...loginResponse(), me: null }),
+      'POST mobile/auth/logout': ok(204),
+    });
+
+    const error = await failureOf(signInDiver(EMAIL, PASSWORD));
+
+    expect(error).toMatchObject({ kind: 'invalid-response' });
+    expect(fetchSpy.mock.calls[1]?.[0]).toBe(`${API_BASE_URL}/mobile/auth/logout`);
+    expect(authorizationOf(fetchSpy.mock.calls[1]?.[1])).toBe(`Bearer ${TOKEN}`);
+    for (const message of messagesOf(error)) expect(message).not.toContain(TOKEN);
+    expect(switchDiver).not.toHaveBeenCalled();
+    expect(writeToken).not.toHaveBeenCalled();
+    expect(purgeLocalData).not.toHaveBeenCalled();
+  });
+
+  it('revokes nothing when the answer off contract has no well-formed token', async () => {
+    answer({ 'POST mobile/auth/login': ok(200, { ...loginResponse(), token: 'not-a-token' }) });
+
+    await expect(signInDiver(EMAIL, PASSWORD)).rejects.toMatchObject({ kind: 'invalid-response' });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
   it.each<[string, FakeRoutes]>([
     ['a 401', { 'POST mobile/auth/login': ok(401, { code: 'invalid-credentials' }) }],
     [
@@ -226,27 +272,87 @@ describe('restoreSession', () => {
     jest.mocked(readToken).mockResolvedValue(TOKEN);
     answer({});
 
-    await expect(restoreSession(jest.fn())).resolves.toEqual({ status: 'unavailable' });
+    await expect(restoreSession(jest.fn())).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'network',
+    });
     expect(purgeLocalData).not.toHaveBeenCalled();
   });
 
-  it('purges when the token is not the stored diver’s', async () => {
+  it('revokes the token, then purges, when it is not the stored diver’s', async () => {
     jest.mocked(readToken).mockResolvedValue(TOKEN);
     jest.mocked(readDiverId).mockResolvedValue(OTHER_DIVER_ID);
-    answer({ 'GET me': ok(200, meResponse()) });
+    answer({ 'GET me': ok(200, meResponse()), 'POST mobile/auth/logout': ok(204) });
 
     await expect(restoreSession(jest.fn())).resolves.toEqual({ status: 'signed-out' });
+    expect(fetchSpy.mock.calls[1]?.[0]).toBe(`${API_BASE_URL}/mobile/auth/logout`);
+    expect(authorizationOf(fetchSpy.mock.calls[1]?.[1])).toBe(`Bearer ${TOKEN}`);
+    expect(fetchSpy.mock.invocationCallOrder[1]).toBeLessThan(callOrder(purgeLocalData));
     expect(purgeLocalData).toHaveBeenCalledTimes(1);
     expect(openDiverDatabase).not.toHaveBeenCalled();
   });
 
-  it('purges when the database is not encrypted', async () => {
+  it.each([
+    ['the database is not encrypted', new DatabaseNotEncryptedError()],
+    ['the key does not read the database', new DatabaseKeyMismatchError()],
+    ['the stored key is malformed', new MalformedSecureValueError('databaseKey')],
+  ])('revokes the token and purges when %s', async (_case, error) => {
     jest.mocked(readToken).mockResolvedValue(TOKEN);
-    answer({ 'GET me': ok(200, meResponse()) });
-    jest.mocked(openDiverDatabase).mockRejectedValue(new DatabaseNotEncryptedError());
+    answer({ 'GET me': ok(200, meResponse()), 'POST mobile/auth/logout': ok(204) });
+    jest.mocked(openDiverDatabase).mockRejectedValue(error);
 
     await expect(restoreSession(jest.fn())).resolves.toEqual({ status: 'signed-out' });
+    expect(fetchSpy.mock.calls[1]?.[0]).toBe(`${API_BASE_URL}/mobile/auth/logout`);
     expect(purgeLocalData).toHaveBeenCalledTimes(1);
+  });
+
+  it('revokes the token and purges when the stored diver id is malformed', async () => {
+    jest.mocked(readToken).mockResolvedValue(TOKEN);
+    jest.mocked(readDiverId).mockRejectedValue(new MalformedSecureValueError('diverId'));
+    answer({ 'GET me': ok(200, meResponse()), 'POST mobile/auth/logout': ok(204) });
+
+    await expect(restoreSession(jest.fn())).resolves.toEqual({ status: 'signed-out' });
+    expect(fetchedUrls()).toContain(`${API_BASE_URL}/mobile/auth/logout`);
+    expect(purgeLocalData).toHaveBeenCalledTimes(1);
+  });
+
+  it('purges with no request when the stored token is malformed', async () => {
+    jest.mocked(readToken).mockRejectedValue(new MalformedSecureValueError('token'));
+
+    await expect(restoreSession(jest.fn())).resolves.toEqual({ status: 'signed-out' });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(purgeLocalData).toHaveBeenCalledTimes(1);
+  });
+
+  it('still ends signed out when that purge fails', async () => {
+    jest.mocked(readToken).mockRejectedValue(new MalformedSecureValueError('token'));
+    jest.mocked(purgeLocalData).mockRejectedValue(new DatabasePurgeError());
+
+    await expect(restoreSession(jest.fn())).resolves.toEqual({ status: 'signed-out' });
+  });
+
+  it('is unavailable for a storage reason, without a request, when SecureStore fails', async () => {
+    jest.mocked(readToken).mockRejectedValue(new SecureStoreError('read', 'token'));
+
+    await expect(restoreSession(jest.fn())).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'storage',
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(purgeLocalData).not.toHaveBeenCalled();
+  });
+
+  it('is unavailable for a storage reason, keeping everything, when opening fails otherwise', async () => {
+    jest.mocked(readToken).mockResolvedValue(TOKEN);
+    answer({ 'GET me': ok(200, meResponse()) });
+    jest.mocked(openDiverDatabase).mockRejectedValue(new Error('disk I/O error'));
+
+    await expect(restoreSession(jest.fn())).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'storage',
+    });
+    expect(fetchedUrls()).not.toContain(`${API_BASE_URL}/mobile/auth/logout`);
+    expect(purgeLocalData).not.toHaveBeenCalled();
   });
 });
 

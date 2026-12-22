@@ -14,10 +14,12 @@ const MARKER_NAME = '.e-deep-installed';
  */
 export async function ensureInstallMarker(): Promise<void> {
   const marker = new File(Paths.document, MARKER_NAME);
-  if (marker.exists) return;
-  await clearSecureStore();
-  marker.create();
-  // Out of the backup too: restored by iCloud after a reinstall, the marker would keep the secrets
-  // that survived in the Keychain.
+  if (!marker.exists) {
+    await clearSecureStore();
+    marker.create();
+  }
+  // Out of the backup, at every launch (idempotent): restored by iCloud after a reinstall, the
+  // marker would keep the secrets that survived in the Keychain. Also covers a marker written
+  // before the flag was set, or whose flag was lost.
   excludeFromBackup(marker.uri);
 }

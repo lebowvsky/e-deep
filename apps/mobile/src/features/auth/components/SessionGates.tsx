@@ -18,7 +18,13 @@ export function SignedInGate({ children }: { children: ReactNode }) {
     case 'loading':
       return <View style={styles.blank} />;
     case 'unavailable':
-      return <SessionUnavailableScreen onRetry={session.retry} onSignOut={session.signOut} />;
+      return (
+        <SessionUnavailableScreen
+          reason={session.reason}
+          onRetry={session.retry}
+          onSignOut={session.signOut}
+        />
+      );
   }
 }
 

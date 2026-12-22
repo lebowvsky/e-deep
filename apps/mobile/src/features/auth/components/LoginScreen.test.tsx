@@ -26,16 +26,23 @@ jest.mock('@/shared/config/variant', () => ({ appVariant: () => 'production' }))
 jest.mock('@/shared/lib/devicePrivacy/prepareDevice', () => ({
   prepareDevice: () => Promise.resolve(),
 }));
-jest.mock('@/shared/lib/secureStore/secureStore', () => ({
-  readToken: jest.fn(),
-  writeToken: jest.fn(),
-  readDiverId: jest.fn(),
-}));
+jest.mock('@/shared/lib/secureStore/secureStore', () => {
+  const actual: typeof import('@/shared/lib/secureStore/secureStore') = jest.requireActual(
+    '@/shared/lib/secureStore/secureStore',
+  );
+  return {
+    MalformedSecureValueError: actual.MalformedSecureValueError,
+    readToken: jest.fn(),
+    writeToken: jest.fn(),
+    readDiverId: jest.fn(),
+  };
+});
 jest.mock('@/shared/lib/db/database', () => {
   const actual: typeof import('@/shared/lib/db/database') = jest.requireActual(
     '@/shared/lib/db/database',
   );
   return {
+    DatabaseKeyMismatchError: actual.DatabaseKeyMismatchError,
     DatabaseNotEncryptedError: actual.DatabaseNotEncryptedError,
     openDiverDatabase: jest.fn(),
   };

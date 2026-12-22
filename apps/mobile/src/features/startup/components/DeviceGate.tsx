@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/shared/ui/Button';
 import { textVariant, theme } from '@/theme/theme';
 
 import { useDeviceReady } from '../useDeviceReady';
@@ -22,16 +23,10 @@ export function DeviceGate({ children }: { children: ReactNode }) {
         Démarrage impossible
       </Text>
       <Text style={styles.text}>
-        L’app n’a pas pu protéger les données de cet appareil. Réessayez ; si le problème persiste,
-        redémarrez le téléphone.
+        L’app n’a pas pu protéger les données de cet appareil. Réessaie ; si le problème persiste,
+        redémarre le téléphone.
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={retry}
-        style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
-      >
-        <Text style={styles.buttonLabel}>Réessayer</Text>
-      </Pressable>
+      <Button label="Réessayer" onPress={retry} busy={status === 'retrying'} />
     </SafeAreaView>
   );
 }
@@ -53,20 +48,5 @@ const styles = StyleSheet.create({
   text: {
     ...textVariant('bodyLg'),
     color: theme.color.textMed,
-  },
-  button: {
-    minHeight: theme.hitTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: theme.space[5],
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.color.accent,
-  },
-  buttonPressed: {
-    opacity: theme.opacity.busy,
-  },
-  buttonLabel: {
-    ...textVariant('button'),
-    color: theme.color.accentInk,
   },
 });

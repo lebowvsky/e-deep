@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { prepareDevice } from '@/shared/lib/devicePrivacy/prepareDevice';
 
-export type DeviceStatus = 'preparing' | 'ready' | 'failed';
+/** `retrying`: a retry after a failure, still on the failure screen until it settles. */
+export type DeviceStatus = 'preparing' | 'ready' | 'failed' | 'retrying';
 
 /** The state of `prepareDevice()` (reinstall check, app switcher), with a retry after a failure. */
 export function useDeviceReady(): { status: DeviceStatus; retry: () => void } {
@@ -25,7 +26,7 @@ export function useDeviceReady(): { status: DeviceStatus; retry: () => void } {
   }, [attempt]);
 
   const retry = useCallback(() => {
-    setStatus('preparing');
+    setStatus('retrying');
     setAttempt((previous) => previous + 1);
   }, []);
 

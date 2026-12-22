@@ -4,6 +4,7 @@ import { InvalidDiverIdError } from '@/shared/lib/diverId';
 
 import {
   clearSecureStore,
+  clearToken,
   MalformedSecureValueError,
   readDiverId,
   readOrCreateDatabaseKey,
@@ -34,7 +35,8 @@ jest.mock('expo-crypto', () => ({
 }));
 
 const DIVER_ID = '0193f3a8-7c2e-7a41-9b2d-5e8f1c3a6d40';
-const TOKEN = 'edm_secret-token-value';
+/** `edm_` + 43 base64url characters, like a real token. */
+const TOKEN = `edm_${'Ab3_-'.repeat(8)}Ab3`;
 const THIS_DEVICE_ONLY = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
 
 beforeEach(() => {
@@ -120,6 +122,27 @@ describe('secureStore', () => {
       'diver.id',
       'db.key',
     ]);
+  });
+
+  it('reports a malformed stored token without quoting it', async () => {
+    mockStore.set('session.token', 'edm_too-short');
+
+    const error: unknown = await readToken().catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(MalformedSecureValueError);
+    expect(error).toHaveProperty('message', 'Malformed value in SecureStore: token');
+  });
+
+  it('clears the token alone', async () => {
+    await writeToken(TOKEN);
+    await writeDiverId(DIVER_ID);
+    await readOrCreateDatabaseKey();
+
+    await clearToken();
+
+    expect(mockStore.has('session.token')).toBe(false);
+    expect(mockStore.has('diver.id')).toBe(true);
+    expect(mockStore.has('db.key')).toBe(true);
   });
 
   it('never puts the token in an error message', async () => {

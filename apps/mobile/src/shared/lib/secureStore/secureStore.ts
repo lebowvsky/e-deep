@@ -5,6 +5,7 @@ import { getRandomBytes } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 
 import { assertDiverId, isDiverId } from '@/shared/lib/diverId';
+import { isSessionToken } from '@/shared/lib/sessionToken';
 
 /** The entries of SecureStore, by role. The values are the stored keys. */
 const ENTRY = {
@@ -63,13 +64,23 @@ async function remove(entry: Entry): Promise<void> {
   }
 }
 
-/** The session token (`edm_…`), or `null` when signed out. */
-export function readToken(): Promise<string | null> {
-  return read('token');
+/**
+ * The session token (`edm_…`), or `null` when signed out.
+ * @throws MalformedSecureValueError when the stored value is not a session token.
+ */
+export async function readToken(): Promise<string | null> {
+  const value = await read('token');
+  if (value !== null && !isSessionToken(value)) throw new MalformedSecureValueError('token');
+  return value;
 }
 
 export function writeToken(token: string): Promise<void> {
   return write('token', token);
+}
+
+/** Deletes the session token alone: the first step of a purge (see `purgeLocalData`). */
+export function clearToken(): Promise<void> {
+  return remove('token');
 }
 
 /**

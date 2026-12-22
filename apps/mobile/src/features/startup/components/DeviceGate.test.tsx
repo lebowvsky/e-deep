@@ -45,4 +45,34 @@ describe('DeviceGate', () => {
     expect(await screen.findByText('Contenu de l’app')).toBeOnTheScreen();
     expect(prepareDevice).toHaveBeenCalledTimes(2);
   });
+
+  it('stays on the failure screen with a busy button while the retry runs', async () => {
+    jest.mocked(prepareDevice).mockRejectedValueOnce(new Error('keychain'));
+    let finish: () => void = () => undefined;
+    jest.mocked(prepareDevice).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    await render(<DeviceGate>{app}</DeviceGate>);
+
+    await user.press(await screen.findByRole('button', { name: 'Réessayer' }));
+
+    expect(screen.getByRole('header', { name: 'Démarrage impossible' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeBusy();
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeDisabled();
+
+    finish();
+
+    expect(await screen.findByText('Contenu de l’app')).toBeOnTheScreen();
+  });
+
+  it('asks the diver to retry, in the informal voice', async () => {
+    jest.mocked(prepareDevice).mockRejectedValueOnce(new Error('keychain'));
+
+    await render(<DeviceGate>{app}</DeviceGate>);
+
+    expect(await screen.findByText(/Réessaie ; si le problème persiste/)).toBeOnTheScreen();
+  });
 });

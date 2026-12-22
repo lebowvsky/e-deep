@@ -3,6 +3,7 @@ import * as SQLite from 'expo-sqlite';
 import { InvalidDiverIdError } from '@/shared/lib/diverId';
 import {
   clearSecureStore,
+  clearToken,
   MalformedSecureValueError,
   readDiverId,
   writeDiverId,
@@ -19,6 +20,7 @@ jest.mock('@/shared/lib/secureStore/secureStore', () => {
     MalformedSecureValueError: actual.MalformedSecureValueError,
     readDiverId: jest.fn(),
     writeDiverId: jest.fn(() => Promise.resolve()),
+    clearToken: jest.fn(() => Promise.resolve()),
     clearSecureStore: jest.fn(() => Promise.resolve()),
   };
 });
@@ -45,10 +47,11 @@ beforeEach(() => {
 });
 
 describe('purgeLocalData', () => {
-  it('closes and deletes the database, then clears the secrets', async () => {
+  it('deletes the token, closes and deletes the database, then clears the secrets', async () => {
     await purgeLocalData();
 
     expect(SQLite.deleteDatabaseAsync).toHaveBeenCalledWith(`diver-${DIVER_ID}.db`);
+    expect(callOrder(clearToken)).toBeLessThan(callOrder(closeDiverDatabase));
     expect(callOrder(closeDiverDatabase)).toBeLessThan(callOrder(SQLite.deleteDatabaseAsync));
     expect(callOrder(SQLite.deleteDatabaseAsync)).toBeLessThan(callOrder(clearSecureStore));
   });
@@ -77,7 +80,7 @@ describe('purgeLocalData', () => {
     expect(clearSecureStore).toHaveBeenCalled();
   });
 
-  it('stops before the secrets when the file cannot be deleted, without naming it', async () => {
+  it('stops before the diver id and the key when the file cannot be deleted, without naming it', async () => {
     jest
       .mocked(SQLite.deleteDatabaseAsync)
       .mockRejectedValueOnce(
@@ -88,7 +91,41 @@ describe('purgeLocalData', () => {
 
     expect(error).toBeInstanceOf(DatabasePurgeError);
     expect(error).not.toHaveProperty('message', expect.stringContaining(DIVER_ID));
+    // The token is gone (no silent sign-in at the next launch); the id and the key stay, so the
+    // next purge finds the database again.
+    expect(clearToken).toHaveBeenCalledTimes(1);
     expect(clearSecureStore).not.toHaveBeenCalled();
+  });
+
+  it('runs one purge for callers that arrive while it runs', async () => {
+    let finishClose: () => void = () => undefined;
+    jest.mocked(closeDiverDatabase).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishClose = resolve;
+      }),
+    );
+
+    const first = purgeLocalData();
+    const second = purgeLocalData();
+    await Promise.resolve();
+    const third = purgeLocalData();
+    finishClose();
+    await Promise.all([first, second, third]);
+
+    expect(second).toBe(first);
+    expect(third).toBe(first);
+    expect(clearToken).toHaveBeenCalledTimes(1);
+    expect(clearSecureStore).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts a new purge once the previous one is over, even a failed one', async () => {
+    jest.mocked(SQLite.deleteDatabaseAsync).mockRejectedValueOnce(new Error('disk I/O error'));
+
+    await expect(purgeLocalData()).rejects.toBeInstanceOf(DatabasePurgeError);
+    await purgeLocalData();
+
+    expect(clearToken).toHaveBeenCalledTimes(2);
+    expect(clearSecureStore).toHaveBeenCalledTimes(1);
   });
 
   it('still clears the secrets when no diver is stored, or a malformed one', async () => {

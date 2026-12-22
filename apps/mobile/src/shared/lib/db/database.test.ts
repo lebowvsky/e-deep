@@ -6,6 +6,7 @@ import { readOrCreateDatabaseKey } from '@/shared/lib/secureStore/secureStore';
 import { excludeFromBackup } from '../../../../modules/device-privacy';
 import {
   closeDiverDatabase,
+  DatabaseKeyMismatchError,
   DatabaseNotEncryptedError,
   databaseBackupStatus,
   openDiverDatabase,
@@ -26,10 +27,16 @@ const OTHER_DIVER_ID = '0193f3a8-7c2e-7a41-9b2d-5e8f1c3a6d41';
 const KEY = '0f'.repeat(32);
 
 // `cipherRow`: the row of `PRAGMA cipher_version`; SQLite without SQLCipher returns none.
-function fakeDatabase(cipherRow: unknown = { cipher_version: '4.6.1 community' }) {
+// `masterRead`: the first read of the file, which fails with a wrong key.
+function fakeDatabase(
+  cipherRow: unknown = { cipher_version: '4.6.1 community' },
+  masterRead: () => Promise<unknown> = () => Promise.resolve({ 'count(*)': 0 }),
+) {
   return {
     execAsync: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
-    getFirstAsync: jest.fn<Promise<unknown>, [string]>(() => Promise.resolve(cipherRow)),
+    getFirstAsync: jest.fn<Promise<unknown>, [string]>((sql) =>
+      sql === 'PRAGMA cipher_version' ? Promise.resolve(cipherRow) : masterRead(),
+    ),
     closeAsync: jest.fn<Promise<void>, []>(() => Promise.resolve()),
   };
 }
@@ -69,7 +76,10 @@ describe('openDiverDatabase', () => {
 
     await openDiverDatabase(DIVER_ID);
 
-    expect(database.getFirstAsync).toHaveBeenCalledWith('PRAGMA cipher_version');
+    expect(database.getFirstAsync.mock.calls.map(([sql]) => sql)).toEqual([
+      'PRAGMA cipher_version',
+      'SELECT count(*) FROM sqlite_master',
+    ]);
     expect(database.execAsync.mock.calls.map(([sql]) => sql)).toEqual([
       `PRAGMA key = "x'${KEY}'";`,
       'PRAGMA journal_mode = WAL;',
@@ -101,6 +111,22 @@ describe('openDiverDatabase', () => {
       expect(openDiverId()).toBeNull();
     },
   );
+
+  it('closes the database and reports a key that cannot read it, quoting neither', async () => {
+    const database = fakeDatabase(undefined, () =>
+      Promise.reject(new Error(`file is not a database: diver-${DIVER_ID}.db`)),
+    );
+    willOpen(database);
+
+    const error: unknown = await openDiverDatabase(DIVER_ID).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(DatabaseKeyMismatchError);
+    expect(error).not.toHaveProperty('message', expect.stringContaining(DIVER_ID));
+    expect(error).not.toHaveProperty('message', expect.stringContaining(KEY));
+    expect(database.closeAsync).toHaveBeenCalled();
+    expect(database.execAsync).toHaveBeenCalledTimes(1);
+    expect(openDiverId()).toBeNull();
+  });
 
   it.each(['0193F3A8-7C2E-7A41-9B2D-5E8F1C3A6D40', '../secrets', 'diver@example.com'])(
     'refuses the diver id %p without touching SQLite',

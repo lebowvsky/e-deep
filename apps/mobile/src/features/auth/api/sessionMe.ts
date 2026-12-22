@@ -4,6 +4,7 @@ import { isDateString, isOneOf, isRecord, isString } from '@e-deep/client/guards
 import type { MeResponse, OnboardingStatus } from '@e-deep/shared';
 
 import { isDiverId } from '@/shared/lib/diverId';
+import { isSessionToken } from '@/shared/lib/sessionToken';
 
 /**
  * The signed-in diver, as the app uses it. Policy versions stay plain strings: the app only compares
@@ -23,9 +24,6 @@ export interface LoginSession {
   expiresAt: string;
   me: SessionMe;
 }
-
-/** `edm_` + 43 base64url characters (32 random bytes), the only token the API accepts (D51). */
-const TOKEN_FORMAT = /^edm_[A-Za-z0-9_-]{43}$/;
 
 const ONBOARDING_STATUSES: readonly OnboardingStatus[] = [
   'profile-required',
@@ -58,7 +56,7 @@ export function isLoginSession(value: unknown): value is LoginSession {
   return (
     isRecord(value) &&
     isString(value.token) &&
-    TOKEN_FORMAT.test(value.token) &&
+    isSessionToken(value.token) &&
     isDateString(value.expiresAt) &&
     isSessionMe(value.me)
   );

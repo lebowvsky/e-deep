@@ -3,6 +3,7 @@ import * as SQLite from 'expo-sqlite';
 import { assertDiverId } from '@/shared/lib/diverId';
 import {
   clearSecureStore,
+  clearToken,
   MalformedSecureValueError,
   readDiverId,
   writeDiverId,
@@ -45,13 +46,34 @@ async function deleteDiverDatabase(diverId: string): Promise<void> {
   }
 }
 
+// The purge in progress, shared by every caller (sign-out, failed sign-in, diver change, launch,
+// 401, /_dev/db): two purges never run side by side.
+let purging: Promise<void> | null = null;
+
 /**
  * Deletes everything the signed-in diver left on the device (D57): logout, account deletion, diver
- * change, reinstall. Order: the database first, the secrets last. A crash midway then leaves at
+ * change, reinstall. A call made while a purge runs gets that purge. Order: the token first, so the
+ * session ends even if what follows fails (a token left behind would sign the diver back in at the
+ * next launch); then the database; the diver id and the key last. A failure midway then leaves at
  * worst the key and the diver id, which the next purge uses to find and delete the database; the
  * other order could leave a database whose name and key are both lost, never purged.
+ * @throws SecureStoreError, DatabasePurgeError
  */
-export async function purgeLocalData(): Promise<void> {
+export function purgeLocalData(): Promise<void> {
+  if (purging === null) {
+    const run = runPurge();
+    purging = run;
+    // Cleared once settled, success or failure: a failed purge is retried by the next call.
+    const settle = () => {
+      if (purging === run) purging = null;
+    };
+    run.then(settle, settle);
+  }
+  return purging;
+}
+
+async function runPurge(): Promise<void> {
+  await clearToken();
   // The open database and the stored diver's (they differ only on /_dev/db or after a bug). A
   // malformed stored id names no file: `openDiverDatabase` refuses such an id.
   const stored = await storedDiverId();
@@ -63,7 +85,7 @@ export async function purgeLocalData(): Promise<void> {
   await closeDiverDatabase();
   for (const diverId of diverIds) await deleteDiverDatabase(diverId);
   // The query cache (TanStack) and the map tile cache are cleared here once they exist (M1, M4):
-  // after the database, before the secrets.
+  // after the database, before the diver id and the key.
   await clearSecureStore();
 }
 

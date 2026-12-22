@@ -1,5 +1,7 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 
+import { useSession, type SessionState } from '@/features/auth/session/SessionProvider';
+
 import {
   DatabaseNotEncryptedError,
   databaseBackupStatus,
@@ -28,9 +30,20 @@ jest.mock('@/shared/lib/db/purge', () => {
   return { DatabasePurgeError: actual.DatabasePurgeError, purgeLocalData: jest.fn() };
 });
 jest.mock('../../../../modules/device-privacy');
+jest.mock('@/features/auth/session/SessionProvider', () => ({ useSession: jest.fn() }));
+
+function withSession(state: SessionState): void {
+  jest.mocked(useSession).mockReturnValue({
+    ...state,
+    signIn: jest.fn(),
+    signOut: jest.fn(),
+    retry: jest.fn(),
+  });
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
+  withSession({ status: 'signed-out' });
   jest.mocked(readCipherVersion).mockResolvedValue('4.6.1 community');
   jest.mocked(databaseBackupStatus).mockReturnValue({
     directory: '/sandbox/Documents/SQLite',
@@ -86,5 +99,41 @@ describe('DevDbScreen', () => {
     expect(
       await screen.findByRole('alert', { name: 'Échec de la purge : DatabasePurgeError' }),
     ).toBeOnTheScreen();
+  });
+
+  it.each<[string, SessionState]>([
+    [
+      'signed in',
+      {
+        status: 'signed-in',
+        me: {
+          account: { role: 'diver' },
+          diver: { id: DEV_DIVER_ID, firstName: 'Léa' },
+          consent: null,
+          currentPolicyVersion: '2026-11',
+          onboarding: 'complete',
+        },
+        onUnauthenticated: jest.fn(),
+      },
+    ],
+    ['unavailable', { status: 'unavailable', reason: 'network' }],
+  ])('opens nothing and asks to sign out when %s', async (_case, state) => {
+    withSession(state);
+
+    await render(<DevDbScreen />);
+
+    expect(screen.getByText('Déconnecte-toi pour utiliser cet écran.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Purger' })).not.toBeOnTheScreen();
+    expect(openDiverDatabase).not.toHaveBeenCalled();
+    expect(purgeLocalData).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing while the session is loading', async () => {
+    withSession({ status: 'loading' });
+
+    await render(<DevDbScreen />);
+
+    expect(screen.queryByText('Déconnecte-toi pour utiliser cet écran.')).not.toBeOnTheScreen();
+    expect(openDiverDatabase).not.toHaveBeenCalled();
   });
 });

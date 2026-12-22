@@ -18,6 +18,17 @@ export class DatabaseNotEncryptedError extends Error {
   }
 }
 
+/**
+ * The database cannot be read with the stored key (a key that is not the file's, or a file that is
+ * not a database). The message holds neither the key nor the file name.
+ */
+export class DatabaseKeyMismatchError extends Error {
+  override readonly name = 'DatabaseKeyMismatchError';
+  constructor() {
+    super('The local database cannot be read with the stored key');
+  }
+}
+
 export function databaseFileName(diverId: string): string {
   return `diver-${assertDiverId(diverId)}.db`;
 }
@@ -61,7 +72,8 @@ export function openDiverId(): string | null {
 
 /**
  * Opens the encrypted database of `diverId`, closing another diver's first. No schema yet (M1+).
- * @throws InvalidDiverIdError, DatabaseNotEncryptedError, or a SecureStore or SQLite error.
+ * @throws InvalidDiverIdError, DatabaseNotEncryptedError, DatabaseKeyMismatchError, or a SecureStore
+ * or SQLite error.
  */
 export async function openDiverDatabase(diverId: string): Promise<SQLite.SQLiteDatabase> {
   // Everything up to the first `await` runs synchronously: a second call sees `current` already set.
@@ -109,11 +121,22 @@ async function openEncrypted(diverId: string): Promise<SQLite.SQLiteDatabase> {
     // bytes need no key derivation, which would only slow every open down.
     await database.execAsync(`PRAGMA key = "x'${key}'";`);
     if ((await readCipherVersion(database)) === null) throw new DatabaseNotEncryptedError();
+    await assertKeyReadsDatabase(database);
     await database.execAsync('PRAGMA journal_mode = WAL;');
     await database.execAsync('PRAGMA foreign_keys = ON;');
     return database;
   } catch (error) {
     await database.closeAsync().catch(() => undefined);
     throw error;
+  }
+}
+
+// SQLCipher accepts any key without an error: only the first read of the file tells a wrong one
+// ("file is not a database"). Checked here, so a wrong key fails typed instead of on a later query.
+async function assertKeyReadsDatabase(database: SQLite.SQLiteDatabase): Promise<void> {
+  try {
+    await database.getFirstAsync('SELECT count(*) FROM sqlite_master');
+  } catch {
+    throw new DatabaseKeyMismatchError();
   }
 }

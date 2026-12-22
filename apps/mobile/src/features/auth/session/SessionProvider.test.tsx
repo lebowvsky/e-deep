@@ -1,9 +1,11 @@
 // The session at launch and at sign-out, rendered by Expo Router; the API is a fake `fetch`, the
 // device storage the mocked phase 5 modules (fakeDevice).
-import { userEvent } from '@testing-library/react-native';
+import { act, render, userEvent } from '@testing-library/react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
+import { Text } from 'react-native';
 
-import { purgeLocalData } from '@/shared/lib/db/purge';
+import { openDiverDatabase } from '@/shared/lib/db/database';
+import { DatabasePurgeError, purgeLocalData } from '@/shared/lib/db/purge';
 
 import { installFakeDevice, type FakeDevice } from '../testing/fakeDevice';
 import {
@@ -11,35 +13,56 @@ import {
   restoreApiBaseUrl,
   setApiBaseUrl,
   DIVER_ID,
+  EMAIL,
   fakeFetch,
   jsonResponse,
+  loginResponse,
   meResponse,
+  PASSWORD,
   TOKEN,
   type FakeRoutes,
 } from '../testing/sessionFixtures';
+import { SessionProvider, useSession, type Session } from './SessionProvider';
 
 jest.mock('@/shared/config/variant', () => ({ appVariant: () => 'production' }));
 jest.mock('@/shared/lib/devicePrivacy/prepareDevice', () => ({
   prepareDevice: () => Promise.resolve(),
 }));
-jest.mock('@/shared/lib/secureStore/secureStore', () => ({
-  readToken: jest.fn(),
-  writeToken: jest.fn(),
-  readDiverId: jest.fn(),
-}));
+jest.mock('@/shared/lib/secureStore/secureStore', () => {
+  const actual: typeof import('@/shared/lib/secureStore/secureStore') = jest.requireActual(
+    '@/shared/lib/secureStore/secureStore',
+  );
+  return {
+    MalformedSecureValueError: actual.MalformedSecureValueError,
+    readToken: jest.fn(),
+    writeToken: jest.fn(),
+    readDiverId: jest.fn(),
+  };
+});
 jest.mock('@/shared/lib/db/database', () => {
   const actual: typeof import('@/shared/lib/db/database') = jest.requireActual(
     '@/shared/lib/db/database',
   );
   return {
+    DatabaseKeyMismatchError: actual.DatabaseKeyMismatchError,
     DatabaseNotEncryptedError: actual.DatabaseNotEncryptedError,
     openDiverDatabase: jest.fn(),
   };
 });
-jest.mock('@/shared/lib/db/purge', () => ({ purgeLocalData: jest.fn(), switchDiver: jest.fn() }));
+jest.mock('@/shared/lib/db/purge', () => {
+  const actual: typeof import('@/shared/lib/db/purge') =
+    jest.requireActual('@/shared/lib/db/purge');
+  return {
+    DatabasePurgeError: actual.DatabasePurgeError,
+    purgeLocalData: jest.fn(),
+    switchDiver: jest.fn(),
+  };
+});
 jest.mock('../../../../modules/device-privacy');
 
 const APP_ROOT = './src/app';
+const UNREADABLE =
+  'Les données de l’app sur cet appareil sont illisibles. Déconnecte-toi pour repartir de zéro.';
 const FINISH_ON_THE_WEB = 'Termine ton inscription sur edeep-diving.com, puis reviens ici.';
 
 let device: FakeDevice;
@@ -121,6 +144,46 @@ describe('session at launch', () => {
     expect(await screen.findByRole('header', { name: 'Bonjour Léa' })).toBeOnTheScreen();
   });
 
+  it('sends the sign-in to the unavailable screen when the API cannot be reached', async () => {
+    device = installFakeDevice({ token: TOKEN, diverId: DIVER_ID });
+    answer({});
+
+    await renderRouter(APP_ROOT, { initialUrl: '/login' });
+
+    expect(await screen.findByRole('header', { name: 'Connexion impossible' })).toBeOnTheScreen();
+    expect(screen).toHavePathname('/');
+  });
+
+  it.each(['/', '/login'])(
+    'offers only the sign-out when the device storage fails (opened on %s)',
+    async (initialUrl) => {
+      device = installFakeDevice({ token: TOKEN, diverId: DIVER_ID });
+      answer({ 'GET me': respond(200, meResponse()) });
+      jest.mocked(openDiverDatabase).mockRejectedValue(new Error('disk I/O error'));
+
+      await renderRouter(APP_ROOT, { initialUrl });
+
+      expect(await screen.findByRole('header', { name: 'Données illisibles' })).toBeOnTheScreen();
+      expect(screen.getByText(UNREADABLE)).toBeOnTheScreen();
+      expect(screen).toHavePathname('/');
+      expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeOnTheScreen();
+      expect(device.token).toBe(TOKEN);
+    },
+  );
+
+  it('purges and opens on the sign-in from « Se déconnecter » when the storage fails', async () => {
+    device = installFakeDevice({ token: TOKEN, diverId: DIVER_ID });
+    answer({ 'GET me': respond(200, meResponse()), 'POST mobile/auth/logout': respond(204) });
+    jest.mocked(openDiverDatabase).mockRejectedValue(new Error('disk I/O error'));
+    const user = userEvent.setup();
+    await renderRouter(APP_ROOT, { initialUrl: '/' });
+
+    await user.press(await screen.findByRole('button', { name: 'Se déconnecter' }));
+
+    expect(await screen.findByRole('header', { name: 'Connexion' })).toBeOnTheScreen();
+    expect(device).toEqual({ token: null, diverId: null });
+  });
+
   it.each([
     ['the profile is not done', { onboarding: 'profile-required', consent: null }],
     ['the consent is missing', { onboarding: 'consent-required', consent: null }],
@@ -163,5 +226,103 @@ describe('sign-out', () => {
     expect(fetchedPaths()).toContain(`${API_BASE_URL}/mobile/auth/logout`);
     expect(purgeLocalData).toHaveBeenCalledTimes(1);
     expect(device).toEqual({ token: null, diverId: null });
+  });
+
+  it('ends signed out when the purge fails', async () => {
+    answer({ 'GET me': respond(200, meResponse()), 'POST mobile/auth/logout': respond(204) });
+    jest.mocked(purgeLocalData).mockRejectedValue(new DatabasePurgeError());
+    const user = userEvent.setup();
+    await renderRouter(APP_ROOT, { initialUrl: '/' });
+
+    await user.press(await screen.findByRole('button', { name: 'Se déconnecter' }));
+
+    expect(await screen.findByRole('header', { name: 'Connexion' })).toBeOnTheScreen();
+    expect(screen).toHavePathname('/login');
+  });
+});
+
+describe('401 of an authenticated call', () => {
+  let current: Session | null = null;
+
+  function Probe() {
+    const session = useSession();
+    current = session;
+    return <Text>{session.status}</Text>;
+  }
+
+  /** The session shown now; fails when it is not signed in. */
+  function signedIn(): Extract<Session, { status: 'signed-in' }> {
+    if (current?.status !== 'signed-in') throw new Error('expected a signed-in session');
+    return current;
+  }
+
+  beforeEach(async () => {
+    current = null;
+    device = installFakeDevice({ token: TOKEN, diverId: DIVER_ID });
+    answer({
+      'GET me': respond(200, meResponse()),
+      'POST mobile/auth/login': respond(200, loginResponse()),
+      'POST mobile/auth/logout': respond(204),
+    });
+    await render(
+      <SessionProvider>
+        <Probe />
+      </SessionProvider>,
+    );
+    await screen.findByText('signed-in');
+  });
+
+  it('purges once and signs out, however many calls are refused at once', async () => {
+    const { onUnauthenticated } = signedIn();
+
+    // `endSession` calls the purge at once: a second purge would show right after these calls.
+    await act(() => {
+      onUnauthenticated();
+      onUnauthenticated();
+      onUnauthenticated();
+    });
+
+    expect(await screen.findByText('signed-out')).toBeOnTheScreen();
+    expect(purgeLocalData).toHaveBeenCalledTimes(1);
+    expect(device).toEqual({ token: null, diverId: null });
+  });
+
+  it('leaves a session opened since then alone', async () => {
+    const stale = signedIn().onUnauthenticated;
+    await act(() => signedIn().signOut());
+    await act(() => {
+      if (current === null) throw new Error('no session');
+      return current.signIn(EMAIL, PASSWORD);
+    });
+    expect(screen.getByText('signed-in')).toBeOnTheScreen();
+    jest.mocked(purgeLocalData).mockClear();
+
+    await act(() => {
+      stale();
+    });
+
+    expect(screen.getByText('signed-in')).toBeOnTheScreen();
+    expect(purgeLocalData).not.toHaveBeenCalled();
+    expect(device.token).toBe(TOKEN);
+
+    await act(() => {
+      signedIn().onUnauthenticated();
+    });
+
+    expect(await screen.findByText('signed-out')).toBeOnTheScreen();
+    expect(purgeLocalData).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts no purge of its own during a sign-out', async () => {
+    const { onUnauthenticated, signOut } = signedIn();
+
+    await act(async () => {
+      const leaving = signOut();
+      onUnauthenticated();
+      await leaving;
+    });
+
+    expect(screen.getByText('signed-out')).toBeOnTheScreen();
+    expect(purgeLocalData).toHaveBeenCalledTimes(1);
   });
 });

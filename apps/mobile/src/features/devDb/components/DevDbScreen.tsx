@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useSession } from '@/features/auth/session/SessionProvider';
 import { textVariant, theme } from '@/theme/theme';
 
 import { DEV_DIVER_ID, useDevDatabase, type DevDatabaseState } from '../useDevDatabase';
@@ -11,8 +12,23 @@ const BACKUP_TEXT = {
   null: 'Sans objet (Android : allowBackup désactivé)',
 } as const;
 
-/** Development-only: the encryption of the development diver's database, and its purge. */
+/**
+ * Development-only: the encryption of the development diver's database, and its purge. Signed out
+ * only: opening that database closes the diver's, and its purge deletes the session.
+ */
 export function DevDbScreen() {
+  const { status } = useSession();
+  if (status === 'signed-out') return <DevDbPanel />;
+  return (
+    <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
+      {status === 'loading' ? null : (
+        <Text style={[styles.value, styles.notice]}>Déconnecte-toi pour utiliser cet écran.</Text>
+      )}
+    </SafeAreaView>
+  );
+}
+
+function DevDbPanel() {
   const { state, purge } = useDevDatabase();
   const isPurging = state.status === 'purging';
 
@@ -92,6 +108,9 @@ const styles = StyleSheet.create({
   content: {
     padding: theme.space[4],
     gap: theme.space[3],
+  },
+  notice: {
+    padding: theme.space[4],
   },
   row: {
     gap: theme.space[1],

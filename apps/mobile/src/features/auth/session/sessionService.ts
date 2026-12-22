@@ -2,7 +2,11 @@
 // what is purged when something fails.
 import { isApiHttpError } from '@e-deep/client/http';
 
-import { DatabaseNotEncryptedError, openDiverDatabase } from '@/shared/lib/db/database';
+import {
+  DatabaseKeyMismatchError,
+  DatabaseNotEncryptedError,
+  openDiverDatabase,
+} from '@/shared/lib/db/database';
 import { purgeLocalData, switchDiver } from '@/shared/lib/db/purge';
 import {
   MalformedSecureValueError,
@@ -38,51 +42,78 @@ export async function signInDiver(email: string, password: string): Promise<Sess
   return me;
 }
 
+export type UnavailableReason =
+  /** No usable answer from the API (network, timeout, 5xx, body off contract): retry later. */
+  | 'network'
+  /** The device storage failed (SecureStore, SQLite): retrying would fail again, sign out. */
+  | 'storage';
+
 export type RestoredSession =
   | { status: 'signed-out' }
   | { status: 'signed-in'; me: SessionMe }
   /** `GET /api/me` answered 401: `onUnauthenticated` was called and ends the session. */
   | { status: 'session-ended' }
-  /** No usable answer (network, timeout, 5xx, body off contract): the token is kept. */
-  | { status: 'unavailable' };
+  /** The session could not be loaded; the token is kept. */
+  | { status: 'unavailable'; reason: UnavailableReason };
 
-async function storedDiverId(): Promise<string | null> {
-  try {
-    return await readDiverId();
-  } catch (error) {
-    if (error instanceof MalformedSecureValueError) return null;
-    throw error;
-  }
+const SIGNED_OUT: RestoredSession = { status: 'signed-out' };
+
+/**
+ * Local data the app can never use, which only a purge repairs: a malformed stored value (token,
+ * diver id, key), a database without SQLCipher (D57), a key that does not read the database.
+ */
+function isUnusableLocalData(error: unknown): boolean {
+  return (
+    error instanceof MalformedSecureValueError ||
+    error instanceof DatabaseNotEncryptedError ||
+    error instanceof DatabaseKeyMismatchError
+  );
+}
+
+/**
+ * Ends a session the API has not ended: its token is revoked first when there is one (best effort,
+ * short timeout), so no valid token outlives the purge. A failed purge still signs out: the token
+ * goes first (`purgeLocalData`), and what is left is purged at the next sign-in.
+ */
+async function endLocally(token: string | null): Promise<RestoredSession> {
+  if (token !== null) await logout(token).catch(() => undefined);
+  await purgeLocalData().catch(() => undefined);
+  return SIGNED_OUT;
 }
 
 /**
  * The session at launch: none without a token; with one, the identity is asked again (nothing of it
- * is kept on the device outside the encrypted database, D56) and the database is opened.
- * @throws a storage error (SecureStore, SQLite)
+ * is kept on the device outside the encrypted database, D56) and the database is opened. Never
+ * throws: unusable local data is purged, any other storage failure is `unavailable` (`storage`).
  */
 export async function restoreSession(onUnauthenticated: () => void): Promise<RestoredSession> {
-  const token = await readToken();
-  if (token === null) return { status: 'signed-out' };
+  let token: string | null;
+  try {
+    token = await readToken();
+  } catch (error) {
+    return isUnusableLocalData(error)
+      ? await endLocally(null)
+      : { status: 'unavailable', reason: 'storage' };
+  }
+  if (token === null) return SIGNED_OUT;
 
   let me: SessionMe;
   try {
     me = await fetchMe(token, onUnauthenticated);
   } catch (error) {
-    return isApiHttpError(error, 401) ? { status: 'session-ended' } : { status: 'unavailable' };
+    return isApiHttpError(error, 401)
+      ? { status: 'session-ended' }
+      : { status: 'unavailable', reason: 'network' };
   }
 
-  // The token must belong to the diver whose data is on the device; anything else is purged.
-  if ((await storedDiverId()) !== me.diver.id) {
-    await purgeLocalData();
-    return { status: 'signed-out' };
-  }
   try {
+    // The token must belong to the diver whose data is on the device; anything else is purged.
+    if ((await readDiverId()) !== me.diver.id) return await endLocally(token);
     await openDiverDatabase(me.diver.id);
   } catch (error) {
-    if (!(error instanceof DatabaseNotEncryptedError)) throw error;
-    // The app never runs without SQLCipher (D57).
-    await purgeLocalData();
-    return { status: 'signed-out' };
+    return isUnusableLocalData(error)
+      ? await endLocally(token)
+      : { status: 'unavailable', reason: 'storage' };
   }
   return { status: 'signed-in', me };
 }

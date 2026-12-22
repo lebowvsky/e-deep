@@ -43,13 +43,14 @@ describe('ensureInstallMarker', () => {
     expect(excludeFromBackup).toHaveBeenCalledWith(mockMarker.uri);
   });
 
-  it('marker present: clears nothing', async () => {
+  it('marker present: clears nothing, still keeps the marker out of the backup', async () => {
     mockMarker.exists = true;
 
     await ensureInstallMarker();
 
     expect(clearSecureStore).not.toHaveBeenCalled();
     expect(mockMarker.create).not.toHaveBeenCalled();
+    expect(excludeFromBackup).toHaveBeenCalledWith(mockMarker.uri);
   });
 
   it('writes no marker when the secrets could not be cleared, so the next launch retries', async () => {
