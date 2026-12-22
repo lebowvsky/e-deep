@@ -224,7 +224,7 @@
    "x": 1438,
    "y": 1272,
    "w": 560,
-   "text": "Ordre de lecture, 61-sync-details-ios\n1. « Synchronisation », titre de la sheet (le focus y entre)\n2. « Fermer », bouton\n3. « Dernière synchronisation : il y a 12 minutes »\n4. « Bloquées, 2 », titre\n5. « Plongée 124, Tombant des Américains, à corriger, un membre de la palanquée n’existe plus… », puis « Corriger la plongée 124 », bouton\n6. « Plongée 122, Les Moines, refusée plusieurs fois par le serveur… », puis « Réessayer la plongée 122 » et « Abandonner cette modification, plongée 122 », boutons\n7. « En attente, 3 », titre, puis « Plongée 127, Pointe de la Revellata, nouvelle plongée », et de même pour les deux autres\n8. « Synchroniser maintenant », bouton",
+   "text": "Ordre de lecture, 61-sync-details-ios\n1. « Synchronisation », titre de la sheet (le focus y entre)\n2. « Fermer », bouton\n3. « Dernière synchronisation : il y a 12 minutes »\n4. « Bloquées, 2 », titre\n5. « Plongée 124, Tombant des Américains, à corriger, un membre de la palanquée n’existe plus… », puis « Corriger la plongée 124 », bouton\n6. « Plongée 122, Les Moines, refusée par le serveur… », puis « Abandonner cette modification, plongée 122 », bouton\n7. « En attente, 3 », titre, puis « Plongée 127, Pointe de la Revellata, nouvelle plongée », et de même pour les deux autres\n8. « Synchroniser maintenant », bouton",
    "fill": "blue",
    "size": "s"
   },
@@ -246,7 +246,7 @@
    "x": 2876,
    "y": 3879,
    "w": 560,
-   "text": "Ordre de lecture, 40-sites-map-ios\n1. « Sites », titre\n2. « Carte, sélectionné, 1 sur 2 », puis « Liste, 2 sur 2 », boutons\n3. « Agrandir la carte », « Réduire la carte », « Voir tous mes sites », boutons\n4. « Pointe de la Revellata, 8 plongées, sélectionné », bouton\n5. Les autres marqueurs, du nord au sud : « Sec de Centuri, 7 plongées », ou « Var, 48 plongées, agrandir » pour un groupe\n6. « OpenStreetMap », attribution\n7. Onglets, « Sites » sélectionné",
+   "text": "Ordre de lecture, 40-sites-map-ios\n1. « Sites », titre\n2. « Carte, sélectionné, 1 sur 2 », puis « Liste, 2 sur 2 », boutons\n3. « Agrandir la carte », « Réduire la carte », « Voir tous mes sites », boutons\n4. « Pointe de la Revellata, 8 plongées, sélectionné », bouton\n5. Les autres marqueurs, du nord au sud : « Sec de Centuri, 7 plongées », ou « 6 sites ici. Zoomer pour les voir » pour un groupe\n6. « OpenStreetMap », attribution\n7. Onglets, « Sites » sélectionné",
    "fill": "blue",
    "size": "s"
   },

@@ -276,15 +276,16 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
 - **S3, captures hautes** : `30-dive-form-ios`, `30-dive-form-ios-200`, `30-dive-form-sections-ios`, les
   trois `36-*`, `37-dive-form-warnings-ios` et `38-dive-form-edit-ios` déroulent tout le contenu.
 - **S3, tokens proposés** : [`pages/formulaire.md`](pages/formulaire.md) § 1, avec ceux de S1 et S2.
-- **S4, « Réessayer » sur un élément bloqué (61)** : ouvert. Le protocole ne connaît pas l'échec répété
-  d'un seul élément : renvoyé inchangé, un refus reçoit la même réponse. Dessiné comme le brief le
-  demande ; recommandation : seulement « Abandonner cette modification ».
+- **S4, élément refusé (61)** : seulement « Abandonner cette modification », avec confirmation. Un refus
+  renvoyé tel quel reçoit la même réponse : « Réessayer » reste sur l'échec global (60).
+- **S4, conflit (62)** : « modifiée ailleurs pendant que tu la modifiais ici », car le serveur ne dit pas
+  d'où vient la modification. Deux blocs superposés. La version du serveur est déjà affichée dans l'app,
+  la version locale est gardée en brouillon ; fermer la modale repousse le choix.
+- **S4, groupes de sites (40)** : la bulle d'un groupe compte les sites, comme sur le web (« 5 sites ici.
+  Zoomer pour les voir » pour le lecteur d'écran), et un appui agrandit la carte. Un site seul garde son
+  nombre de plongées.
 - **S4, fond de carte (40, 41, 44)** : ouvert. Fournisseur de tuiles à choisir avant M4 ; la mention
   « © OpenStreetMap » est provisoire. Le dessin de la carte est simplifié, il ne fait pas foi.
-- **S4, groupes de sites (40)** : ouvert. Marqueur à double anneau, total des plongées des sites proches,
-  absent du brief.
-- **S4, conflit (62)** : deux blocs superposés. La version du serveur est déjà affichée dans l'app, la
-  version locale est gardée en brouillon ; fermer la modale repousse le choix.
 - **S4, cas expliqués (63)** : un avis en haut du Carnet, gardé jusqu'à « J'ai compris ». Une plongée
   absente est nommée par son site et sa date, jamais par son numéro (calculé, D26).
 - **S4, capture en plus** : `44-site-detail-no-position-ios`. `44-site-detail-ios` et

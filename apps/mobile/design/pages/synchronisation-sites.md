@@ -40,7 +40,7 @@ Aucune couleur nouvelle. S'ajoute aux listes de S1 à S3.
 | Valeur                                                                              | Usage                                                          |
 | ----------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | Marqueur de site : 36, fond `surface3`, contour 1,5 `accent`, cible 44 (Android 48) | Un site                                                        |
-| Marqueur de groupe : 40, second anneau `accent` à 3                                 | Plusieurs sites trop proches                                   |
+| Marqueur de groupe : 40, fond `surface2`, bord `borderStrong`, anneau 4 `surface3`  | Nombre de sites, comme sur le web                              |
 | Marqueur actif : 36, fond `accent`, texte `accentInk`, halo 6 `accentSoft`          | Site sélectionné                                               |
 | Trait de côte 1,25 `surface3`                                                       | Eau `surface0` et terre `surface1` se distinguent peu sans lui |
 | Texte de carte 11 / 16 (`textLow` pour les lieux, `textMedium` pour l'attribution)  | Carte                                                          |
@@ -100,7 +100,7 @@ Un état qui change est annoncé sans déplacer le focus. Les marqueurs de la ca
 3. « Dernière synchronisation : il y a 12 minutes »
 4. « Bloquées, 2 », titre
 5. « Plongée 124, Tombant des Américains, à corriger, un membre de la palanquée n’existe plus… », puis « Corriger la plongée 124 », bouton
-6. « Plongée 122, Les Moines, refusée plusieurs fois par le serveur… », puis « Réessayer la plongée 122 » et « Abandonner cette modification, plongée 122 », boutons
+6. « Plongée 122, Les Moines, refusée par le serveur… », puis « Abandonner cette modification, plongée 122 », bouton
 7. « En attente, 3 », titre, puis « Plongée 127, Pointe de la Revellata, nouvelle plongée », et de même pour les deux autres
 8. « Synchroniser maintenant », bouton
 
@@ -111,7 +111,7 @@ Un état qui change est annoncé sans déplacer le focus. Les marqueurs de la ca
 3. « Dernière synchronisation : il y a 12 minutes »
 4. « Bloquées, 2 », titre
 5. « Plongée 124, Tombant des Américains, à corriger, un membre de la palanquée n’existe plus… », puis « Corriger la plongée 124 », bouton
-6. « Plongée 122, Les Moines, refusée plusieurs fois par le serveur… », puis « Réessayer la plongée 122 » et « Abandonner cette modification, plongée 122 », boutons
+6. « Plongée 122, Les Moines, refusée par le serveur… », puis « Abandonner cette modification, plongée 122 », bouton
 7. « En attente, 3 », titre, puis « Plongée 127, Pointe de la Revellata, nouvelle plongée », et de même pour les deux autres
 8. « Synchroniser maintenant », bouton
 
@@ -119,7 +119,7 @@ Un état qui change est annoncé sans déplacer le focus. Les marqueurs de la ca
 
 1. « Deux versions différentes », titre de la modale (le focus y entre)
 2. « Fermer, décider plus tard », bouton
-3. « La plongée 125, Épave du Donator, a été modifiée sur le web… »
+3. « La plongée 125, Épave du Donator, a été modifiée ailleurs… »
 4. « Version du serveur, modifiée aujourd’hui à 9 heures 12 », titre, puis « Profondeur max, 28 mètres » et « Notes, … »
 5. « Ma version, modifiée aujourd’hui à 9 heures 30 », titre, puis « Profondeur max, 28,6 mètres » et « Notes, … »
 6. « Rien n’est perdu tant que tu n’as pas choisi »
@@ -166,7 +166,7 @@ Un état qui change est annoncé sans déplacer le focus. Les marqueurs de la ca
 2. « Carte, sélectionné, 1 sur 2 », puis « Liste, 2 sur 2 », boutons
 3. « Agrandir la carte », « Réduire la carte », « Voir tous mes sites », boutons
 4. « Pointe de la Revellata, 8 plongées, sélectionné », bouton
-5. Les autres marqueurs, du nord au sud : « Sec de Centuri, 7 plongées », ou « Var, 48 plongées, agrandir » pour un groupe
+5. Les autres marqueurs, du nord au sud : « Sec de Centuri, 7 plongées », ou « 6 sites ici. Zoomer pour les voir » pour un groupe
 6. « OpenStreetMap », attribution
 7. Onglets, « Sites » sélectionné
 
@@ -176,7 +176,7 @@ Un état qui change est annoncé sans déplacer le focus. Les marqueurs de la ca
 2. « Carte, sélectionné, 1 sur 2 », puis « Liste, 2 sur 2 », boutons
 3. « Agrandir la carte », « Réduire la carte », « Voir tous mes sites », boutons
 4. « Pointe de la Revellata, 8 plongées, sélectionné », bouton
-5. Les autres marqueurs, du nord au sud : « Sec de Centuri, 7 plongées », ou « Var, 48 plongées, agrandir » pour un groupe
+5. Les autres marqueurs, du nord au sud : « Sec de Centuri, 7 plongées », ou « 6 sites ici. Zoomer pour les voir » pour un groupe
 6. « OpenStreetMap », attribution
 7. Onglets, « Sites » sélectionné
 
@@ -283,9 +283,14 @@ Un état qui change est annoncé sans déplacer le focus. Les marqueurs de la ca
 
 ### À trancher
 
-1. **« Réessayer » sur un élément bloqué** (61) : le protocole ne connaît pas l'échec répété d'un seul élément. Une panne de réseau ou du serveur arrête toute la synchronisation, et un élément refusé (`failed`) reçoit la même réponse s'il repart inchangé. Dessiné comme le brief le demande, sur la n° 122. Recommandation : ne garder que « Abandonner cette modification » pour ces refus, et « Réessayer » sur l'échec global (60).
-2. **Fond de carte** (40, 41, 44) : le fournisseur de tuiles n'est pas choisi (plan, § 8.5). « © OpenStreetMap » est provisoire : la mention exacte dépend de ce choix.
-3. **Groupes de sites** (40) : le brief ne prévoit que des marqueurs par site. À l'échelle d'une côte, ils se recouvrent. Proposition : un marqueur à double anneau additionne les plongées des sites proches, un appui agrandit la carte.
+1. **Fond de carte** (40, 41, 44) : le fournisseur de tuiles n'est pas choisi (plan, § 8.5). « © OpenStreetMap » est provisoire : la mention exacte dépend de ce choix.
+
+### Tranché (2026-12-22)
+
+1. **Élément refusé** (61) : pas de « Réessayer », car un refus renvoyé tel quel reçoit la même réponse. Seulement « Abandonner cette modification », avec « Refusée par le serveur. L'abandonner remet la version du serveur. ». « Réessayer » reste sur l'échec global (`60-sync-failed-ios`).
+2. **Confirmation de l'abandon** (61) : même alerte que `38-dive-form-discard-ios`, non redessinée. Texte proposé : « Abandonner cette modification ? », « La version du serveur remplacera la tienne. », boutons « Abandonner » et « Annuler ».
+3. **Conflit** (62) : « modifiée ailleurs pendant que tu la modifiais ici ». Le serveur ne dit pas d'où vient la modification.
+4. **Groupes de sites** (40) : la bulle compte les **sites**, comme sur le web, et se lit « 5 sites ici. Zoomer pour les voir ». Un appui agrandit la carte. Un site seul garde son nombre de plongées et son contour `accent`.
 
 ### Écarts au brief
 
@@ -297,10 +302,8 @@ Un état qui change est annoncé sans déplacer le focus. Les marqueurs de la ca
 ### Choix d'interprétation
 
 - **62** : l'app affiche déjà la version du serveur, la tienne est gardée en brouillon. Fermer la modale repousse le choix sans rien perdre. La n° 125 est à 30,8 m dans S2 : ici, les deux versions ont corrigé cette valeur.
-- **62, « sur le web »** : le serveur ne dit pas d'où vient la modification. Si l'app ne peut pas le savoir, écrire « ailleurs ».
 - **63** : un avis en haut du Carnet, gardé jusqu'à « J'ai compris ». La plongée est nommée par son site et sa date, jamais par son numéro : il est calculé et change après une suppression.
 - **63, modification abandonnée** : cas d'un appareil resté trop longtemps hors ligne, après une resynchronisation complète.
-- **61, « Abandonner cette modification »** : demande une confirmation (alerte de `38-dive-form-discard-ios`), non redessinée.
 - **60, resynchronisation complète** : pas de pourcentage, le total n'est pas connu.
 - **64** : sur Android, « Ouvre Google Play ».
 - **43** : les régions sont par ordre alphabétique, les sites par nombre de plongées.
