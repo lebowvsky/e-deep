@@ -1,0 +1,262 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-22T17:24:16Z"
+ },
+ "title": "E-Deep mobile · S2 carnet et détail",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "10-dives-ios.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 393,
+   "h": 852,
+   "title": "10-dives-ios"
+  },
+  "10-dives-pending-ios.dc.html": {
+   "x": 473,
+   "y": 0,
+   "w": 393,
+   "h": 1206,
+   "title": "10-dives-pending-ios"
+  },
+  "10-dives-refresh-ios.dc.html": {
+   "x": 946,
+   "y": 0,
+   "w": 393,
+   "h": 852,
+   "title": "10-dives-refresh-ios"
+  },
+  "10-dives-ios-200.dc.html": {
+   "x": 1419,
+   "y": 0,
+   "w": 393,
+   "h": 1133,
+   "title": "10-dives-ios-200"
+  },
+  "10-dives-android.dc.html": {
+   "x": 1892,
+   "y": 0,
+   "w": 412,
+   "h": 915,
+   "title": "10-dives-android"
+  },
+  "11-dives-search-ios.dc.html": {
+   "x": 0,
+   "y": 1626,
+   "w": 393,
+   "h": 852,
+   "title": "11-dives-search-ios"
+  },
+  "11-dives-search-android.dc.html": {
+   "x": 473,
+   "y": 1626,
+   "w": 412,
+   "h": 915,
+   "title": "11-dives-search-android"
+  },
+  "12-dives-filters-ios.dc.html": {
+   "x": 965,
+   "y": 1626,
+   "w": 393,
+   "h": 852,
+   "title": "12-dives-filters-ios"
+  },
+  "12-dives-filters-android.dc.html": {
+   "x": 1438,
+   "y": 1626,
+   "w": 412,
+   "h": 915,
+   "title": "12-dives-filters-android"
+  },
+  "13-dives-no-results-ios.dc.html": {
+   "x": 0,
+   "y": 2961,
+   "w": 393,
+   "h": 852,
+   "title": "13-dives-no-results-ios"
+  },
+  "14-dives-empty-ios.dc.html": {
+   "x": 473,
+   "y": 2961,
+   "w": 393,
+   "h": 852,
+   "title": "14-dives-empty-ios"
+  },
+  "15-dives-first-sync-ios.dc.html": {
+   "x": 946,
+   "y": 2961,
+   "w": 393,
+   "h": 852,
+   "title": "15-dives-first-sync-ios"
+  },
+  "15-dives-first-sync-error-ios.dc.html": {
+   "x": 1419,
+   "y": 2961,
+   "w": 393,
+   "h": 852,
+   "title": "15-dives-first-sync-error-ios"
+  },
+  "20-dive-detail-ios.dc.html": {
+   "x": 0,
+   "y": 4233,
+   "w": 393,
+   "h": 852,
+   "title": "20-dive-detail-ios"
+  },
+  "20-dive-detail-scrolled-ios.dc.html": {
+   "x": 473,
+   "y": 4233,
+   "w": 393,
+   "h": 1924,
+   "title": "20-dive-detail-scrolled-ios"
+  },
+  "20-dive-detail-ios-200.dc.html": {
+   "x": 946,
+   "y": 4233,
+   "w": 393,
+   "h": 5872,
+   "title": "20-dive-detail-ios-200"
+  },
+  "20-dive-detail-android.dc.html": {
+   "x": 1419,
+   "y": 4233,
+   "w": 412,
+   "h": 915,
+   "title": "20-dive-detail-android"
+  },
+  "20-dive-detail-menu-ios.dc.html": {
+   "x": 1911,
+   "y": 4233,
+   "w": 393,
+   "h": 852,
+   "title": "20-dive-detail-menu-ios"
+  },
+  "20-dive-detail-menu-android.dc.html": {
+   "x": 2384,
+   "y": 4233,
+   "w": 412,
+   "h": 915,
+   "title": "20-dive-detail-menu-android"
+  },
+  "21-dive-detail-partial-ios.dc.html": {
+   "x": 0,
+   "y": 10525,
+   "w": 393,
+   "h": 2355,
+   "title": "21-dive-detail-partial-ios"
+  },
+  "22-dive-not-found-ios.dc.html": {
+   "x": 473,
+   "y": 10525,
+   "w": 393,
+   "h": 852,
+   "title": "22-dive-not-found-ios"
+  },
+  "23-dive-detail-pending-ios.dc.html": {
+   "x": 946,
+   "y": 10525,
+   "w": 393,
+   "h": 852,
+   "title": "23-dive-detail-pending-ios"
+  },
+  "23-dive-detail-invalid-ios.dc.html": {
+   "x": 1419,
+   "y": 10525,
+   "w": 393,
+   "h": 852,
+   "title": "23-dive-detail-invalid-ios"
+  }
+ },
+ "order": [
+  "10-dives-ios.dc.html",
+  "10-dives-pending-ios.dc.html",
+  "10-dives-refresh-ios.dc.html",
+  "10-dives-ios-200.dc.html",
+  "10-dives-android.dc.html",
+  "11-dives-search-ios.dc.html",
+  "11-dives-search-android.dc.html",
+  "12-dives-filters-ios.dc.html",
+  "12-dives-filters-android.dc.html",
+  "13-dives-no-results-ios.dc.html",
+  "14-dives-empty-ios.dc.html",
+  "15-dives-first-sync-ios.dc.html",
+  "15-dives-first-sync-error-ios.dc.html",
+  "20-dive-detail-ios.dc.html",
+  "20-dive-detail-scrolled-ios.dc.html",
+  "20-dive-detail-ios-200.dc.html",
+  "20-dive-detail-android.dc.html",
+  "20-dive-detail-menu-ios.dc.html",
+  "20-dive-detail-menu-android.dc.html",
+  "21-dive-detail-partial-ios.dc.html",
+  "22-dive-not-found-ios.dc.html",
+  "23-dive-detail-pending-ios.dc.html",
+  "23-dive-detail-invalid-ios.dc.html"
+ ],
+ "notes": {
+  "titre-0": {
+   "x": 0,
+   "y": -240,
+   "text": "Carnet",
+   "kind": "title1",
+   "maxW": 2304
+  },
+  "lecture-0": {
+   "x": 2384,
+   "y": 0,
+   "w": 560,
+   "text": "Ordre de lecture, 10-dives-ios\n1. « Carnet », titre\n2. « Nouvelle plongée », bouton\n3. « À jour, synchronisé il y a 2 minutes », bouton, ouvre le détail\n4. « Rechercher : site, plongeur, note », champ\n5. « Filtres », puis Période, Région, Profondeur, Gaz, boutons\n6. « 127 plongées, 84 heures 23 minutes »\n7. « Trier : plus récentes », bouton\n8. « Avril 2026, 2 plongées, 1 heure 40 », titre\n9. « Plongée 127, jeudi 9 avril, Pointe de la Revellata, Calvi, Corse, 32,4 mètres, plongée la plus profonde, 48 minutes, avec Lucas Bernard et Inès Moreau », bouton\n10. « Plongée 126… », puis « Mars 2026 », titre, et ses plongées\n11. Onglets : « Carnet, sélectionné, 1 sur 3 », « Sites », « Réglages »",
+   "fill": "blue",
+   "size": "s"
+  },
+  "titre-1": {
+   "x": 0,
+   "y": 1386,
+   "text": "Recherche et filtres",
+   "kind": "title1",
+   "maxW": 1850
+  },
+  "lecture-1": {
+   "x": 1930,
+   "y": 1626,
+   "w": 560,
+   "text": "Ordre de lecture, 12-dives-filters-ios\n1. « Filtres et tri », titre de la sheet (le focus y entre)\n2. « Réinitialiser », bouton\n3. « Fermer », bouton\n4. Période : « Tout, sélectionné, 4 sur 4 »\n5. Région : « Corse, 31 plongées, sélectionné », etc.\n6. « Profondeur max, minimum, 20 mètres », réglable, puis « maximum, 40 mètres », réglable\n7. Gaz, Plongé avec (« Lucas Bernard, 24 plongées »), Trier par\n8. « Afficher 23 plongées », bouton ; le nouveau nombre est annoncé après chaque changement",
+   "fill": "blue",
+   "size": "s"
+  },
+  "titre-2": {
+   "x": 0,
+   "y": 2721,
+   "text": "Sans résultat, vide, premier chargement",
+   "kind": "title1",
+   "maxW": 1812
+  },
+  "titre-3": {
+   "x": 0,
+   "y": 3993,
+   "text": "Détail",
+   "kind": "title1",
+   "maxW": 2796
+  },
+  "lecture-3": {
+   "x": 2876,
+   "y": 4233,
+   "w": 560,
+   "text": "Ordre de lecture, 20-dive-detail-ios\n1. « Retour au carnet », bouton\n2. « Plus d’actions », bouton\n3. « Plongée 127, Pointe de la Revellata », titre ; « ouvre la fiche du site »\n4. « jeudi 9 avril 2026 à 10 heures 12 »\n5. « Calvi, Corse »\n6. « Palier de sécurité fait, Nitrox 32, bateau »\n7. « Profondeur max, 32,4 mètres, ton record personnel »\n8. « Durée, 48 minutes, sortie à 11 heures », puis eau au fond et visibilité, une mesure = un élément\n9. « Déroulé », titre, puis chaque ligne « libellé, valeur » ; la barre de temps est ignorée\n10. Palanquée, Équipement et gaz, Conditions, Notes et observations, Site : un titre par carte\n11. Mention de partage\n12. « Plongée précédente, 126, La Bibliothèque », bouton ; « Plongée suivante, aucune », désactivé\n13. Onglets",
+   "fill": "blue",
+   "size": "s"
+  },
+  "titre-4": {
+   "x": 0,
+   "y": 10285,
+   "text": "Détail : partiel, introuvable, en attente, à corriger",
+   "kind": "title1",
+   "maxW": 1812
+  }
+ },
+ "designSystems": []
+}

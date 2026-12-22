@@ -155,18 +155,18 @@ qui diffère (§ 2) ; « 200 % » vaut pour la capture iOS.
 
 ### 1x, 2x · Carnet et détail (M1)
 
-| #   | Écran               | États                                                                                                                       | Android                              | 200 % | Spec | Captures |
-| --- | ------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ----- | ---- | -------- |
-| 10  | Carnet              | nominal (ligne de sync, puces de filtres, total, groupes par mois) ; plongée en attente, à corriger ; tirer-pour-rafraîchir | onglets, en-tête, FAB                | oui   |      |          |
-| 11  | Recherche           | champ actif, clavier, résultats surlignés                                                                                   | en-tête de recherche, clavier        | non   |      |          |
-| 12  | Filtres et tri      | sheet : période, région, profondeur, gaz, palanquée, tri ; « Afficher N plongées »                                          | sheet                                | non   |      |          |
-| 13  | Aucun résultat      | puces conservées, retirer le filtre le plus restrictif, tout réinitialiser                                                  | —                                    | non   |      |          |
-| 14  | Carnet vide         | un seul appel « Nouvelle plongée »                                                                                          | —                                    | non   |      |          |
-| 15  | Premier chargement  | synchronisation complète en cours ; échec + Réessayer                                                                       | —                                    | non   |      |          |
-| 20  | Détail              | nominal (en-tête, mesures clés, déroulé, palanquée, équipement, conditions, notes) ; menu Modifier, Supprimer               | en-tête, retour, menu de débordement | oui   |      |          |
-| 21  | Détail partiel      | sections vides repliées ou « — »                                                                                            | —                                    | non   |      |          |
-| 22  | Plongée introuvable | message + retour au carnet                                                                                                  | —                                    | non   |      |          |
-| 23  | Détail en attente   | bandeau « En attente de synchronisation » ; « À corriger » + accès au formulaire                                            | —                                    | non   |      |          |
+| #   | Écran               | États                                                                                                                       | Android                              | 200 % | Spec                                    | Captures                                                                                                                                                          |
+| --- | ------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ----- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 10  | Carnet              | nominal (ligne de sync, puces de filtres, total, groupes par mois) ; plongée en attente, à corriger ; tirer-pour-rafraîchir | onglets, en-tête, FAB                | oui   | [carnet-detail](pages/carnet-detail.md) | `10-dives-android`, `10-dives-ios`, `10-dives-ios-200`, `10-dives-pending-ios`, `10-dives-refresh-ios`                                                            |
+| 11  | Recherche           | champ actif, clavier, résultats surlignés                                                                                   | en-tête de recherche, clavier        | non   | [carnet-detail](pages/carnet-detail.md) | `11-dives-search-android`, `11-dives-search-ios`                                                                                                                  |
+| 12  | Filtres et tri      | sheet : période, région, profondeur, gaz, palanquée, tri ; « Afficher N plongées »                                          | sheet                                | non   | [carnet-detail](pages/carnet-detail.md) | `12-dives-filters-android`, `12-dives-filters-ios`                                                                                                                |
+| 13  | Aucun résultat      | puces conservées, retirer le filtre le plus restrictif, tout réinitialiser                                                  | —                                    | non   | [carnet-detail](pages/carnet-detail.md) | `13-dives-no-results-ios`                                                                                                                                         |
+| 14  | Carnet vide         | un seul appel « Nouvelle plongée »                                                                                          | —                                    | non   | [carnet-detail](pages/carnet-detail.md) | `14-dives-empty-ios`                                                                                                                                              |
+| 15  | Premier chargement  | synchronisation complète en cours ; échec + Réessayer                                                                       | —                                    | non   | [carnet-detail](pages/carnet-detail.md) | `15-dives-first-sync-error-ios`, `15-dives-first-sync-ios`                                                                                                        |
+| 20  | Détail              | nominal (en-tête, mesures clés, déroulé, palanquée, équipement, conditions, notes) ; menu Modifier, Supprimer               | en-tête, retour, menu de débordement | oui   | [carnet-detail](pages/carnet-detail.md) | `20-dive-detail-android`, `20-dive-detail-ios`, `20-dive-detail-ios-200`, `20-dive-detail-menu-android`, `20-dive-detail-menu-ios`, `20-dive-detail-scrolled-ios` |
+| 21  | Détail partiel      | sections vides repliées ou « — »                                                                                            | —                                    | non   | [carnet-detail](pages/carnet-detail.md) | `21-dive-detail-partial-ios`                                                                                                                                      |
+| 22  | Plongée introuvable | message + retour au carnet                                                                                                  | —                                    | non   | [carnet-detail](pages/carnet-detail.md) | `22-dive-not-found-ios`                                                                                                                                           |
+| 23  | Détail en attente   | bandeau « En attente de synchronisation » ; « À corriger » + accès au formulaire                                            | —                                    | non   | [carnet-detail](pages/carnet-detail.md) | `23-dive-detail-invalid-ios`, `23-dive-detail-pending-ios`                                                                                                        |
 
 ### 3x · Formulaire et suppression (M2)
 
@@ -247,3 +247,18 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   change pas S1 : l'en-tête suit la zone sûre réelle.
 - **S1, tokens proposés** : échelle typographique, hauteurs et opacité pressée de
   [`pages/fondations.md`](pages/fondations.md) § 1, à faire entrer dans `tokens.ts` avant M1.
+- **S2, numéro de plongée** : « n° 127 » partout, cartes et détail, jamais « #127 ».
+- **S2, turquoise sur la profondeur** : même règle que S1 dans le détail ; seulement avec « Ton record
+  personnel ».
+- **S2, ligne de synchronisation** : avec un élément bloqué, « 2 en attente · 1 à corriger », la seconde
+  partie en `warning` avec l'icône d'avertissement, jamais la couleur seule. État ajouté au badge des
+  planches S1.
+- **S2, motif de « À corriger » (23)** : un refus que seul le serveur peut faire (« Un membre de la
+  palanquée n'existe plus dans ton carnet. »), jamais une erreur que le formulaire détecte déjà.
+- **S2, carnet vide (14)** : le bouton dit « Enregistrer ma première plongée » ; le « + » disparaît.
+- **S2, premier chargement (15)** : nombre de plongées reçues et barre indéterminée, sans pourcentage :
+  le contrat de sync ne donne pas de total.
+- **S2, captures hautes** : `10-dives-pending-ios`, `10-dives-ios-200`, `20-dive-detail-scrolled-ios`,
+  `20-dive-detail-ios-200` et `21-dive-detail-partial-ios` déroulent tout le contenu ; à l'écran, la
+  liste défile sous la barre d'onglets.
+- **S2, tokens proposés** : [`pages/carnet-detail.md`](pages/carnet-detail.md) § 1, avec ceux de S1.

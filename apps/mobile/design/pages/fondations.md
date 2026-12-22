@@ -7,7 +7,7 @@ Canevas : https://claude.ai/artifact/7c7VZcHPyNn3Trrh7UpFFE
 
 | Capture                           | Taille logique      | Échelle |
 | --------------------------------- | ------------------- | ------- |
-| `00-visual-direction-ios.png`     | planche 1640 × 4829 | @2x     |
+| `00-visual-direction-ios.png`     | planche 1640 × 4869 | @2x     |
 | `00-visual-direction-android.png` | planche 1728 × 3106 | @2x     |
 | `01-shell-ios.png`                | 390 × 844 pt        | @3x     |
 | `01-shell-android.png`            | 412 × 915 dp        | @3x     |
@@ -122,7 +122,8 @@ Les planches `00` ne sont pas des écrans : pas d'ordre de lecture.
   turquoise ; les actions de bandeau sont soulignées, pas turquoise.
 - « Pressé » d'un champ = le doigt posé ; « Actif » = en cours de saisie. J'ai ajouté « Actif ».
 - « En attente » est neutre (bleu), pas orange : ce n'est pas un problème. L'orange est réservé à
-  « À corriger », le rouge à l'échec.
+  « À corriger », le rouge à l'échec. Les deux ensemble : « 2 en attente · 1 à corriger », la seconde
+  partie en `warning` avec l'icône d'avertissement (ajouté avec S2).
 - Libellé au-dessus du champ aussi sur Android, comme demandé, au lieu du libellé flottant Material.
 - Boutons en pilule sur les deux plateformes (le web est à 10).
 - Pas d'état « en cours » pour segment, interrupteur, case, puce, étiquette et recherche : tout est
