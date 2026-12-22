@@ -31,6 +31,23 @@ const ANDROID_DATA_DOMAINS = [
   'device_sharedpref',
 ] as const;
 
+/**
+ * Permissions that dependencies merge into the manifest but the app never uses, removed from every
+ * build (`tools:node="remove"`). Location comes from MapLibre and is unused until M4: M4 must
+ * unblock what it needs (and justify it).
+ * `DETECT_SCREEN_CAPTURE` stays: a normal permission, granted at install, that expo-screen-capture's
+ * module needs on Android 14+ (it calls `registerScreenCaptureCallback` at launch and on each return
+ * to the foreground, without a catch). Blocked, the app would crash with a SecurityException.
+ */
+export const ANDROID_BLOCKED_PERMISSIONS = [
+  'android.permission.SYSTEM_ALERT_WINDOW',
+  'android.permission.READ_MEDIA_IMAGES',
+  'android.permission.READ_EXTERNAL_STORAGE',
+  'android.permission.WRITE_EXTERNAL_STORAGE',
+  'android.permission.ACCESS_FINE_LOCATION',
+  'android.permission.ACCESS_COARSE_LOCATION',
+];
+
 /** `res/xml/data_extraction_rules.xml`: nothing goes to the cloud backup nor to a new device. */
 export function dataExtractionRules(): XML.XMLObject {
   const excludeAll = {
@@ -96,6 +113,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       package: id,
       // D57: no Android backup of the database nor of SecureStore.
       allowBackup: false,
+      blockedPermissions: ANDROID_BLOCKED_PERMISSIONS,
     },
     plugins: [
       'expo-router',

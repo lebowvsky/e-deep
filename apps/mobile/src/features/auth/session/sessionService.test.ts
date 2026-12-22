@@ -3,7 +3,12 @@ import {
   DatabaseNotEncryptedError,
   openDiverDatabase,
 } from '@/shared/lib/db/database';
-import { DatabasePurgeError, purgeLocalData, switchDiver } from '@/shared/lib/db/purge';
+import {
+  DatabasePurgeError,
+  hasLeftoverData,
+  purgeLocalData,
+  switchDiver,
+} from '@/shared/lib/db/purge';
 import {
   MalformedSecureValueError,
   readDiverId,
@@ -28,7 +33,7 @@ import {
   TOKEN,
   type FakeRoutes,
 } from '../testing/sessionFixtures';
-import { restoreSession, signInDiver, signOutDiver } from './sessionService';
+import { restoreSession, signInDiver, SignOutError, signOutDiver } from './sessionService';
 
 jest.mock('@/shared/config/variant', () => ({ appVariant: () => 'production' }));
 jest.mock('@/shared/lib/secureStore/secureStore', () => {
@@ -58,6 +63,7 @@ jest.mock('@/shared/lib/db/purge', () => {
     jest.requireActual('@/shared/lib/db/purge');
   return {
     DatabasePurgeError: actual.DatabasePurgeError,
+    hasLeftoverData: jest.fn(),
     purgeLocalData: jest.fn(),
     switchDiver: jest.fn(),
   };
@@ -106,6 +112,7 @@ beforeEach(() => {
   jest.mocked(writeToken).mockResolvedValue(undefined);
   jest.mocked(switchDiver).mockResolvedValue(undefined);
   jest.mocked(purgeLocalData).mockResolvedValue(undefined);
+  jest.mocked(hasLeftoverData).mockResolvedValue(false);
   // Resolves `undefined`: the session never reads the database object.
   jest.mocked(openDiverDatabase).mockReset();
 });
@@ -246,6 +253,29 @@ describe('restoreSession', () => {
   it('is signed out without a token, with no request', async () => {
     await expect(restoreSession(jest.fn())).resolves.toEqual({ status: 'signed-out' });
     expect(fetchSpy).not.toHaveBeenCalled();
+    expect(purgeLocalData).not.toHaveBeenCalled();
+  });
+
+  it('purges again, without a request, what a failed purge left without a token', async () => {
+    jest.mocked(hasLeftoverData).mockResolvedValue(true);
+
+    await expect(restoreSession(jest.fn())).resolves.toEqual({ status: 'signed-out' });
+    expect(purgeLocalData).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('is signed out all the same when purging what was left fails', async () => {
+    jest.mocked(hasLeftoverData).mockResolvedValue(true);
+    jest.mocked(purgeLocalData).mockRejectedValue(new DatabasePurgeError());
+
+    await expect(restoreSession(jest.fn())).resolves.toEqual({ status: 'signed-out' });
+  });
+
+  it('purges nothing without a token when what is stored cannot be read', async () => {
+    jest.mocked(hasLeftoverData).mockRejectedValue(new SecureStoreError('read', 'diverId'));
+
+    await expect(restoreSession(jest.fn())).resolves.toEqual({ status: 'signed-out' });
+    expect(purgeLocalData).not.toHaveBeenCalled();
   });
 
   it('loads the identity with the Bearer and opens the database', async () => {
@@ -324,11 +354,38 @@ describe('restoreSession', () => {
     expect(purgeLocalData).toHaveBeenCalledTimes(1);
   });
 
-  it('still ends signed out when that purge fails', async () => {
+  it('blocks on « sign-out » when that purge fails and the token is still there', async () => {
     jest.mocked(readToken).mockRejectedValue(new MalformedSecureValueError('token'));
     jest.mocked(purgeLocalData).mockRejectedValue(new DatabasePurgeError());
 
+    await expect(restoreSession(jest.fn())).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'sign-out',
+    });
+  });
+
+  it('ends signed out when a purge fails after deleting the token', async () => {
+    jest.mocked(readToken).mockResolvedValueOnce(TOKEN).mockResolvedValue(null);
+    jest.mocked(readDiverId).mockResolvedValue(OTHER_DIVER_ID);
+    jest.mocked(purgeLocalData).mockRejectedValue(new DatabasePurgeError());
+    answer({ 'GET me': ok(200, meResponse()), 'POST mobile/auth/logout': ok(204) });
+
     await expect(restoreSession(jest.fn())).resolves.toEqual({ status: 'signed-out' });
+  });
+
+  it.each<[string, () => Promise<string | null>]>([
+    ['the token is still there', () => Promise.resolve(TOKEN)],
+    ['the token cannot be read', () => Promise.reject(new SecureStoreError('read', 'token'))],
+  ])('blocks on « sign-out » when a purge fails and %s', async (_case, reread) => {
+    jest.mocked(readToken).mockResolvedValueOnce(TOKEN).mockImplementation(reread);
+    jest.mocked(readDiverId).mockResolvedValue(OTHER_DIVER_ID);
+    jest.mocked(purgeLocalData).mockRejectedValue(new DatabasePurgeError());
+    answer({ 'GET me': ok(200, meResponse()), 'POST mobile/auth/logout': ok(204) });
+
+    await expect(restoreSession(jest.fn())).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'sign-out',
+    });
   });
 
   it('is unavailable for a storage reason, without a request, when SecureStore fails', async () => {
@@ -387,4 +444,47 @@ describe('signOutDiver', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(purgeLocalData).toHaveBeenCalledTimes(1);
   });
+
+  it('purges a malformed token without calling the API', async () => {
+    jest.mocked(readToken).mockRejectedValueOnce(new MalformedSecureValueError('token'));
+
+    await signOutDiver();
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(purgeLocalData).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails typed, purging nothing, when the token cannot be read', async () => {
+    jest.mocked(readToken).mockRejectedValue(new SecureStoreError('read', 'token'));
+
+    await expect(signOutDiver()).rejects.toBeInstanceOf(SignOutError);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(purgeLocalData).not.toHaveBeenCalled();
+  });
+
+  it('is signed out when the purge fails but the token is verifiably gone', async () => {
+    jest.mocked(readToken).mockResolvedValueOnce(TOKEN).mockResolvedValue(null);
+    jest.mocked(purgeLocalData).mockRejectedValue(new DatabasePurgeError());
+    answer({ 'POST mobile/auth/logout': ok(204) });
+
+    await expect(signOutDiver()).resolves.toBeUndefined();
+  });
+
+  it.each<[string, () => Promise<string | null>]>([
+    ['is still there', () => Promise.resolve(TOKEN)],
+    ['cannot be read', () => Promise.reject(new SecureStoreError('read', 'token'))],
+    ['is malformed', () => Promise.reject(new MalformedSecureValueError('token'))],
+  ])(
+    'fails typed, without the token, when the purge fails and the token %s',
+    async (_case, reread) => {
+      jest.mocked(readToken).mockResolvedValueOnce(TOKEN).mockImplementation(reread);
+      jest.mocked(purgeLocalData).mockRejectedValue(new DatabasePurgeError());
+      answer({ 'POST mobile/auth/logout': ok(204) });
+
+      const error = await failureOf(signOutDiver());
+
+      expect(error).toBeInstanceOf(SignOutError);
+      for (const message of messagesOf(error)) expect(message).not.toContain(TOKEN);
+    },
+  );
 });

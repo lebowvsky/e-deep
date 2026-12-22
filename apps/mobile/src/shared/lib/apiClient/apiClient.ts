@@ -73,6 +73,7 @@ export function createAppApiClient({
       baseUrl,
       // `same-origin-cookie` stands for « no Bearer » here: the cookie is dropped by the fetch below.
       auth: token === undefined ? { kind: 'same-origin-cookie' } : { kind: 'bearer', token },
+      // expo/fetch, the global fetch of SDK 58, sends the system's cookies without this.
       fetch: (url, init) => fetch(url, { ...init, credentials: 'omit' }),
       createAbortController: () => new AbortController(),
       ...(timeoutMs === undefined ? {} : { timeoutMs }),

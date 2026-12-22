@@ -1,12 +1,14 @@
 // The sign-in, rendered by Expo Router with the real session; the API is a fake `fetch`, the device
 // storage the mocked phase 5 modules (fakeDevice).
-import { userEvent } from '@testing-library/react-native';
+import { act, renderHook, userEvent } from '@testing-library/react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
 import { DatabaseNotEncryptedError, openDiverDatabase } from '@/shared/lib/db/database';
 import { purgeLocalData, switchDiver } from '@/shared/lib/db/purge';
 import { writeToken } from '@/shared/lib/secureStore/secureStore';
 
+import { useSignInForm } from '../hooks/useSignInForm';
+import { SessionProvider } from '../session/SessionProvider';
 import { installFakeDevice, type FakeDevice } from '../testing/fakeDevice';
 import {
   API_BASE_URL,
@@ -47,7 +49,11 @@ jest.mock('@/shared/lib/db/database', () => {
     openDiverDatabase: jest.fn(),
   };
 });
-jest.mock('@/shared/lib/db/purge', () => ({ purgeLocalData: jest.fn(), switchDiver: jest.fn() }));
+jest.mock('@/shared/lib/db/purge', () => ({
+  hasLeftoverData: jest.fn(),
+  purgeLocalData: jest.fn(),
+  switchDiver: jest.fn(),
+}));
 jest.mock('../../../../modules/device-privacy');
 
 const APP_ROOT = './src/app';
@@ -122,7 +128,7 @@ describe('LoginScreen', () => {
     expect(openDiverDatabase).toHaveBeenCalledWith(DIVER_ID);
     expect(callOrder(switchDiver)).toBeLessThan(callOrder(openDiverDatabase));
     expect(callOrder(openDiverDatabase)).toBeLessThan(callOrder(writeToken));
-    expect(device).toEqual({ token: TOKEN, diverId: DIVER_ID });
+    expect(device).toMatchObject({ token: TOKEN, diverId: DIVER_ID });
   });
 
   it('says once that the e-mail or the password is wrong', async () => {
@@ -133,7 +139,7 @@ describe('LoginScreen', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('E-mail ou mot de passe incorrect.');
     expect(screen.getByRole('button', { name: 'Se connecter' })).toBeEnabled();
-    expect(device).toEqual({ token: null, diverId: null });
+    expect(device).toEqual({ token: null, diverId: null, dbKey: false });
   });
 
   it('waits the delay of Retry-After after too many attempts', async () => {
@@ -203,7 +209,7 @@ describe('LoginScreen', () => {
     );
     expect(writeToken).not.toHaveBeenCalled();
     expect(purgeLocalData).toHaveBeenCalled();
-    expect(device).toEqual({ token: null, diverId: null });
+    expect(device).toEqual({ token: null, diverId: null, dbKey: false });
     expect(screen).toHavePathname('/login');
   });
 
@@ -218,6 +224,32 @@ describe('LoginScreen', () => {
     );
     expect(switchDiver).not.toHaveBeenCalled();
     expect(writeToken).not.toHaveBeenCalled();
-    expect(device).toEqual({ token: null, diverId: null });
+    expect(device).toEqual({ token: null, diverId: null, dbKey: false });
+  });
+});
+
+describe('useSignInForm', () => {
+  it('starts one sign-in for two presses within the same render', async () => {
+    answer({ 'POST mobile/auth/login': respond(200, loginResponse()) });
+    const { result } = await renderHook(() => useSignInForm(jest.fn()), {
+      wrapper: SessionProvider,
+    });
+    await act(() => {
+      result.current.setEmail(EMAIL);
+      result.current.setPassword(PASSWORD);
+    });
+
+    // Both presses read the same render: `isSubmitting` is still false for the second one.
+    await act(() => {
+      const { submit } = result.current;
+      submit();
+      submit();
+    });
+
+    const logins = fetchSpy.mock.calls.filter(
+      ([url]) => url === `${API_BASE_URL}/mobile/auth/login`,
+    );
+    expect(logins).toHaveLength(1);
+    expect(switchDiver).toHaveBeenCalledTimes(1);
   });
 });

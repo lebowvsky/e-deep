@@ -5,6 +5,7 @@ import {
   clearSecureStore,
   clearToken,
   MalformedSecureValueError,
+  readDatabaseKey,
   readDiverId,
   writeDiverId,
 } from '@/shared/lib/secureStore/secureStore';
@@ -28,6 +29,25 @@ async function storedDiverId(): Promise<string | null | typeof MALFORMED> {
     if (error instanceof MalformedSecureValueError) return MALFORMED;
     throw error;
   }
+}
+
+// A malformed stored key still counts: it is something a purge must delete.
+async function hasStoredKey(): Promise<boolean> {
+  try {
+    return (await readDatabaseKey()) !== null;
+  } catch (error) {
+    if (error instanceof MalformedSecureValueError) return true;
+    throw error;
+  }
+}
+
+/**
+ * Whether a diver id or a database key is stored (a malformed one counts). Without a session token,
+ * that is what a failed purge left behind, to purge again.
+ * @throws SecureStoreError
+ */
+export async function hasLeftoverData(): Promise<boolean> {
+  return (await storedDiverId()) !== null || (await hasStoredKey());
 }
 
 // expo-sqlite 58 throws when the file is missing, with the same error code as a real failure on
@@ -91,8 +111,9 @@ async function runPurge(): Promise<void> {
 
 /**
  * D57 « changement de plongeur »: the device keeps one diver. When another one signs in, everything
- * of the previous one is purged first; then `diverId` is stored. Call it before writing the new
- * session token: the purge deletes the token.
+ * of the previous one is purged first; then `diverId` is stored. A database key stored without a
+ * diver id (left by an interrupted purge) is purged too: it would otherwise open the next diver's
+ * database. Call it before writing the new session token: the purge deletes the token.
  * @throws InvalidDiverIdError when `diverId` is not a lowercase UUID.
  */
 export async function switchDiver(diverId: string): Promise<void> {
@@ -101,6 +122,6 @@ export async function switchDiver(diverId: string): Promise<void> {
   const open = openDiverId();
   const isOtherDiver =
     (stored !== null && stored !== diverId) || (open !== null && open !== diverId);
-  if (isOtherDiver) await purgeLocalData();
+  if (isOtherDiver || (stored === null && (await hasStoredKey()))) await purgeLocalData();
   await writeDiverId(diverId);
 }

@@ -6,6 +6,7 @@ import { Button } from '@/shared/ui/Button';
 import { textVariant, theme } from '@/theme/theme';
 
 import { useSignInForm, type SignInField } from '../hooks/useSignInForm';
+import { AlertBanner } from './AlertBanner';
 
 type TextInputHandle = ComponentRef<typeof TextInput>;
 
@@ -33,11 +34,7 @@ export function LoginScreen() {
             Connexion
           </Text>
 
-          {form.message !== null ? (
-            <Text style={styles.banner} accessibilityRole="alert" accessibilityLiveRegion="polite">
-              {form.message}
-            </Text>
-          ) : null}
+          {form.message !== null ? <AlertBanner message={form.message} /> : null}
 
           <Field
             ref={emailRef}
@@ -127,15 +124,6 @@ const styles = StyleSheet.create({
   title: {
     ...textVariant('h1'),
     color: theme.color.textHigh,
-  },
-  banner: {
-    ...textVariant('body'),
-    color: theme.color.danger,
-    padding: theme.space[3],
-    borderRadius: theme.radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.color.dangerLine,
-    backgroundColor: theme.color.dangerSoft,
   },
   field: {
     gap: theme.space[2],

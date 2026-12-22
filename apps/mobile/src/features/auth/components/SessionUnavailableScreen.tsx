@@ -1,11 +1,12 @@
-import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/shared/ui/Button';
 import { textVariant, theme } from '@/theme/theme';
 
+import { useSignOut } from '../hooks/useSignOut';
 import type { UnavailableReason } from '../session/sessionService';
+import { AlertBanner } from './AlertBanner';
 
 interface SessionUnavailableScreenProps {
   reason: UnavailableReason;
@@ -20,27 +21,26 @@ const TEXT = {
   },
   storage: {
     title: 'Données illisibles',
-    body: 'Les données de l’app sur cet appareil sont illisibles. Déconnecte-toi pour repartir de zéro.',
+    body: 'Les données de l’app sur cet appareil n’ont pas pu être lues. Réessaie, ou déconnecte-toi pour repartir de zéro.',
+  },
+  'sign-out': {
+    title: 'Déconnexion inachevée',
+    body: 'La déconnexion n’a pas abouti. Réessaie.',
   },
 } as const satisfies Record<UnavailableReason, { title: string; body: string }>;
 
 /**
- * A session is stored but could not be loaded. Nothing of the diver is kept outside the encrypted
- * database (D56), so there is nothing to show yet. The API cannot be reached (`network`): retry, or
- * sign out. The device storage fails (`storage`): a retry would fail again, only the sign-out (and
- * its purge) is offered.
+ * A session is stored but could not be loaded, or could not be ended. Nothing of the diver is kept
+ * outside the encrypted database (D56), so there is nothing to show yet. The API cannot be reached
+ * (`network`) or the device storage fails (`storage`, often transient): retry, or sign out. The
+ * session had to end but its token may still be there (`sign-out`): retry only, until it is gone.
  */
 export function SessionUnavailableScreen({
   reason,
   onRetry,
   onSignOut,
 }: SessionUnavailableScreenProps) {
-  const [isSigningOut, setIsSigningOut] = useState(false);
-
-  const signOut = () => {
-    setIsSigningOut(true);
-    void onSignOut();
-  };
+  const signOut = useSignOut(onSignOut);
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -48,17 +48,17 @@ export function SessionUnavailableScreen({
         {TEXT[reason].title}
       </Text>
       <Text style={styles.text}>{TEXT[reason].body}</Text>
+      {signOut.failure !== null ? <AlertBanner message={signOut.failure} /> : null}
       <View style={styles.actions}>
-        {reason === 'network' ? (
-          <Button label="Réessayer" onPress={onRetry} disabled={isSigningOut} />
+        <Button label="Réessayer" onPress={onRetry} disabled={signOut.isSigningOut} />
+        {reason !== 'sign-out' ? (
+          <Button
+            label="Se déconnecter"
+            variant="secondary"
+            onPress={signOut.signOut}
+            busy={signOut.isSigningOut}
+          />
         ) : null}
-        <Button
-          label="Se déconnecter"
-          // The only action when the storage fails: the primary one.
-          variant={reason === 'network' ? 'secondary' : 'primary'}
-          onPress={signOut}
-          busy={isSigningOut}
-        />
       </View>
     </SafeAreaView>
   );

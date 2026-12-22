@@ -3,9 +3,14 @@
 import * as SQLite from 'expo-sqlite';
 
 import { assertDiverId } from '@/shared/lib/diverId';
-import { readOrCreateDatabaseKey } from '@/shared/lib/secureStore/secureStore';
+import {
+  drawDatabaseKey,
+  readDatabaseKey,
+  writeDatabaseKey,
+} from '@/shared/lib/secureStore/secureStore';
 
 import { excludeFromBackup, isExcludedFromBackup } from '../../../../modules/device-privacy';
+import { isNotADatabaseError } from './sqliteError';
 
 /**
  * `PRAGMA cipher_version` is empty: SQLite runs without SQLCipher and has ignored `PRAGMA key`
@@ -19,8 +24,9 @@ export class DatabaseNotEncryptedError extends Error {
 }
 
 /**
- * The database cannot be read with the stored key (a key that is not the file's, or a file that is
- * not a database). The message holds neither the key nor the file name.
+ * The database cannot be read with its key: SQLite answers SQLITE_NOTADB (a key that is not the
+ * file's, or a file that is not a database). Any other SQLite failure is not this error. The message
+ * holds neither the key nor the file name.
  */
 export class DatabaseKeyMismatchError extends Error {
   override readonly name = 'DatabaseKeyMismatchError';
@@ -72,8 +78,8 @@ export function openDiverId(): string | null {
 
 /**
  * Opens the encrypted database of `diverId`, closing another diver's first. No schema yet (M1+).
- * @throws InvalidDiverIdError, DatabaseNotEncryptedError, DatabaseKeyMismatchError, or a SecureStore
- * or SQLite error.
+ * @throws InvalidDiverIdError, DatabaseNotEncryptedError, DatabaseKeyMismatchError,
+ * UnreadableDatabaseResetError, or a SecureStore or SQLite error.
  */
 export async function openDiverDatabase(diverId: string): Promise<SQLite.SQLiteDatabase> {
   // Everything up to the first `await` runs synchronously: a second call sees `current` already set.
@@ -110,11 +116,59 @@ async function closeQuietly(open: OpenDatabase): Promise<void> {
   await database.closeAsync();
 }
 
+/**
+ * A file left without its key (interrupted purge; on Android, a Keystore invalidated by a lock screen
+ * change, after which expo-secure-store reads `null` and deletes the entry) could not be deleted. The
+ * message never names the file: its name holds the diver id.
+ */
+export class UnreadableDatabaseResetError extends Error {
+  override readonly name = 'UnreadableDatabaseResetError';
+  constructor() {
+    super('Could not delete a local database left without its key');
+  }
+}
+
 async function openEncrypted(diverId: string): Promise<SQLite.SQLiteDatabase> {
   // Flagged before the file exists, so the database is never in a backup, even for one launch.
   excludeFromBackup(databaseDirectory());
   // Read before opening: a key error must not leave an empty database file behind.
-  const key = await readOrCreateDatabaseKey();
+  const stored = await readDatabaseKey();
+  // A stored key that does not read the file fails (DatabaseKeyMismatchError): never replaced here.
+  if (stored !== null) return openWithKey(diverId, stored);
+
+  // No key yet: a new one is drawn in memory and stored only once it has opened the database, so a
+  // failed check never leaves a key behind (the next diver would inherit it).
+  const key = drawDatabaseKey();
+  let database: SQLite.SQLiteDatabase;
+  try {
+    database = await openWithKey(diverId, key);
+  } catch (error) {
+    if (!(error instanceof DatabaseKeyMismatchError)) throw error;
+    // Without its key the file can never be read again: replaced once, with the same new key.
+    await deleteUnreadableFile(diverId);
+    database = await openWithKey(diverId, key);
+  }
+  try {
+    await writeDatabaseKey(key);
+  } catch (error) {
+    await database.closeAsync().catch(() => undefined);
+    throw error;
+  }
+  return database;
+}
+
+async function deleteUnreadableFile(diverId: string): Promise<void> {
+  try {
+    // Deletes the `-journal`, `-wal` and `-shm` files too, on iOS and Android.
+    await SQLite.deleteDatabaseAsync(databaseFileName(diverId));
+  } catch {
+    // The native message names the file, hence the diver id: replaced.
+    throw new UnreadableDatabaseResetError();
+  }
+}
+
+/** Opens and checks the file with `key`; closes it again on any failure. */
+async function openWithKey(diverId: string, key: string): Promise<SQLite.SQLiteDatabase> {
   const database = await SQLite.openDatabaseAsync(databaseFileName(diverId));
   try {
     // SQLCipher only accepts the key before any other statement. A raw key (`x'…'`): 32 random
@@ -132,11 +186,13 @@ async function openEncrypted(diverId: string): Promise<SQLite.SQLiteDatabase> {
 }
 
 // SQLCipher accepts any key without an error: only the first read of the file tells a wrong one
-// ("file is not a database"). Checked here, so a wrong key fails typed instead of on a later query.
+// (SQLITE_NOTADB). Checked here, so a wrong key fails typed instead of on a later query. Any other
+// failure (busy, locked, I/O, full disk) is passed on as is: it says nothing about the key, and must
+// never lead to a purge.
 async function assertKeyReadsDatabase(database: SQLite.SQLiteDatabase): Promise<void> {
   try {
     await database.getFirstAsync('SELECT count(*) FROM sqlite_master');
-  } catch {
-    throw new DatabaseKeyMismatchError();
+  } catch (error) {
+    throw isNotADatabaseError(error) ? new DatabaseKeyMismatchError() : error;
   }
 }

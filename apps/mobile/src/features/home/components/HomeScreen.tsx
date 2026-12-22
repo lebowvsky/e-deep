@@ -1,8 +1,9 @@
-import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { needsWebOnboarding } from '@/features/auth/api/sessionMe';
+import { AlertBanner } from '@/features/auth/components/AlertBanner';
+import { useSignOut } from '@/features/auth/hooks/useSignOut';
 import { useSession } from '@/features/auth/session/SessionProvider';
 import { Button } from '@/shared/ui/Button';
 import { textVariant, theme } from '@/theme/theme';
@@ -13,15 +14,10 @@ import { textVariant, theme } from '@/theme/theme';
  */
 export function HomeScreen() {
   const session = useSession();
-  const [isSigningOut, setIsSigningOut] = useState(false);
+  const signOut = useSignOut(session.signOut);
   // Only rendered under `SignedInGate`; the narrowing is for the types.
   if (session.status !== 'signed-in') return null;
-  const { me, signOut } = session;
-
-  const onSignOut = () => {
-    setIsSigningOut(true);
-    void signOut();
-  };
+  const { me } = session;
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -33,7 +29,13 @@ export function HomeScreen() {
           Termine ton inscription sur edeep-diving.com, puis reviens ici.
         </Text>
       ) : null}
-      <Button label="Se déconnecter" variant="secondary" onPress={onSignOut} busy={isSigningOut} />
+      {signOut.failure !== null ? <AlertBanner message={signOut.failure} /> : null}
+      <Button
+        label="Se déconnecter"
+        variant="secondary"
+        onPress={signOut.signOut}
+        busy={signOut.isSigningOut}
+      />
     </SafeAreaView>
   );
 }

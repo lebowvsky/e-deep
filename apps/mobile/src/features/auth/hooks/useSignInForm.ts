@@ -1,18 +1,13 @@
-import { useState } from 'react';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { useRef, useState } from 'react';
 
 import { currentPasswordError, emailError, serverFieldError } from '@e-deep/client/session';
 
+import { announce } from '../announce';
 import { useSession } from '../session/SessionProvider';
 import { signInMessage, toSignInFailure, type SignInFailure } from '../signInFailure';
 import { useCountdown } from './useCountdown';
 
 export type SignInField = 'email' | 'password';
-
-// Android reads the error area through its live region; iOS has none, the message is announced.
-function announce(message: string): void {
-  if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
-}
 
 /**
  * The sign-in form: values, checks before sending (as on the web), submission and its failure.
@@ -28,6 +23,9 @@ export function useSignInForm(focusField: (field: SignInField) => void) {
   });
   const [failure, setFailure] = useState<SignInFailure | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Set synchronously: two presses within one render both see `isSubmitting` false, and a second
+  // sign-in would open a server session that nothing revokes.
+  const isSubmittingRef = useRef(false);
 
   const until = failure?.code === 'too-many-attempts' ? failure.until : null;
   const retryLeft = useCountdown(until);
@@ -51,7 +49,7 @@ export function useSignInForm(focusField: (field: SignInField) => void) {
   };
 
   const submit = async () => {
-    if (isSubmitting || isLocked) return;
+    if (isSubmittingRef.current || isLocked) return;
     const next = { email: emailError(email), password: currentPasswordError(password) };
     setChecks(next);
     const firstError = next.email ?? next.password;
@@ -61,6 +59,7 @@ export function useSignInForm(focusField: (field: SignInField) => void) {
       return;
     }
 
+    isSubmittingRef.current = true;
     setFailure(null);
     setIsSubmitting(true);
     const submitted = { email: email.trim(), password };
@@ -70,6 +69,7 @@ export function useSignInForm(focusField: (field: SignInField) => void) {
     } catch (error) {
       const refused = toSignInFailure(error, submitted, Date.now());
       setFailure(refused);
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
       const text = signInMessage(refused, Number.POSITIVE_INFINITY);
       if (text !== null) announce(text);
