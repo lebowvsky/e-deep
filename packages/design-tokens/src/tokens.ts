@@ -478,6 +478,150 @@ export const avatarPalette = [
   '#7A3A4A',
 ] as const;
 
+// ─── Native (apps/mobile only, D92) ─────────────────────────────────────────────────────────────
+// Values of the native mockups (apps/mobile/design/critique.md § 3), in points on iOS and dp on
+// Android. Read by apps/mobile/src/theme/ only: the web's SCSS generator names the groups it reads
+// and never reads this one. No colour here: the mobile uses `color` as it is. Both platforms have
+// the same keys, so the theme picks one with `Platform.OS`. Heights are minimums (`minHeight`),
+// never fixed heights: the text grows with the system text size.
+
+/** size / line-height / weight / letter-spacing, like `type`. System fonts (D50). */
+export interface NativeTextToken {
+  readonly size: number;
+  readonly lh: number;
+  readonly w: 400 | 500 | 600 | 700;
+  readonly ls: number;
+}
+
+// iOS, SF Pro. Figures (measures, dates, numbers) in `tabular-nums` whatever the role.
+const nativeTypeIos = {
+  largeTitle: { size: 34, lh: 41, w: 700, ls: -0.4 }, // large title, folds on scroll
+  screenTitle: { size: 28, lh: 34, w: 700, ls: -0.3 }, // site name of the dive detail, screen without a bar
+  barTitle: { size: 17, lh: 22, w: 600, ls: -0.2 },
+  modalTitle: { size: 15, lh: 20, w: 600, ls: 0 }, // dive form title, the number under it in `caption`
+  title: { size: 22, lh: 28, w: 700, ls: -0.2 }, // sheet title, empty state
+  body: { size: 17, lh: 22, w: 400, ls: -0.2 }, // body, field value, cell
+  bodyStrong: { size: 17, lh: 22, w: 600, ls: -0.2 }, // site name, button, group header
+  secondary: { size: 15, lh: 20, w: 400, ls: -0.1 }, // region, banner text, unit of a measure
+  label: { size: 15, lh: 20, w: 500, ls: -0.1 }, // field label, chip, segment
+  caption: { size: 13, lh: 18, w: 400, ls: 0 }, // dive number and date, field help
+  badge: { size: 13, lh: 18, w: 500, ls: 0 }, // sync badge, count
+  mapLabel: { size: 11, lh: 16, w: 400, ls: 0 }, // places and attribution on the map
+  metric: { size: 20, lh: 25, w: 600, ls: -0.2 }, // measure of a dive card
+  metricLg: { size: 28, lh: 34, w: 600, ls: -0.4 }, // measure of the dive detail
+  initialsSm: { size: 11, lh: 14, w: 600, ls: 0 }, // 28 avatar
+  initialsMd: { size: 12, lh: 16, w: 600, ls: 0 }, // 32 avatar
+  initialsLg: { size: 15, lh: 20, w: 600, ls: 0 }, // 40 avatar
+  initialsXl: { size: 20, lh: 24, w: 600, ls: 0 }, // 56 avatar
+} as const satisfies Record<string, NativeTextToken>;
+
+// Android, Roboto (Material 3).
+const nativeTypeAndroid = {
+  largeTitle: { size: 22, lh: 28, w: 400, ls: 0 }, // no large title on Android: the top app bar title
+  screenTitle: { size: 28, lh: 34, w: 500, ls: 0 },
+  barTitle: { size: 22, lh: 28, w: 400, ls: 0 },
+  modalTitle: { size: 20, lh: 26, w: 400, ls: 0 },
+  title: { size: 22, lh: 28, w: 500, ls: 0 },
+  body: { size: 16, lh: 24, w: 400, ls: 0 },
+  bodyStrong: { size: 16, lh: 24, w: 500, ls: 0 },
+  secondary: { size: 14, lh: 20, w: 400, ls: 0.1 },
+  label: { size: 14, lh: 20, w: 500, ls: 0.1 },
+  caption: { size: 13, lh: 18, w: 400, ls: 0.1 },
+  badge: { size: 13, lh: 18, w: 500, ls: 0.1 },
+  mapLabel: { size: 11, lh: 16, w: 400, ls: 0 },
+  metric: { size: 20, lh: 26, w: 500, ls: 0 },
+  metricLg: { size: 28, lh: 36, w: 500, ls: 0 },
+  initialsSm: { size: 11, lh: 14, w: 600, ls: 0 },
+  initialsMd: { size: 12, lh: 16, w: 600, ls: 0 },
+  initialsLg: { size: 15, lh: 20, w: 600, ls: 0 },
+  initialsXl: { size: 20, lh: 24, w: 600, ls: 0 },
+} as const satisfies Record<keyof typeof nativeTypeIos, NativeTextToken>;
+
+// Minimum sizes, iOS (pt).
+const nativeSizeIos = {
+  hitTarget: 44, // minimum touch target (Apple HIG)
+  button: 50,
+  iconButton: 44,
+  field: 48,
+  search: 44,
+  cell: 52, // one-line cell
+  cellTwoLines: 68,
+  rowCompact: 60, // dive row of the site preview and the site page
+  rowLabelValue: 44, // label / value row of the dive detail
+  segmented: 44,
+  segment: 38, // one segment, 3 inside the control
+  chip: 36,
+  badge: 28, // badge and tag (Palier OK, Nitrox 32)
+  toast: 48,
+  keyboardBar: 44, // Previous, Next, OK above the keyboard
+  sectionCollapsed: 68, // folded section of the dive form
+  sectionNumber: 28,
+  notesMin: 120,
+  emptyBadge: 64, // round badge of an empty, error or not-found state
+  progressBar: 6,
+  timeBar: 10, // dive run bar of the detail
+  miniMap: 160, // map of the dive detail and the site page
+  mapMarker: 36,
+  mapCluster: 40,
+  brandSymbol: 120, // start-up
+  brandLogoWidth: 208, // sign-in, about
+  sheetPreview: 214, // folded site preview
+  sheetPreviewExpanded: 520,
+  avatarSm: 28,
+  avatarMd: 32,
+  avatarLg: 40,
+  avatarXl: 56,
+  avatarOverlap: 5, // overlap of the team avatars of a dive card
+  avatarRing: 2,
+} as const;
+
+// Minimum sizes, Android (dp, Material 3).
+const nativeSizeAndroid = {
+  hitTarget: 48,
+  button: 48,
+  iconButton: 48,
+  field: 56,
+  search: 56,
+  cell: 56,
+  cellTwoLines: 72,
+  rowCompact: 60,
+  rowLabelValue: 48,
+  segmented: 44,
+  segment: 38,
+  chip: 32,
+  badge: 28,
+  toast: 48,
+  keyboardBar: 48,
+  sectionCollapsed: 68,
+  sectionNumber: 28,
+  notesMin: 120,
+  emptyBadge: 64,
+  progressBar: 6,
+  timeBar: 10,
+  miniMap: 160,
+  mapMarker: 36,
+  mapCluster: 40,
+  brandSymbol: 120,
+  brandLogoWidth: 208,
+  sheetPreview: 226,
+  sheetPreviewExpanded: 520,
+  avatarSm: 28,
+  avatarMd: 32,
+  avatarLg: 40,
+  avatarXl: 56,
+  avatarOverlap: 5,
+  avatarRing: 2,
+} as const satisfies Record<keyof typeof nativeSizeIos, number>;
+
+export const native = {
+  type: { ios: nativeTypeIos, android: nativeTypeAndroid },
+  size: { ios: nativeSizeIos, android: nativeSizeAndroid },
+  // Icons above `iconSize` (which stops at 22): icon button on Android, empty state.
+  icon: { button: 24, empty: 28 },
+  // Pressed primary button, iOS only (Android shows a ripple of `color.lineStrong`).
+  opacity: { pressed: 0.75 },
+} as const;
+
 export const tokens = {
   color,
   font,
@@ -494,5 +638,6 @@ export const tokens = {
   iconSize,
   iconStroke,
   avatarPalette,
+  native,
 };
 export type Tokens = typeof tokens;

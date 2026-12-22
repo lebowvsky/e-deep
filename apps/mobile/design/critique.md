@@ -341,6 +341,7 @@ du README suffit.
 
 ### Après S6
 
-- PR de tokens : le groupe `native` (§ 3.2) dans `tokens.ts`, puis sa lecture par
-  `apps/mobile/src/theme/`.
+- PR de tokens : fait (D92). Ajustements validés par le porteur : `largeTitle` d'Android repris de
+  `barTitle`, initiales en quatre rôles (`initialsSm` à `initialsXl`), chevauchement et anneau des
+  avatars dans `native.size`.
 - Skill projet `implement-native-screen`, avant M1.

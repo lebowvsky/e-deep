@@ -8,26 +8,32 @@
 // Not converted, because React Native has no use for them or no matching style yet:
 // - `font`: CSS stacks of Geist; V1 uses the system fonts (D50), so no `fontFamily` is set.
 // - `gradient`: multi-layer CSS radial gradients, not checked against `backgroundImage` on device.
-// - `breakpoint`, `zIndex`, `iconStroke`, `avatarPalette`, `layout` (but `hitTarget`): web layout,
-//   SVG attributes or runtime data, taken when a screen needs them.
-import { tokens, type CubicBezier } from '@e-deep/design-tokens';
-import { Easing, type EasingFunction } from 'react-native';
+// - `breakpoint`, `zIndex`, `iconStroke`, `avatarPalette`, `layout`: web layout, SVG attributes or
+//   runtime data, taken when a screen needs them.
+//
+// The `native` group (D92) holds the values of the native mockups, per platform: `theme.size` and
+// `nativeTextVariant` give those of the running platform, `nativeTokensFor` picks them for any.
+import { tokens, type CubicBezier, type NativeTextToken } from '@e-deep/design-tokens';
+import { Easing, Platform, type EasingFunction } from 'react-native';
 
 /** A text style of the type scale: `type.<name>` of the tokens. */
 export type TextVariant = keyof typeof tokens.type;
 
 type TypeToken = (typeof tokens.type)[TextVariant];
 
+/** A text style of the native type scale: `native.type.<platform>.<name>` of the tokens. */
+export type NativeTextVariant = keyof typeof tokens.native.type.ios;
+
 /** The React Native text style of a type token. */
 export interface TextVariantStyle {
   readonly fontSize: number;
   readonly lineHeight: number;
-  readonly fontWeight: TypeToken['w'];
+  readonly fontWeight: TypeToken['w']; // the same weights as `NativeTextToken['w']`
   readonly letterSpacing: number;
 }
 
 /** `{ size, lh, w, ls }` (px) → `{ fontSize, lineHeight, fontWeight, letterSpacing }`. */
-export function toTextStyle(token: TypeToken): TextVariantStyle {
+export function toTextStyle(token: TypeToken | NativeTextToken): TextVariantStyle {
   return {
     fontSize: token.size,
     lineHeight: token.lh,
@@ -50,7 +56,23 @@ export function toEasing(curve: CubicBezier): EasingFunction {
   return Easing.bezier(x1, y1, x2, y2);
 }
 
-const { color, motion, opacity, radius, shadow, space, iconSize, layout } = tokens;
+/** The native values of a platform: Android for `'android'`, iOS for any other (the app ships both). */
+export function nativeTokensFor(os: typeof Platform.OS) {
+  const platform = os === 'android' ? 'android' : 'ios';
+  return { type: tokens.native.type[platform], size: tokens.native.size[platform] };
+}
+
+const platformNative = nativeTokensFor(Platform.OS);
+
+/**
+ * The text style of a role of the native type scale on the running platform (17 pt body on iOS,
+ * 16 dp on Android), to spread in a `StyleSheet.create` entry. Font scaling stays on.
+ */
+export function nativeTextVariant(variant: NativeTextVariant): TextVariantStyle {
+  return toTextStyle(platformNative.type[variant]);
+}
+
+const { color, motion, opacity, radius, shadow, space, iconSize, native } = tokens;
 
 export const theme = {
   /** Hex and `rgba()` strings, both understood by React Native as they are. */
@@ -61,8 +83,16 @@ export const theme = {
   shadow,
   opacity,
   iconSize,
-  /** Minimum touch target (44 pt), for `minHeight` / `minWidth` of a pressable. */
-  hitTarget: layout.hitTarget,
+  /** Icons above `iconSize`: icon button on Android (24), empty state (28). */
+  icon: native.icon,
+  /** Minimum sizes of the running platform (`minHeight`, never `height`). */
+  size: platformNative.size,
+  /** Minimum touch target, 44 pt on iOS and 48 dp on Android, for `minHeight` / `minWidth`. */
+  hitTarget: platformNative.size.hitTarget,
+  /** Opacity of a pressed primary button on iOS. */
+  pressedOpacity: native.opacity.pressed,
+  /** `android_ripple` colour of a pressable on Android: no colour of its own. */
+  ripple: color.lineStrong,
   motion: {
     /** Milliseconds, for `Animated.timing({ duration })`. */
     duration: motion.dur,

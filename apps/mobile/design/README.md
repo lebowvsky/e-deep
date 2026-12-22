@@ -57,8 +57,9 @@ sémantiques), `space` (base 4), `radius`, `shadow` (chaînes `boxShadow`), `mot
 
 **Valeurs propres au natif** : un groupe distinct `native` de `tokens.ts` (branches `ios` et
 `android`), que le générateur SCSS du web ne lit pas (décision du porteur, 2026-12-22). La
-proposition consolidée des cinq sessions est dans [`critique.md`](critique.md) § 3 ; elle entre
-dans `tokens.ts` par une PR à part, avant M1. Aucune couleur nouvelle.
+proposition consolidée des cinq sessions est dans [`critique.md`](critique.md) § 3 ; elle est
+dans `tokens.ts` (D92), lue par `apps/mobile/src/theme/` (`theme.size`, `nativeTextVariant`).
+Aucune couleur nouvelle.
 
 ## 4. Nommage des captures
 
