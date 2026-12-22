@@ -8,4 +8,7 @@ module.exports = {
     'node_modules/(?!(\\.pnpm|(jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@maplibre/.*|@e-deep/.*|standard-navigation))',
   ],
   moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
+  // A CI runner takes up to a minute for some suites: the first test of a file, which pays for the
+  // module loading, can pass the default 5 s there while it takes a second locally.
+  testTimeout: 15_000,
 };
