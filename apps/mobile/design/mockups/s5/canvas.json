@@ -1,0 +1,393 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-22T19:41:50Z"
+ },
+ "title": "E-Deep mobile · S5 accès, compte et réglages",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "50-startup-ios.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 393,
+   "h": 852,
+   "title": "50-startup-ios"
+  },
+  "50-startup-failed-ios.dc.html": {
+   "x": 473,
+   "y": 0,
+   "w": 393,
+   "h": 852,
+   "title": "50-startup-failed-ios"
+  },
+  "51-login-ios.dc.html": {
+   "x": 0,
+   "y": 1272,
+   "w": 393,
+   "h": 852,
+   "title": "51-login-ios"
+  },
+  "51-login-ios-200.dc.html": {
+   "x": 473,
+   "y": 1272,
+   "w": 393,
+   "h": 873,
+   "title": "51-login-ios-200"
+  },
+  "51-login-keyboard-ios.dc.html": {
+   "x": 946,
+   "y": 1272,
+   "w": 393,
+   "h": 852,
+   "title": "51-login-keyboard-ios"
+  },
+  "51-login-keyboard-android.dc.html": {
+   "x": 1419,
+   "y": 1272,
+   "w": 412,
+   "h": 915,
+   "title": "51-login-keyboard-android"
+  },
+  "51-login-busy-ios.dc.html": {
+   "x": 1911,
+   "y": 1272,
+   "w": 393,
+   "h": 852,
+   "title": "51-login-busy-ios"
+  },
+  "51-login-error-ios.dc.html": {
+   "x": 0,
+   "y": 2607,
+   "w": 393,
+   "h": 852,
+   "title": "51-login-error-ios"
+  },
+  "51-login-rate-limited-ios.dc.html": {
+   "x": 473,
+   "y": 2607,
+   "w": 393,
+   "h": 852,
+   "title": "51-login-rate-limited-ios"
+  },
+  "51-login-network-ios.dc.html": {
+   "x": 946,
+   "y": 2607,
+   "w": 393,
+   "h": 852,
+   "title": "51-login-network-ios"
+  },
+  "51-login-server-ios.dc.html": {
+   "x": 1419,
+   "y": 2607,
+   "w": 393,
+   "h": 852,
+   "title": "51-login-server-ios"
+  },
+  "52-session-expired-ios.dc.html": {
+   "x": 0,
+   "y": 3879,
+   "w": 393,
+   "h": 852,
+   "title": "52-session-expired-ios"
+  },
+  "53-other-diver-ios.dc.html": {
+   "x": 473,
+   "y": 3879,
+   "w": 393,
+   "h": 852,
+   "title": "53-other-diver-ios"
+  },
+  "53-other-diver-pending-ios.dc.html": {
+   "x": 946,
+   "y": 3879,
+   "w": 393,
+   "h": 852,
+   "title": "53-other-diver-pending-ios"
+  },
+  "54-onboarding-required-ios.dc.html": {
+   "x": 0,
+   "y": 5151,
+   "w": 393,
+   "h": 852,
+   "title": "54-onboarding-required-ios"
+  },
+  "55-session-unavailable-ios.dc.html": {
+   "x": 473,
+   "y": 5151,
+   "w": 393,
+   "h": 852,
+   "title": "55-session-unavailable-ios"
+  },
+  "56-data-unreadable-ios.dc.html": {
+   "x": 946,
+   "y": 5151,
+   "w": 393,
+   "h": 852,
+   "title": "56-data-unreadable-ios"
+  },
+  "70-settings-ios.dc.html": {
+   "x": 0,
+   "y": 6423,
+   "w": 393,
+   "h": 1068,
+   "title": "70-settings-ios"
+  },
+  "70-settings-android.dc.html": {
+   "x": 473,
+   "y": 6423,
+   "w": 412,
+   "h": 1086,
+   "title": "70-settings-android"
+  },
+  "76-about-ios.dc.html": {
+   "x": 965,
+   "y": 6423,
+   "w": 393,
+   "h": 852,
+   "title": "76-about-ios"
+  },
+  "76-about-android.dc.html": {
+   "x": 1438,
+   "y": 6423,
+   "w": 412,
+   "h": 915,
+   "title": "76-about-android"
+  },
+  "71-consent-ios.dc.html": {
+   "x": 0,
+   "y": 7929,
+   "w": 393,
+   "h": 852,
+   "title": "71-consent-ios"
+  },
+  "71-consent-checked-ios.dc.html": {
+   "x": 473,
+   "y": 7929,
+   "w": 393,
+   "h": 852,
+   "title": "71-consent-checked-ios"
+  },
+  "72-sign-out-ios.dc.html": {
+   "x": 0,
+   "y": 9201,
+   "w": 393,
+   "h": 852,
+   "title": "72-sign-out-ios"
+  },
+  "72-sign-out-pending-ios.dc.html": {
+   "x": 473,
+   "y": 9201,
+   "w": 393,
+   "h": 852,
+   "title": "72-sign-out-pending-ios"
+  },
+  "73-sign-out-all-ios.dc.html": {
+   "x": 946,
+   "y": 9201,
+   "w": 393,
+   "h": 852,
+   "title": "73-sign-out-all-ios"
+  },
+  "73-sign-out-all-done-ios.dc.html": {
+   "x": 1419,
+   "y": 9201,
+   "w": 393,
+   "h": 852,
+   "title": "73-sign-out-all-done-ios"
+  },
+  "74-delete-account-ios.dc.html": {
+   "x": 0,
+   "y": 10473,
+   "w": 393,
+   "h": 852,
+   "title": "74-delete-account-ios"
+  },
+  "74-delete-account-keyboard-android.dc.html": {
+   "x": 473,
+   "y": 10473,
+   "w": 412,
+   "h": 915,
+   "title": "74-delete-account-keyboard-android"
+  },
+  "74-delete-account-error-ios.dc.html": {
+   "x": 965,
+   "y": 10473,
+   "w": 393,
+   "h": 852,
+   "title": "74-delete-account-error-ios"
+  },
+  "74-delete-account-busy-ios.dc.html": {
+   "x": 1438,
+   "y": 10473,
+   "w": 393,
+   "h": 852,
+   "title": "74-delete-account-busy-ios"
+  },
+  "74-delete-account-done-ios.dc.html": {
+   "x": 1911,
+   "y": 10473,
+   "w": 393,
+   "h": 852,
+   "title": "74-delete-account-done-ios"
+  },
+  "75-wipe-device-ios.dc.html": {
+   "x": 0,
+   "y": 11808,
+   "w": 393,
+   "h": 852,
+   "title": "75-wipe-device-ios"
+  },
+  "75-wipe-device-pending-ios.dc.html": {
+   "x": 473,
+   "y": 11808,
+   "w": 393,
+   "h": 852,
+   "title": "75-wipe-device-pending-ios"
+  }
+ },
+ "order": [
+  "50-startup-ios.dc.html",
+  "50-startup-failed-ios.dc.html",
+  "51-login-ios.dc.html",
+  "51-login-ios-200.dc.html",
+  "51-login-keyboard-ios.dc.html",
+  "51-login-keyboard-android.dc.html",
+  "51-login-busy-ios.dc.html",
+  "51-login-error-ios.dc.html",
+  "51-login-rate-limited-ios.dc.html",
+  "51-login-network-ios.dc.html",
+  "51-login-server-ios.dc.html",
+  "52-session-expired-ios.dc.html",
+  "53-other-diver-ios.dc.html",
+  "53-other-diver-pending-ios.dc.html",
+  "54-onboarding-required-ios.dc.html",
+  "55-session-unavailable-ios.dc.html",
+  "56-data-unreadable-ios.dc.html",
+  "70-settings-ios.dc.html",
+  "70-settings-android.dc.html",
+  "76-about-ios.dc.html",
+  "76-about-android.dc.html",
+  "71-consent-ios.dc.html",
+  "71-consent-checked-ios.dc.html",
+  "72-sign-out-ios.dc.html",
+  "72-sign-out-pending-ios.dc.html",
+  "73-sign-out-all-ios.dc.html",
+  "73-sign-out-all-done-ios.dc.html",
+  "74-delete-account-ios.dc.html",
+  "74-delete-account-keyboard-android.dc.html",
+  "74-delete-account-error-ios.dc.html",
+  "74-delete-account-busy-ios.dc.html",
+  "74-delete-account-done-ios.dc.html",
+  "75-wipe-device-ios.dc.html",
+  "75-wipe-device-pending-ios.dc.html"
+ ],
+ "notes": {
+  "titre-0": {
+   "x": 0,
+   "y": -240,
+   "text": "Démarrage",
+   "kind": "title1",
+   "maxW": 866
+  },
+  "titre-1": {
+   "x": 0,
+   "y": 1032,
+   "text": "Connexion",
+   "kind": "title1",
+   "maxW": 2304
+  },
+  "lecture-1": {
+   "x": 2384,
+   "y": 1272,
+   "w": 560,
+   "text": "Ordre de lecture, 51-login-ios\n1. « edeep-diving », image\n2. « Connexion », titre\n3. « E-mail », champ\n4. « Mot de passe », champ masqué\n5. « Afficher le mot de passe », bouton\n6. « Se connecter », bouton\n7. « Mot de passe oublié ? », lien, ouvre le navigateur\n8. « Pas encore de compte ? L’inscription se fait sur edeep-diving.com », lien, ouvre le navigateur\n9. « Effacer les données de cet appareil », bouton",
+   "fill": "blue",
+   "size": "s"
+  },
+  "titre-2": {
+   "x": 0,
+   "y": 2367,
+   "text": "Connexion, refus et pannes",
+   "kind": "title1",
+   "maxW": 1812
+  },
+  "titre-3": {
+   "x": 0,
+   "y": 3639,
+   "text": "Session et compte",
+   "kind": "title1",
+   "maxW": 1339
+  },
+  "titre-4": {
+   "x": 0,
+   "y": 4911,
+   "text": "États bloquants",
+   "kind": "title1",
+   "maxW": 1339
+  },
+  "titre-5": {
+   "x": 0,
+   "y": 6183,
+   "text": "Réglages et à propos",
+   "kind": "title1",
+   "maxW": 1850
+  },
+  "lecture-5": {
+   "x": 1930,
+   "y": 6423,
+   "w": 560,
+   "text": "Ordre de lecture, 70-settings-ios\n1. « Réglages », titre\n2. « Compte », titre, puis « Camille Durand, camille.durand@example.com, niveau N2 »\n3. « Synchronisation », titre, puis « À jour, dernière synchronisation il y a 2 minutes, voir le détail », bouton, et « Synchroniser maintenant », bouton\n4. « Appareil », titre, puis « Effacer les données de cet appareil », bouton\n5. « Session », titre, puis « Se déconnecter » et « Déconnecter tous les appareils », boutons\n6. « Zone sensible », titre, puis « Supprimer mon compte », bouton, action destructive\n7. « À propos », titre, puis « Version 1.0.0, build 42 » et « Mentions, attributions et licences », bouton\n8. Onglets, « Réglages » sélectionné",
+   "fill": "blue",
+   "size": "s"
+  },
+  "titre-6": {
+   "x": 0,
+   "y": 7689,
+   "text": "Nouvel accord",
+   "kind": "title1",
+   "maxW": 866
+  },
+  "lecture-6": {
+   "x": 946,
+   "y": 7929,
+   "w": 560,
+   "text": "Ordre de lecture, 71-consent-ios\n1. « Notre politique a changé », titre (le focus y entre), puis le message\n2. « Lire la politique de confidentialité », lien, ouvre le navigateur\n3. Le texte complet de l’accord, case à cocher, non cochée\n4. « Accepter et continuer », bouton désactivé\n5. « Refuser », bouton\n6. « Sans ton accord, ton carnet ne peut pas être conservé : refuser revient à supprimer ton compte »",
+   "fill": "blue",
+   "size": "s"
+  },
+  "titre-7": {
+   "x": 0,
+   "y": 8961,
+   "text": "Déconnexion",
+   "kind": "title1",
+   "maxW": 1812
+  },
+  "titre-8": {
+   "x": 0,
+   "y": 10233,
+   "text": "Suppression du compte",
+   "kind": "title1",
+   "maxW": 2304
+  },
+  "lecture-8": {
+   "x": 2384,
+   "y": 10473,
+   "w": 560,
+   "text": "Ordre de lecture, 74-delete-account-ios\n1. « Annuler », bouton\n2. « Supprimer mon compte », titre, puis le message\n3. « Effacés définitivement », titre, puis les quatre éléments\n4. « Mot de passe, saisis-le pour confirmer », champ masqué\n5. « Afficher le mot de passe », bouton\n6. « Supprimer définitivement », bouton désactivé",
+   "fill": "blue",
+   "size": "s"
+  },
+  "titre-9": {
+   "x": 0,
+   "y": 11568,
+   "text": "Effacer cet appareil",
+   "kind": "title1",
+   "maxW": 866
+  }
+ },
+ "designSystems": []
+}
