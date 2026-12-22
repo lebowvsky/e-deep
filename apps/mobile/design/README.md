@@ -55,17 +55,10 @@ sémantiques), `space` (base 4), `radius`, `shadow` (chaînes `boxShadow`), `mot
 `iconSize`, `layout.hitTarget`. Non repris : `font` (Geist, remplacé par les polices système),
 `gradient` (dégradés CSS non convertis), `breakpoint`, `zIndex`.
 
-**Valeurs qui manqueront probablement**, à proposer par Claude Design et à valider avant d'entrer
-dans `tokens.ts` (la forme, groupe distinct ou entrées de `type`, se tranche au handoff) :
-
-1. Échelle typographique native (le corps du web, 14, est sous les 17 d'iOS et les 16 d'Android) :
-   grand titre, titre de barre, corps, libellé d'onglet, note.
-2. Cible tactile Android de 48 dp (`layout.hitTarget` = 44).
-3. Icônes de 24 et 28 (onglets, en-tête) : `iconSize` s'arrête à 22.
-4. Hauteurs de cellule de liste, barre au-dessus du clavier, barre « Enregistrer » collante.
-5. État pressé (opacité) et ondulation Android : le web n'a que survol et focus.
-6. Rayon du haut d'une sheet (`radius.xl` suffit peut-être ; `layout.sheetHandle` existe).
-7. Fond de page : `abyss` plat ou dégradé à convertir.
+**Valeurs propres au natif** : un groupe distinct `native` de `tokens.ts` (branches `ios` et
+`android`), que le générateur SCSS du web ne lit pas (décision du porteur, 2026-12-22). La
+proposition consolidée des cinq sessions est dans [`critique.md`](critique.md) § 3 ; elle entre
+dans `tokens.ts` par une PR à part, avant M1. Aucune couleur nouvelle.
 
 ## 4. Nommage des captures
 
@@ -99,6 +92,14 @@ Une capture Android ou à 200 % n'existe que si le § 7 la prévoit.
   Aucune détection réseau (D56) : « hors ligne » n'apparaît que comme un échec de sync ou une carte
   indisponible.
 - **Accent turquoise rare** : action principale, état actif. Rien d'autre.
+- **État de la synchronisation** (critique § 1, problème 1) : un seul vocabulaire partout. Ligne du
+  carnet « N en attente · M bloquées », la seconde partie en `warning` avec l'icône ; « À jour »
+  seulement quand les deux sont nuls. Badge de carte et bandeau du détail : « À corriger » (refus
+  `invalid` ou `invalid-reference`, corrigeable) ou « Refusée » (`failed`, seulement
+  abandonnable). Sheet : « Bloquées » puis « En attente ».
+- **Action destructive** (critique § 1, problème 4) : alertes et feuilles d'actions ne fixent que
+  le contenu, le style `destructive` vient du système. Un bouton danger de l'app suit les planches
+  S1 et ne se pose jamais sur `surface2` (§ 8).
 - **Mouvement** : aucune animation essentielle ; « Réduire les animations » respecté.
 - **Hors V1** (D59, plan § 10.3) : inscription, onboarding initial, dashboard et statistiques,
   dupliquer une plongée, gestion des binômes et fine des sites, connexions et propositions, export,
@@ -229,12 +230,29 @@ qui diffère (§ 2) ; « 200 % » vaut pour la capture iOS.
 - Modales et sheets : focus piégé, fermeture accessible (bouton, retour système) sauf modales
   bloquantes.
 - Icônes décoratives masquées aux lecteurs d'écran ; boutons icône nommés.
+- Règles de contraste issues de la critique (§ 2) : `textLow` jamais sur `surface3` (`textMed` au
+  minimum) ; `danger` sur `dangerSoft` seulement au-dessus de `abyss`, `surface0` ou `surface1`,
+  jamais de `surface2` (3,95:1) ; dans une sheet, bouton danger sur `surface1`.
+- Liens en ligne (« Corriger », « Réessayer », « J'ai compris », « Abandonner cette
+  modification ») et ligne de synchronisation : cible de 44 pt / 48 dp par la hauteur de la ligne
+  ou `hitSlop`, sans grossir le dessin.
+- Toast : 4 s au moins, prolongé tant que le lecteur d'écran lit l'annonce ; jamais d'action
+  dedans.
+- Ce qui ne grandit pas à 200 % (boutons de barre, onglets) : loupe de contenu d'iOS
+  (`accessibilityShowsLargeContentViewer`).
+- Bouton désactivé : la raison fait partie de son nom (« Accepter et continuer, coche d'abord la
+  case »).
 
 ## 9. Écarts et points ouverts
 
 Chaque écart entre captures, code des maquettes et règles du dépôt s'y consigne, avec sa résolution ;
 ce paragraphe prime sur les captures et sur le code (§ 1).
 
+- **Critique finale (2026-12-22)** : [`critique.md`](critique.md). Ses règles (§ 5 et § 8 de ce
+  README) priment sur les captures antérieures ; les captures à refaire passent par la session S6
+  ([`critique.md`](critique.md) § 4). Visibilité : qualificatif du web (`< 5` Faible, 5 à 14
+  Moyenne, 15 à 24 Bonne, `≥ 25` Excellente) ; 12 m sur `23` est donc « Moyenne ». Mini-carte :
+  160 de haut partout (décision du porteur), au lieu de 150 (S2) et 180 (S4).
 - **S1, barre d'onglets iOS** : `01-shell-ios.png` montre un fond `surface0` et 62 pt. Avec les onglets
   natifs (D91), iOS 26 dessine lui-même le fond et la hauteur : seuls les libellés, l'ordre, les icônes
   et la teinte `accent` font foi.

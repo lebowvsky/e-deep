@@ -54,7 +54,7 @@ Aucune couleur nouvelle. S'ajoute aux listes de S1 à S4.
 | Titre d'écran sans barre : 28 / 34 · 700                                            | Nouvel accord, Supprimer mon compte (iOS)                         |
 | Bandeau : rayon 14, marges 14 × 16, icône 20                                        | Refus, session expirée, confirmation                              |
 | Bouton afficher le mot de passe : cible 44 (Android 48), icône 22                   | Champs de mot de passe                                            |
-| Bouton en attente : fond `surface1`, texte `textMedium`                             | « Se connecter · 0:42 », car le temps restant est une information |
+| Bouton en attente : fond `surface1`, texte `textMed`                                | « Se connecter · 0:42 », car le temps restant est une information |
 | Groupe de réglages : titre 8 au-dessus, 24 entre groupes, lignes de 52 (Android 56) | Réglages, À propos                                                |
 | Case de l'accord : 24, carte entière cliquable, bord `accent` une fois cochée       | Nouvel accord                                                     |
 | Alerte iOS : largeur 301, rayon 32                                                  | Dessinée par le système                                           |
@@ -235,7 +235,7 @@ Identique à `51-login-ios`.
 1. « Notre politique a changé », titre (le focus y entre), puis le message
 2. « Lire la politique de confidentialité », lien, ouvre le navigateur
 3. Le texte complet de l’accord, case à cocher, non cochée
-4. « Accepter et continuer », bouton désactivé
+4. « Accepter et continuer, coche d’abord la case », bouton désactivé (critique, A7)
 5. « Refuser », bouton
 6. « Sans ton accord, ton carnet ne peut pas être conservé : refuser revient à supprimer ton compte »
 7. « Se déconnecter », bouton
