@@ -1,0 +1,235 @@
+# E-Deep mobile — maquettes natives (phase D)
+
+Spec de référence pour implémenter les écrans de l'app mobile (`apps/mobile`, Expo, React Native)
+à partir des maquettes produites avec **Claude Design** (D86). Produit : carnet de plongée pour
+plongeurs loisir FFESSM/CMAS, compagnon du web, **hors ligne d'abord**, données de santé chiffrées
+sur l'appareil (D57). Interface en français, thème sombre seul.
+
+> Direction reprise du web : _« Bleu nuit lisible, turquoise rare : un carnet sérieux, pas un
+> cockpit. »_ L'app n'est pas une copie du web : elle suit les conventions iOS et Material 3.
+
+`ARCHITECTURE.md` reste la source de vérité ; `apps/mobile/CLAUDE.md` donne les règles de code. Le
+plan est `docs/plans/mobile-app.md` (§ « D : maquettes natives »).
+
+## 1. Contenu du dossier
+
+| Chemin              | Rôle                                                                    | Statut                                                                          |
+| ------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `README.md`         | Ce document : règles, tokens, navigation, écrans, **§ 9 écarts**        | Prime sur tout le reste                                                         |
+| `pages/*.md`        | Une spec par écran (états, textes, comportement, ordre de lecture)      | Écrites au handoff                                                              |
+| `screenshots/*.png` | Rendu de référence de chaque état (§ 4)                                 | Source de vérité visuelle                                                       |
+| `mockups/`          | Code exporté par Claude Design                                          | **Lecture seule**, jamais importé ni copié : mesures, textes et états seulement |
+| `prompts/`          | Prompts de la campagne Claude Design, puis prompt de chaque phase M1–M5 | —                                                                               |
+
+**Ordre de priorité en cas de conflit (D86)** : `README.md` § 9 écarts > captures > code des
+maquettes. Une information absente des trois se demande au porteur : on ne devine jamais un visuel
+(`apps/mobile/CLAUDE.md`, règle 8).
+
+Au handoff, `apps/mobile/design/mockups/` s'ajoute à `.prettierignore` (comme `apps/web/design/`)
+pour garder le code exporté tel quel.
+
+## 2. Règles de la campagne (D86)
+
+- **Tous les écrans de la V1 avant M1**, en une seule campagne (D59 : périmètre).
+- **Captures** :
+  - tous les états sur **iPhone 6,1"** (390 × 844 pt, rendu @2x ou @3x) ;
+  - sur **Android 412 × 915 dp**, **seulement ce qui diffère** : barre d'onglets, en-tête et
+    retour, sheets, clavier ;
+  - **texte à 200 %** sur les écrans clés : connexion, carnet, détail, formulaire.
+- **VoiceOver et TalkBack** : ordre de lecture annoté sur chaque écran nominal (numéros sur la
+  capture ou liste dans `pages/*.md`).
+- **Un seul thème, sombre** (D17), **polices système** (D50).
+- **Aucune valeur hors `@e-deep/design-tokens`** : une valeur manquante se propose pour
+  `tokens.ts` et attend la validation du porteur (§ 3).
+- **Données fictives seulement** (RGPD) : noms, sites, plongées et e-mails inventés.
+
+## 3. Design tokens
+
+**Source unique : `packages/design-tokens/src/tokens.ts`** (`@e-deep/design-tokens`, partagé avec
+le web, D50). Ce README ne recopie aucune valeur. Côté app, `apps/mobile/src/theme/theme.ts` ne fait
+que convertir les tokens (`theme`, `textVariant`) : 1 px CSS = 1 pt iOS = 1 dp Android.
+
+Repris tels quels : `color` (surfaces `abyss` → `surface3`, échelle de texte, `accent` rare,
+sémantiques), `space` (base 4), `radius`, `shadow` (chaînes `boxShadow`), `motion`, `opacity`,
+`iconSize`, `layout.hitTarget`. Non repris : `font` (Geist, remplacé par les polices système),
+`gradient` (dégradés CSS non convertis), `breakpoint`, `zIndex`.
+
+**Valeurs qui manqueront probablement**, à proposer par Claude Design et à valider avant d'entrer
+dans `tokens.ts` (la forme, groupe distinct ou entrées de `type`, se tranche au handoff) :
+
+1. Échelle typographique native (le corps du web, 14, est sous les 17 d'iOS et les 16 d'Android) :
+   grand titre, titre de barre, corps, libellé d'onglet, note.
+2. Cible tactile Android de 48 dp (`layout.hitTarget` = 44).
+3. Icônes de 24 et 28 (onglets, en-tête) : `iconSize` s'arrête à 22.
+4. Hauteurs de cellule de liste, barre au-dessus du clavier, barre « Enregistrer » collante.
+5. État pressé (opacité) et ondulation Android : le web n'a que survol et focus.
+6. Rayon du haut d'une sheet (`radius.xl` suffit peut-être ; `layout.sheetHandle` existe).
+7. Fond de page : `abyss` plat ou dégradé à convertir.
+
+## 4. Nommage des captures
+
+`NN-ecran[-etat]-<ios|android>[-200].png`, en minuscules ASCII, numéros du § 7 :
+
+- `51-login-ios.png`, `51-login-error-ios.png`, `51-login-keyboard-android.png` ;
+- `51-login-ios-200.png` (texte à 200 %) ;
+- `10-dives-pending-ios.png`, `12-dives-filters-android.png`.
+
+Une capture Android ou à 200 % n'existe que si le § 7 la prévoit.
+
+## 5. Conventions natives (écarts avec le web)
+
+- **Navigation** : barre d'onglets en bas (Carnet, Sites, Réglages), grand titre iOS, top app bar
+  et navigation bar Material 3 sur Android. Ni sidebar, ni drawer, ni top bar web, ni tableau, ni
+  pagination : listes virtualisées.
+- **« Nouvelle plongée »** : bouton « + » dans l'en-tête du carnet sur iOS, FAB sur Android.
+- **Zones sûres** : encoche ou Dynamic Island, indicateur d'accueil ; barre de statut claire.
+- **Cibles** : 44 × 44 pt sur iOS, 48 × 48 dp sur Android, espacées.
+- **Clavier** : le champ actif n'est jamais masqué ; clavier adapté au champ (décimal, e-mail) ;
+  touche Retour « Suivant » puis « OK » ; barre « Enregistrer » au-dessus du clavier.
+- **Gestes** : retour par glissement, tirer-pour-rafraîchir. **Aucune action accessible seulement
+  par un geste** : tout balayage a son équivalent dans un menu visible.
+- **Composants système** (alertes, feuilles d'actions, sélecteurs de date et d'heure, clavier) :
+  rendus par l'OS ; la maquette en fixe le **contenu** (titre, message, libellés, action
+  destructive), pas le dessin.
+- **Typographie** : polices système (SF Pro, Roboto), chiffres en `tabular-nums`, sans monospace
+  (écart assumé avec Geist Mono du web, D50).
+- **États** : pressé au lieu de survol ; pas d'anneau de focus hors navigation au clavier externe.
+- **Hors ligne d'abord** : tout se lit sans réseau ; la sync est visible sans bloquer la lecture.
+  Aucune détection réseau (D56) : « hors ligne » n'apparaît que comme un échec de sync ou une carte
+  indisponible.
+- **Accent turquoise rare** : action principale, état actif. Rien d'autre.
+- **Mouvement** : aucune animation essentielle ; « Réduire les animations » respecté.
+- **Hors V1** (D59, plan § 10.3) : inscription, onboarding initial, dashboard et statistiques,
+  dupliquer une plongée, gestion des binômes et fine des sites, connexions et propositions, export,
+  changement de mot de passe, thème clair.
+
+## 6. Navigation
+
+```
+Démarrage (50)
+├─ Accès : Connexion (51) · Session expirée (52) · Onboarding requis (54)
+└─ App
+   ├─ Onglets : Carnet · Sites · Réglages
+   │  ├─ Carnet → Détail (20) → Fiche de site (44)
+   │  ├─ Sites (Carte ⇄ Liste) → Fiche de site (44) → Détail (20)
+   │  └─ Réglages (70) → À propos (76)
+   ├─ Modales plein écran : Nouvelle plongée (30), Modifier (38), Conflit (62),
+   │  Suppression du compte (74)
+   ├─ Modales bloquantes, sans fermeture : Re-consentement (71), Mise à jour requise (64)
+   └─ Sheets : Filtres (12), Choix du site (32), Palanquée (34), Aperçu de site (41),
+      Détail de la sync (61)
+```
+
+- **Retour** : iOS, chevron et titre précédent, glissement depuis le bord ; Android, flèche
+  « up » et retour système (geste ou bouton). Une modale modifiée ne se ferme pas par glissement :
+  le retour demande « Abandonner les modifications ? ».
+- **État de la sync** : ligne compacte sous le grand titre du carnet, sheet de détail (61), badge
+  sur chaque plongée en attente ou à corriger ; rien dans la barre d'onglets.
+- **Liens profonds** : aucun en V1. Liens sortants seulement (web, politique de confidentialité,
+  store).
+
+## 7. Écrans et états
+
+À compléter au handoff : colonne « Spec » (`pages/*.md`) et captures livrées. « Android » liste ce
+qui diffère (§ 2) ; « 200 % » vaut pour la capture iOS.
+
+### 0x · Fondations
+
+| #   | Écran                     | États                                                                                 | Android                         | 200 % | Spec | Captures |
+| --- | ------------------------- | ------------------------------------------------------------------------------------- | ------------------------------- | ----- | ---- | -------- |
+| 00  | Direction visuelle native | Tokens appliqués, typo native, boutons, champs, cellules, puces, badges, sheet, toast | navigation bar, sheet, snackbar | non   |      |          |
+| 01  | Coquille de navigation    | Barre d'onglets, en-tête grand titre, zones sûres                                     | navigation bar, top app bar     | non   |      |          |
+
+### 5x · Accès et démarrage (redessinés, codés en M0)
+
+| #   | Écran                | États                                                                                                                                                                                                                        | Android | 200 % | Spec | Captures |
+| --- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----- | ---- | -------- |
+| 50  | Démarrage            | préparation ; « Démarrage impossible » + Réessayer                                                                                                                                                                           | —       | non   |      |          |
+| 51  | Connexion            | vide ; saisie (clavier) ; en cours ; identifiants refusés ; trop de tentatives (compte à rebours) ; réseau absent ; serveur indisponible ; « Effacer les données de cet appareil » toujours visible ; inscription sur le web | clavier | oui   |      |          |
+| 52  | Session expirée      | connexion avec « tes N modifications sont gardées »                                                                                                                                                                          | —       | non   |      |          |
+| 53  | Autre plongeur       | dialogue d'effacement de l'ancien compte, avertissement si modifications en attente                                                                                                                                          | —       | non   |      |          |
+| 54  | Onboarding requis    | message + lien vers le web                                                                                                                                                                                                   | —       | non   |      |          |
+| 55  | Connexion impossible | Réessayer, Se déconnecter                                                                                                                                                                                                    | —       | non   |      |          |
+| 56  | Données illisibles   | Réessayer, Se déconnecter                                                                                                                                                                                                    | —       | non   |      |          |
+
+### 1x, 2x · Carnet et détail (M1)
+
+| #   | Écran               | États                                                                                                                       | Android                              | 200 % | Spec | Captures |
+| --- | ------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ----- | ---- | -------- |
+| 10  | Carnet              | nominal (ligne de sync, puces de filtres, total, groupes par mois) ; plongée en attente, à corriger ; tirer-pour-rafraîchir | onglets, en-tête, FAB                | oui   |      |          |
+| 11  | Recherche           | champ actif, clavier, résultats surlignés                                                                                   | en-tête de recherche, clavier        | non   |      |          |
+| 12  | Filtres et tri      | sheet : période, région, profondeur, gaz, palanquée, tri ; « Afficher N plongées »                                          | sheet                                | non   |      |          |
+| 13  | Aucun résultat      | puces conservées, retirer le filtre le plus restrictif, tout réinitialiser                                                  | —                                    | non   |      |          |
+| 14  | Carnet vide         | un seul appel « Nouvelle plongée »                                                                                          | —                                    | non   |      |          |
+| 15  | Premier chargement  | synchronisation complète en cours ; échec + Réessayer                                                                       | —                                    | non   |      |          |
+| 20  | Détail              | nominal (en-tête, mesures clés, déroulé, palanquée, équipement, conditions, notes) ; menu Modifier, Supprimer               | en-tête, retour, menu de débordement | oui   |      |          |
+| 21  | Détail partiel      | sections vides repliées ou « — »                                                                                            | —                                    | non   |      |          |
+| 22  | Plongée introuvable | message + retour au carnet                                                                                                  | —                                    | non   |      |          |
+| 23  | Détail en attente   | bandeau « En attente de synchronisation » ; « À corriger » + accès au formulaire                                            | —                                    | non   |      |          |
+
+### 3x · Formulaire et suppression (M2)
+
+| #   | Écran                    | États                                                                                          | Android             | 200 % | Spec | Captures |
+| --- | ------------------------ | ---------------------------------------------------------------------------------------------- | ------------------- | ----- | ---- | -------- |
+| 30  | Nouvelle plongée         | vide (n° prérempli, date du jour), « L'essentiel » ouvert, sections 2 à 6 repliées avec résumé | en-tête de modale   | oui   |      |          |
+| 31  | Saisie                   | champ numérique actif, pavé décimal, barre au-dessus du clavier                                | clavier             | non   |      |          |
+| 32  | Choix du site            | recherche, surlignage, nombre de plongées, « Créer le site « … » »                             | sheet               | non   |      |          |
+| 33  | Création express de site | nom, région, type ; « Position à préciser »                                                    | clavier             | non   |      |          |
+| 34  | Palanquée                | binômes existants ou ajout par nom, rôles                                                      | sheet               | non   |      |          |
+| 35  | Date et heures           | contenu des sélecteurs système ; durée liée aux heures                                         | sélecteurs Material | non   |      |          |
+| 36  | Erreurs                  | résumé + champs en erreur ; erreurs renvoyées par le serveur                                   | —                   | oui   |      |          |
+| 37  | Avertissements           | profondeur au-delà du niveau, n° en double (non bloquants)                                     | —                   | non   |      |          |
+| 38  | Modifier et quitter      | mode Modifier ; « Abandonner les modifications ? » ; toast « En attente de synchronisation »   | —                   | non   |      |          |
+| 39  | Suppression              | confirmation destructive ; retour au carnet + toast                                            | —                   | non   |      |          |
+
+### 6x · Synchronisation et conflits (M3)
+
+| #   | Écran               | États                                                                                               | Android | 200 % | Spec | Captures |
+| --- | ------------------- | --------------------------------------------------------------------------------------------------- | ------- | ----- | ---- | -------- |
+| 60  | Indicateur de sync  | à jour ; N en attente ; en cours ; resynchronisation complète ; échec + Réessayer                   | —       | non   |      |          |
+| 61  | Détail de la sync   | sheet : dernière sync, en attente, bloqués (refusés, en échec) et leur action                       | sheet   | non   |      |          |
+| 62  | Conflit             | version du serveur, ma version, champs différents ; Réappliquer ma version, Garder celle du serveur | —       | non   |      |          |
+| 63  | Cas expliqués       | plongée supprimée ailleurs, site fusionné, modification abandonnée                                  | —       | non   |      |          |
+| 64  | Mise à jour requise | bloquant, modifications conservées, lien vers le store                                              | —       | non   |      |          |
+
+### 4x · Carte et sites (M4)
+
+| #   | Écran            | États                                                       | Android          | 200 % | Spec | Captures |
+| --- | ---------------- | ----------------------------------------------------------- | ---------------- | ----- | ---- | -------- |
+| 40  | Carte            | marqueurs avec compteur, attribution, bascule Carte / Liste | onglets, en-tête | non   |      |          |
+| 41  | Aperçu d'un site | sheet repliée, dépliée                                      | sheet            | non   |      |          |
+| 42  | Carte hors ligne | état explicite, renvoi vers la liste                        | —                | non   |      |          |
+| 43  | Liste des sites  | nominal, recherche, vide                                    | —                | non   |      |          |
+| 44  | Fiche de site    | nom, région, position ou « à préciser », mes plongées ici   | en-tête, retour  | non   |      |          |
+
+### 7x · Compte et réglages (M5)
+
+| #   | Écran                          | États                                                                                       | Android          | 200 % | Spec | Captures |
+| --- | ------------------------------ | ------------------------------------------------------------------------------------------- | ---------------- | ----- | ---- | -------- |
+| 70  | Réglages                       | compte, sync, appareil, à propos                                                            | onglets, en-tête | non   |      |          |
+| 71  | Re-consentement                | texte en vigueur, case non pré-cochée, Accepter ; refuser = supprimer le compte ; bloquant  | —                | non   |      |          |
+| 72  | Déconnexion                    | confirmation ; avec N en attente : Synchroniser d'abord, Se déconnecter quand même, Annuler | —                | non   |      |          |
+| 73  | Déconnecter tous les appareils | confirmation, en cours, fait                                                                | —                | non   |      |          |
+| 74  | Suppression du compte          | explication, mot de passe ressaisi, erreurs, en cours, fait                                 | clavier          | non   |      |          |
+| 75  | Effacer les données            | confirmation (connexion, réglages), avertissement si modifications en attente               | —                | non   |      |          |
+| 76  | À propos                       | version, mentions, attributions, licences                                                   | en-tête, retour  | non   |      |          |
+
+## 8. Accessibilité (WCAG 2.2 AA, VoiceOver, TalkBack)
+
+- Contrastes AA des tokens (D21) : `textLow` pour les méta seulement, `textMuted` décoratif ou
+  désactivé seulement ; une couleur n'est jamais le seul porteur d'un état (sync, erreur).
+- Cibles ≥ 44 pt / 48 dp ; rôle, nom et état sur chaque élément interactif.
+- Ordre de lecture = ordre visuel ; carte de plongée lue d'un seul tenant (« Plongée 127, 9 avril,
+  Pointe de la Revellata, 32 mètres, 48 minutes, en attente de synchronisation »).
+- Valeurs et unités lues ensemble (« 32 mètres », pas « 32 » puis « m »).
+- Texte agrandi (200 %) : aucune hauteur fixe, aucune troncature d'une information essentielle,
+  mesures qui passent à la ligne.
+- Changements d'état de la sync annoncés ; erreurs du formulaire annoncées, focus sur la première.
+- Modales et sheets : focus piégé, fermeture accessible (bouton, retour système) sauf modales
+  bloquantes.
+- Icônes décoratives masquées aux lecteurs d'écran ; boutons icône nommés.
+
+## 9. Écarts et points ouverts
+
+Vide jusqu'au handoff. Chaque écart entre captures, code des maquettes et règles du dépôt s'y
+consigne, avec sa résolution ; ce paragraphe prime sur les captures et sur le code (§ 1).
