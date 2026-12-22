@@ -5,19 +5,33 @@ import { needsWebOnboarding } from '@/features/auth/api/sessionMe';
 import { AlertBanner } from '@/features/auth/components/AlertBanner';
 import { useSignOut } from '@/features/auth/hooks/useSignOut';
 import { useSession } from '@/features/auth/session/SessionProvider';
+import { useSync, type Sync } from '@/features/sync/SyncProvider';
 import { Button } from '@/shared/ui/Button';
 import { textVariant, theme } from '@/theme/theme';
 
+/** What the sync is doing, in words: the log and its sync line (screens 10 and 15) replace it. */
+function syncText({ isRunning, receivedDives, hasLog, issue }: Sync): string | null {
+  if (isRunning && hasLog !== true) {
+    return `Téléchargement de ton carnet, ${receivedDives} ${receivedDives > 1 ? 'plongées reçues' : 'plongée reçue'}`;
+  }
+  if (isRunning) return 'Synchronisation en cours';
+  if (issue !== null) return issue === 'finish-on-web' ? null : 'Le téléchargement n’a pas abouti';
+  return hasLog === true ? 'Carnet à jour' : null;
+}
+
 /**
- * Placeholder of the signed-in app (M0): the first name and the sign-out, no health data. Onboarding
+ * Placeholder of the signed-in app until the log (M1, lot 3): the first name, the state of the sync
+ * and the sign-out, no health data. Onboarding
  * and consent are not done in the app yet: an incomplete profile is sent to the web.
  */
 export function HomeScreen() {
   const session = useSession();
+  const sync = useSync();
   const signOut = useSignOut(session.signOut);
   // Only rendered under `SignedInGate`; the narrowing is for the types.
   if (session.status !== 'signed-in') return null;
   const { me } = session;
+  const syncState = syncText(sync);
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -28,6 +42,10 @@ export function HomeScreen() {
         <Text style={styles.text}>
           Termine ton inscription sur edeep-diving.com, puis reviens ici.
         </Text>
+      ) : null}
+      {syncState !== null ? <Text style={styles.text}>{syncState}</Text> : null}
+      {!sync.isRunning && sync.issue !== null ? (
+        <Button label="Réessayer" onPress={() => void sync.refresh()} />
       ) : null}
       {signOut.failure !== null ? <AlertBanner message={signOut.failure} /> : null}
       <Button

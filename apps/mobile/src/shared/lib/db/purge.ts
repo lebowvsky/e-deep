@@ -10,7 +10,7 @@ import {
   writeDiverId,
 } from '@/shared/lib/secureStore/secureStore';
 
-import { closeDiverDatabase, databaseFileName, openDiverId } from './database';
+import { closeDiverDatabase, databaseFileName, openDiverId, withOpeningsRefused } from './database';
 
 /** A database file could not be deleted. The message never names it: the name holds the diver id. */
 export class DatabasePurgeError extends Error {
@@ -76,12 +76,13 @@ let purging: Promise<void> | null = null;
  * session ends even if what follows fails (a token left behind would sign the diver back in at the
  * next launch); then the database; the diver id and the key last. A failure midway then leaves at
  * worst the key and the diver id, which the next purge uses to find and delete the database; the
- * other order could leave a database whose name and key are both lost, never purged.
+ * other order could leave a database whose name and key are both lost, never purged. Meanwhile
+ * `openDiverDatabase` is refused, and a sync still running can no longer write.
  * @throws SecureStoreError, DatabasePurgeError
  */
 export function purgeLocalData(): Promise<void> {
   if (purging === null) {
-    const run = runPurge();
+    const run = withOpeningsRefused(runPurge);
     purging = run;
     // Cleared once settled, success or failure: a failed purge is retried by the next call.
     const settle = () => {

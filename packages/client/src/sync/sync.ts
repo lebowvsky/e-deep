@@ -1,5 +1,6 @@
 // One sync cycle of the mobile app (§2.4, §2.5): push, then pull; a full resync first on a device
 // that never completed a pull, and whenever the server asks for one.
+import type { SyncPullResponse } from '@e-deep/shared';
 import { isApiHttpError } from '../http';
 import type { LocalStore } from './localStore';
 import { addPulledPage, EMPTY_PULL_SUMMARY, pullAll, type PullSummary } from './pull';
@@ -42,6 +43,8 @@ export interface SyncCycleOptions {
   store: LocalStore;
   /** Rows per pulled page; the server's default when left out. */
   limit?: number | undefined;
+  /** Called with each pulled page once it is applied, full resync included (progress). */
+  onPage?: ((page: SyncPullResponse) => void) | undefined;
 }
 
 /** The stop an error of the API means, `null` for any other error. */
@@ -73,6 +76,7 @@ export async function syncCycle({
   api,
   store,
   limit,
+  onPage,
 }: SyncCycleOptions): Promise<SyncCycleOutcome> {
   const summary: SyncCycleSummary = {
     push: EMPTY_PUSH_SUMMARY,
@@ -91,8 +95,9 @@ export async function syncCycle({
       api,
       store,
       limit,
-      onPage: (_page, counts) => {
+      onPage: (page, counts) => {
         progress.pull = addPulledPage(progress.pull, counts);
+        onPage?.(page);
       },
     });
     summary.resync = outcome.summary;
@@ -139,8 +144,9 @@ export async function syncCycle({
       api,
       store,
       limit,
-      onPage: (_page, counts) => {
+      onPage: (page, counts) => {
         summary.pull = addPulledPage(summary.pull, counts);
+        onPage?.(page);
       },
     });
     switch (pulled.kind) {

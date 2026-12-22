@@ -13,12 +13,15 @@ import {
   closeDiverDatabase,
   DatabaseKeyMismatchError,
   DatabaseNotEncryptedError,
+  DatabasePurgingError,
   databaseBackupStatus,
   openDiverDatabase,
   openDiverId,
   UnreadableDatabaseResetError,
+  withOpeningsRefused,
 } from './database';
 import { DatabaseTooRecentError, SCHEMA_VERSION } from './migrations';
+import { ConnectionClosingError, inTransaction } from './transaction';
 
 jest.mock('../../../../modules/device-privacy');
 jest.mock('@/shared/lib/secureStore/secureStore', () => {
@@ -135,6 +138,10 @@ describe('openDiverDatabase', () => {
       'BEGIN IMMEDIATE;',
       expect.stringContaining('CREATE TABLE sites'),
       'PRAGMA user_version = 1;',
+      'COMMIT;',
+      'BEGIN IMMEDIATE;',
+      expect.stringContaining('CREATE TABLE profile'),
+      'PRAGMA user_version = 2;',
       'COMMIT;',
     ]);
   });
@@ -253,6 +260,72 @@ describe('openDiverDatabase', () => {
 
     expect(previous.closeAsync).toHaveBeenCalled();
     expect(openDiverId()).toBe(OTHER_DIVER_ID);
+  });
+});
+
+describe('a purge and the open database', () => {
+  it('refuses every opening until the purge settles, even a failed one', async () => {
+    let fail: (error: Error) => void = () => undefined;
+    const purge = withOpeningsRefused(
+      () =>
+        new Promise((_resolve, reject) => {
+          fail = reject;
+        }),
+    );
+
+    await expect(openDiverDatabase(DIVER_ID)).rejects.toBeInstanceOf(DatabasePurgingError);
+    expect(SQLite.openDatabaseAsync).not.toHaveBeenCalled();
+    fail(new Error('disk I/O error'));
+    await expect(purge).rejects.toThrow('disk I/O error');
+
+    willOpen(fakeDatabase());
+    await expect(openDiverDatabase(DIVER_ID)).resolves.toBeDefined();
+  });
+
+  it('waits for an opening in progress, its key written, before closing', async () => {
+    jest.mocked(readDatabaseKey).mockResolvedValueOnce(null);
+    const database = fakeDatabase();
+    willOpen(database);
+
+    const opening = openDiverDatabase(DIVER_ID);
+    await closeDiverDatabase();
+    await opening;
+
+    expect(database.closeAsync).toHaveBeenCalledTimes(1);
+    expect(database.closeAsync.mock.invocationCallOrder[0]).toBeGreaterThan(
+      jest.mocked(writeDatabaseKey).mock.invocationCallOrder.at(-1) ?? Number.NaN,
+    );
+  });
+
+  it('closes after the running transaction, and takes no more', async () => {
+    const database = fakeDatabase();
+    willOpen(database);
+    const connection = await openDiverDatabase(DIVER_ID);
+    let finish: () => void = () => undefined;
+    const running = inTransaction(
+      connection,
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    // Lets the transaction begin.
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const closed = closeDiverDatabase();
+    await Promise.resolve();
+    await Promise.resolve();
+    await expect(inTransaction(connection, () => Promise.resolve())).rejects.toBeInstanceOf(
+      ConnectionClosingError,
+    );
+    expect(database.closeAsync).not.toHaveBeenCalled();
+
+    finish();
+    await Promise.all([running, closed]);
+    expect(database.closeAsync).toHaveBeenCalledTimes(1);
+    expect(database.execAsync.mock.calls.at(-1)).toEqual(['COMMIT;']);
   });
 });
 

@@ -18,6 +18,17 @@ export interface SessionMe {
   onboarding: OnboardingStatus;
 }
 
+/** `me` with the fields of `SessionMe` only: the API's answer also holds the email, never stored. */
+export function toStoredProfile(me: SessionMe): SessionMe {
+  return {
+    account: { role: me.account.role },
+    diver: { id: me.diver.id, firstName: me.diver.firstName },
+    consent: me.consent === null ? null : { policyVersion: me.consent.policyVersion },
+    currentPolicyVersion: me.currentPolicyVersion,
+    onboarding: me.onboarding,
+  };
+}
+
 /** The 200 of `POST /api/mobile/auth/login`, as the app uses it. */
 export interface LoginSession {
   token: string;
@@ -63,7 +74,7 @@ export function isLoginSession(value: unknown): value is LoginSession {
 }
 
 /**
- * The profile or the consent is not done, or the consent is for an older policy: in M0 the app does
+ * The profile or the consent is not done, or the consent is for an older policy: in M1 the app does
  * neither, the diver finishes on the web.
  */
 export function needsWebOnboarding(me: SessionMe): boolean {

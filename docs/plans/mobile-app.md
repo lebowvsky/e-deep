@@ -364,6 +364,10 @@ Règles communes à toutes les phases :
 - **Schéma local** (validé le 2026-12-22) : une ligne par enregistrement, colonnes clés et
   enregistrement complet en JSON. Le port lit et écrit des enregistrements entiers et `selectDives`
   filtre en mémoire ; une colonne par champ n'apporterait que du mapping.
+- **Session hors ligne** (validé le 2026-12-22) : le profil minimal est gardé dans la base chiffrée,
+  le carnet s'ouvre aussitôt et `GET /api/me` est vérifié en arrière-plan ; un 401 purge tout pendant
+  M1 (masquage : M2) ; sur un 403 (consentement, onboarding), la sync s'arrête avec un message vers
+  le web et le carnet déjà téléchargé reste lisible.
 - **Prérequis** : F3b (pull et `applyPage`), M0, maquettes D du carnet et du détail.
 - **Périmètre** : `apps/mobile/src/shared/lib/localStore/` (adaptateur expo-sqlite du port
   `LocalStore`, migrations par `PRAGMA user_version`), `apps/mobile/src/features/{dives,sync}/`,
@@ -417,8 +421,7 @@ Règles communes à toutes les phases :
 - **Reporté du durcissement de la session (2026-12-22)**, à traiter avant la première écriture
   locale : un 401 masque les données au lieu de les purger (plan fondations §2.5 ; aujourd'hui,
   le 401 purge tout) ; un échec passager pendant la reconnexion du même plongeur ne purge pas ; un
-  verrou entre `openDiverDatabase` et `purgeLocalData`, pour qu'une sync en arrière-plan ne
-  recrée ni clé ni fichier juste après une purge ; un fichier de base dont la clé et l'id du
+  fichier de base dont la clé et l'id du
   plongeur sont tous deux perdus (Keystore Android invalidé) n'est jamais purgé à un changement
   de plongeur : M2 liste les `diver-*.db` et supprime ceux qui ne sont pas du plongeur courant.
 

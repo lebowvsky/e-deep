@@ -1,3 +1,5 @@
+import { isRecord } from '@e-deep/client/guards';
+
 import {
   DatabaseKeyMismatchError,
   DatabaseNotEncryptedError,
@@ -17,6 +19,8 @@ import {
   writeToken,
 } from '@/shared/lib/secureStore/secureStore';
 
+import { readStoredProfile } from '@/shared/lib/localStore/storedProfile';
+
 import {
   API_BASE_URL,
   restoreApiBaseUrl,
@@ -33,7 +37,15 @@ import {
   TOKEN,
   type FakeRoutes,
 } from '../testing/sessionFixtures';
-import { restoreSession, signInDiver, SignOutError, signOutDiver } from './sessionService';
+import { toStoredProfile } from '../api/sessionMe';
+import { openFakeDatabase } from '../testing/fakeDevice';
+import {
+  checkSession,
+  restoreSession,
+  signInDiver,
+  SignOutError,
+  signOutDiver,
+} from './sessionService';
 
 jest.mock('@/shared/config/variant', () => ({ appVariant: () => 'production' }));
 jest.mock('@/shared/lib/secureStore/secureStore', () => {
@@ -113,8 +125,8 @@ beforeEach(() => {
   jest.mocked(switchDiver).mockResolvedValue(undefined);
   jest.mocked(purgeLocalData).mockResolvedValue(undefined);
   jest.mocked(hasLeftoverData).mockResolvedValue(false);
-  // Resolves `undefined`: the session never reads the database object.
   jest.mocked(openDiverDatabase).mockReset();
+  jest.mocked(openDiverDatabase).mockImplementation(() => openFakeDatabase());
 });
 
 afterEach(() => {
@@ -126,7 +138,7 @@ describe('signInDiver', () => {
   it('stores the diver id, opens the database, then writes the token', async () => {
     answer({ 'POST mobile/auth/login': ok(200, loginResponse()) });
 
-    const me = await signInDiver(EMAIL, PASSWORD);
+    const { me, connection } = await signInDiver(EMAIL, PASSWORD);
 
     expect(me.diver.firstName).toBe('Léa');
     expect(switchDiver).toHaveBeenCalledWith(DIVER_ID);
@@ -135,6 +147,8 @@ describe('signInDiver', () => {
     expect(callOrder(switchDiver)).toBeLessThan(callOrder(openDiverDatabase));
     expect(callOrder(openDiverDatabase)).toBeLessThan(callOrder(writeToken));
     expect(purgeLocalData).not.toHaveBeenCalled();
+    // The profile the next launch needs, without the email nor the last name.
+    expect(await readStoredProfile(connection, isRecord)).toEqual(toStoredProfile(meResponse()));
   });
 
   it('sends the credentials as JSON, without Authorization', async () => {
@@ -278,6 +292,45 @@ describe('restoreSession', () => {
     expect(purgeLocalData).not.toHaveBeenCalled();
   });
 
+  it('signs in from the stored profile, with no request', async () => {
+    jest.mocked(readToken).mockResolvedValue(TOKEN);
+    jest
+      .mocked(openDiverDatabase)
+      .mockImplementation(() => openFakeDatabase(toStoredProfile(meResponse())));
+
+    await expect(restoreSession(jest.fn())).resolves.toMatchObject({
+      status: 'signed-in',
+      me: { diver: { id: DIVER_ID, firstName: 'Léa' } },
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'another diver’s',
+      toStoredProfile(meResponse({ diver: { ...meResponse().diver, id: OTHER_DIVER_ID } })),
+    ],
+    ['malformed', { diver: null }],
+  ])('asks the API when the stored profile is %s, and replaces it', async (_case, profile) => {
+    jest.mocked(readToken).mockResolvedValue(TOKEN);
+    const connection = await openFakeDatabase(profile);
+    jest.mocked(openDiverDatabase).mockResolvedValue(connection);
+    answer({ 'GET me': ok(200, meResponse()) });
+
+    await expect(restoreSession(jest.fn())).resolves.toMatchObject({ status: 'signed-in' });
+    expect(await readStoredProfile(connection, isRecord)).toEqual(toStoredProfile(meResponse()));
+  });
+
+  it('revokes the token and purges when no diver id goes with it', async () => {
+    jest.mocked(readToken).mockResolvedValue(TOKEN);
+    jest.mocked(readDiverId).mockResolvedValue(null);
+    answer({ 'POST mobile/auth/logout': ok(204) });
+
+    await expect(restoreSession(jest.fn())).resolves.toEqual({ status: 'signed-out' });
+    expect(fetchedUrls()).toEqual([`${API_BASE_URL}/mobile/auth/logout`]);
+    expect(purgeLocalData).toHaveBeenCalledTimes(1);
+  });
+
   it('loads the identity with the Bearer and opens the database', async () => {
     jest.mocked(readToken).mockResolvedValue(TOKEN);
     answer({ 'GET me': ok(200, meResponse()) });
@@ -319,7 +372,6 @@ describe('restoreSession', () => {
     expect(authorizationOf(fetchSpy.mock.calls[1]?.[1])).toBe(`Bearer ${TOKEN}`);
     expect(fetchSpy.mock.invocationCallOrder[1]).toBeLessThan(callOrder(purgeLocalData));
     expect(purgeLocalData).toHaveBeenCalledTimes(1);
-    expect(openDiverDatabase).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -328,11 +380,11 @@ describe('restoreSession', () => {
     ['the stored key is malformed', new MalformedSecureValueError('databaseKey')],
   ])('revokes the token and purges when %s', async (_case, error) => {
     jest.mocked(readToken).mockResolvedValue(TOKEN);
-    answer({ 'GET me': ok(200, meResponse()), 'POST mobile/auth/logout': ok(204) });
+    answer({ 'POST mobile/auth/logout': ok(204) });
     jest.mocked(openDiverDatabase).mockRejectedValue(error);
 
     await expect(restoreSession(jest.fn())).resolves.toEqual({ status: 'signed-out' });
-    expect(fetchSpy.mock.calls[1]?.[0]).toBe(`${API_BASE_URL}/mobile/auth/logout`);
+    expect(fetchedUrls()).toEqual([`${API_BASE_URL}/mobile/auth/logout`]);
     expect(purgeLocalData).toHaveBeenCalledTimes(1);
   });
 
@@ -409,6 +461,69 @@ describe('restoreSession', () => {
       reason: 'storage',
     });
     expect(fetchedUrls()).not.toContain(`${API_BASE_URL}/mobile/auth/logout`);
+    expect(purgeLocalData).not.toHaveBeenCalled();
+  });
+});
+
+describe('checkSession', () => {
+  const check = async (onUnauthenticated = jest.fn()) => {
+    const connection = await openFakeDatabase();
+    const checked = await checkSession({ connection, diverId: DIVER_ID, onUnauthenticated });
+    return { checked, stored: await readStoredProfile(connection, isRecord) };
+  };
+
+  beforeEach(() => {
+    jest.mocked(readToken).mockResolvedValue(TOKEN);
+  });
+
+  it('refreshes the stored profile', async () => {
+    answer({ 'GET me': ok(200, meResponse()) });
+
+    const { checked, stored } = await check();
+
+    expect(checked.status).toBe('verified');
+    expect(stored).toEqual(toStoredProfile(meResponse()));
+  });
+
+  it('ends the session when the token is gone', async () => {
+    jest.mocked(readToken).mockResolvedValue(null);
+    const onUnauthenticated = jest.fn();
+
+    expect((await check(onUnauthenticated)).checked).toEqual({ status: 'session-ended' });
+    expect(onUnauthenticated).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('passes on the delay of a 429', async () => {
+    answer({ 'GET me': ok(429, { code: 'too-many-attempts' }, { 'Retry-After': '30' }) });
+
+    expect((await check()).checked).toEqual({ status: 'throttled', retryAfterS: 30 });
+  });
+
+  it('reports a token of another diver, storing nothing', async () => {
+    const other = meResponse({ diver: { ...meResponse().diver, id: OTHER_DIVER_ID } });
+    answer({ 'GET me': ok(200, other) });
+
+    await expect(check()).resolves.toEqual({ checked: { status: 'other-diver' }, stored: null });
+  });
+
+  it('reports a 401 through onUnauthenticated', async () => {
+    answer({ 'GET me': ok(401, { code: 'unauthenticated' }) });
+    const onUnauthenticated = jest.fn();
+
+    const { checked } = await check(onUnauthenticated);
+
+    expect(checked).toEqual({ status: 'session-ended' });
+    expect(onUnauthenticated).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, FakeRoutes]>([
+    ['without a network', {}],
+    ['on a 500', { 'GET me': ok(500) }],
+  ])('knows nothing %s', async (_case, routes) => {
+    answer(routes);
+
+    expect((await check()).checked).toEqual({ status: 'unreachable' });
     expect(purgeLocalData).not.toHaveBeenCalled();
   });
 });

@@ -2,12 +2,14 @@
 // what is purged when something fails.
 import { isApiHttpError } from '@e-deep/client/http';
 
+import type { SqlConnection } from '@/shared/lib/db/connection';
 import {
   DatabaseKeyMismatchError,
   DatabaseNotEncryptedError,
   openDiverDatabase,
 } from '@/shared/lib/db/database';
 import { hasLeftoverData, purgeLocalData, switchDiver } from '@/shared/lib/db/purge';
+import { readStoredProfile, writeStoredProfile } from '@/shared/lib/localStore/storedProfile';
 import {
   MalformedSecureValueError,
   readDiverId,
@@ -16,11 +18,17 @@ import {
 } from '@/shared/lib/secureStore/secureStore';
 
 import { fetchMe, login, logout } from '../api/authApi';
-import type { SessionMe } from '../api/sessionMe';
+import { isSessionMe, toStoredProfile, type SessionMe } from '../api/sessionMe';
+
+/** Who is signed in, and their open database. */
+export interface OpenSession {
+  me: SessionMe;
+  connection: SqlConnection;
+}
 
 /**
  * Signs in and prepares the device for the diver, in this order: the diver id (purging a previous
- * diver), the encrypted database, the token last. A crash between two steps leaves at worst a diver
+ * diver), the encrypted database and the profile it keeps, the token last. A crash between two steps leaves at worst a diver
  * id without a token (signed out at the next launch), never a token without its diver id. Any
  * failure after the sign-in purges what was written: no half session is left behind.
  * @throws AuthError, ApiError, ApiConfigurationError (the sign-in); then InvalidDiverIdError,
@@ -28,12 +36,14 @@ import type { SessionMe } from '../api/sessionMe';
  * MalformedSecureValueError, SecureStoreError, DatabasePurgeError (`switchDiver` purging another
  * diver) or another SQLite error.
  */
-export async function signInDiver(email: string, password: string): Promise<SessionMe> {
+export async function signInDiver(email: string, password: string): Promise<OpenSession> {
   const { token, me } = await login({ email, password });
   try {
     await switchDiver(me.diver.id);
-    await openDiverDatabase(me.diver.id);
+    const connection = await openDiverDatabase(me.diver.id);
+    await writeStoredProfile(connection, toStoredProfile(me));
     await writeToken(token);
+    return { me, connection };
   } catch (error) {
     // The session just opened on the API is revoked too (best effort, short timeout), so no valid
     // token outlives the purge. The first failure is the one to report; a failed purge is caught
@@ -42,7 +52,6 @@ export async function signInDiver(email: string, password: string): Promise<Sess
     await purgeLocalData().catch(() => undefined);
     throw error;
   }
-  return me;
 }
 
 export type UnavailableReason =
@@ -55,7 +64,7 @@ export type UnavailableReason =
 
 export type RestoredSession =
   | { status: 'signed-out' }
-  | { status: 'signed-in'; me: SessionMe }
+  | ({ status: 'signed-in' } & OpenSession)
   /** `GET /api/me` answered 401: `onUnauthenticated` was called and ends the session. */
   | { status: 'session-ended' }
   /** The session could not be loaded, or could not be ended; the token is kept. */
@@ -130,9 +139,10 @@ async function endLocally(token: string | null): Promise<RestoredSession> {
 
 /**
  * The session at launch: none without a token (what a failed purge left behind is purged again); with
- * one, the identity is asked again (nothing of it is kept on the device outside the encrypted
- * database, D56) and the database is opened. Never throws: unusable local data is purged, any other
- * storage failure is `unavailable` (`storage`).
+ * one, the stored diver's database is opened. The profile it holds signs in at once, without the
+ * network: the caller then runs `checkSession`. Without a usable profile the API is asked first.
+ * Never throws: unusable local data is purged, any other storage failure is `unavailable`
+ * (`storage`).
  */
 export async function restoreSession(onUnauthenticated: () => void): Promise<RestoredSession> {
   let token: string | null;
@@ -150,25 +160,85 @@ export async function restoreSession(onUnauthenticated: () => void): Promise<Res
     return SIGNED_OUT;
   }
 
-  let me: SessionMe;
+  let connection: SqlConnection;
+  let diverId: string | null;
+  let stored: SessionMe | null;
   try {
-    me = await fetchMe(token, onUnauthenticated);
-  } catch (error) {
-    return isApiHttpError(error, 401)
-      ? { status: 'session-ended' }
-      : { status: 'unavailable', reason: 'network' };
-  }
-
-  try {
-    // The token must belong to the diver whose data is on the device; anything else is purged.
-    if ((await readDiverId()) !== me.diver.id) return await endLocally(token);
-    await openDiverDatabase(me.diver.id);
+    diverId = await readDiverId();
+    // The diver id is written before the token: a token alone belongs to nobody known.
+    if (diverId === null) return await endLocally(token);
+    connection = await openDiverDatabase(diverId);
+    stored = await readStoredProfile(connection, isSessionMe);
   } catch (error) {
     return isUnusableLocalData(error)
       ? await endLocally(token)
       : { status: 'unavailable', reason: 'storage' };
   }
-  return { status: 'signed-in', me };
+  if (stored?.diver.id === diverId) return { status: 'signed-in', me: stored, connection };
+
+  const checked = await checkWithToken(token, { connection, diverId, onUnauthenticated });
+  switch (checked.status) {
+    case 'verified':
+      return { status: 'signed-in', me: checked.me, connection };
+    case 'session-ended':
+      return checked;
+    case 'other-diver':
+      return await endLocally(token);
+    case 'throttled':
+    case 'unreachable':
+      return { status: 'unavailable', reason: 'network' };
+  }
+}
+
+export type CheckedSession =
+  /** The API recognizes the session; the stored profile is up to date. */
+  | { status: 'verified'; me: SessionMe }
+  /** `401`, or no token any more: `onUnauthenticated` was called and ends the session. */
+  | { status: 'session-ended' }
+  /** The token is not the stored diver's: nothing may be pulled with it, the session must end. */
+  | { status: 'other-diver' }
+  /** `429`: ask again after `retryAfterS` seconds, when the answer gave them. */
+  | { status: 'throttled'; retryAfterS: number | undefined }
+  /** No usable answer: nothing is known, the session goes on. */
+  | { status: 'unreachable' };
+
+export interface SessionToCheck {
+  connection: SqlConnection;
+  /** The diver whose database is open. */
+  diverId: string;
+  onUnauthenticated: () => void;
+}
+
+async function checkWithToken(
+  token: string,
+  { connection, diverId, onUnauthenticated }: SessionToCheck,
+): Promise<CheckedSession> {
+  let me: SessionMe;
+  try {
+    me = await fetchMe(token, onUnauthenticated);
+  } catch (error) {
+    if (isApiHttpError(error, 401)) return { status: 'session-ended' };
+    if (isApiHttpError(error, 429)) return { status: 'throttled', retryAfterS: error.retryAfterS };
+    return { status: 'unreachable' };
+  }
+  if (me.diver.id !== diverId) return { status: 'other-diver' };
+  // A failure leaves the previous profile, replaced at the next check.
+  await writeStoredProfile(connection, toStoredProfile(me)).catch(() => undefined);
+  return { status: 'verified', me };
+}
+
+/**
+ * Asks the API who the stored token belongs to, and refreshes the stored profile.
+ * @throws SecureStoreError, MalformedSecureValueError when the token cannot be read.
+ */
+export async function checkSession(session: SessionToCheck): Promise<CheckedSession> {
+  const token = await readToken();
+  if (token === null) {
+    // Lost while the app runs (an invalidated Android Keystore reads as empty): the session is over.
+    session.onUnauthenticated();
+    return { status: 'session-ended' };
+  }
+  return await checkWithToken(token, session);
 }
 
 /**

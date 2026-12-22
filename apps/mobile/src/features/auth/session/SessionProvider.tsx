@@ -1,3 +1,4 @@
+import type { LocalStore } from '@e-deep/client/sync';
 import {
   createContext,
   use,
@@ -9,28 +10,49 @@ import {
   type ReactNode,
 } from 'react';
 
+import type { SqlConnection } from '@/shared/lib/db/connection';
+import { isClosing } from '@/shared/lib/db/transaction';
+import { createDownloadMark, type DownloadMark } from '@/shared/lib/localStore/downloadMark';
+import { createSqliteLocalStore } from '@/shared/lib/localStore/sqliteLocalStore';
+
 import type { SessionMe } from '../api/sessionMe';
 import {
+  checkSession,
   purgeSession,
   restoreSession,
   signInDiver,
   signOutDiver,
+  type CheckedSession,
+  type OpenSession,
   type UnavailableReason,
 } from './sessionService';
+
+/** What the sync and the screens use of a signed-in session. */
+export interface SignedInSession {
+  /** From the stored profile at launch, refreshed by each `check`. */
+  me: SessionMe;
+  /** The diver's encrypted database; refuses every transaction once the session is purged. */
+  store: LocalStore;
+  /** Whether this device once held the whole log. */
+  downloadMark: DownloadMark;
+  /**
+   * Asks the API whose session this is, before any sync: refreshes `me`, or ends the session when
+   * the token is not this diver's.
+   * @throws SecureStoreError, MalformedSecureValueError when the token cannot be read.
+   */
+  check: () => Promise<CheckedSession>;
+  /**
+   * To pass as `onUnauthenticated` to every authenticated call of this session: a 401 purges
+   * and returns to the sign-in. Bound to this session: a 401 arriving after it has ended (a
+   * late answer) changes nothing.
+   */
+  onUnauthenticated: () => void;
+}
 
 export type SessionState =
   | { status: 'loading' }
   | { status: 'signed-out' }
-  | {
-      status: 'signed-in';
-      me: SessionMe;
-      /**
-       * To pass as `onUnauthenticated` to every authenticated call of this session: a 401 purges
-       * and returns to the sign-in. Bound to this session: a 401 arriving after it has ended (a
-       * late answer) changes nothing.
-       */
-      onUnauthenticated: () => void;
-    }
+  | ({ status: 'signed-in' } & SignedInSession)
   /**
    * A token is stored but the session could not be loaded (`network`, `storage`: retry or sign out),
    * or could not be ended (`sign-out`: retry).
@@ -64,19 +86,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   // Increased each time a session starts or ends: a 401 handler only acts for its own session.
   const generation = useRef(0);
+  const openConnection = useRef<SqlConnection | null>(null);
+  // The end of a session in progress, which a sign-out joins: a second one would settle later, and
+  // could purge the next session.
+  const ending = useRef<Promise<void> | null>(null);
 
   // A 401 on an authenticated call: purge, then back to the sign-in. `purgeLocalData` is shared by
   // concurrent callers. Signed out only once the token is verifiably gone; otherwise a blocking
-  // screen, whose retry loads the session again (the 401 then purges again).
-  const endSession = useCallback(async (): Promise<void> => {
+  // screen, whose retry ends it again.
+  // `end`: how the device is purged; a session the API has not ended is also revoked.
+  const endSession = useCallback((end: () => Promise<void> = purgeSession): Promise<void> => {
     generation.current += 1;
-    try {
-      await purgeSession();
-    } catch {
-      setState({ status: 'unavailable', reason: 'sign-out' });
-      return;
-    }
-    setState(SIGNED_OUT);
+    const run = end().then(
+      () => setState(SIGNED_OUT),
+      () => setState({ status: 'unavailable', reason: 'sign-out' }),
+    );
+    const settled = run.finally(() => {
+      if (ending.current === settled) ending.current = null;
+    });
+    ending.current = settled;
+    return settled;
   }, []);
 
   // A handler for the session starting now; the 401s that follow the first one find it ended.
@@ -88,6 +117,39 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [endSession]);
 
+  // `onUnauthenticated` was just bound: the current generation is this session's.
+  const signedInState = useCallback(
+    ({ me, connection }: OpenSession, onUnauthenticated: () => void): SessionState => {
+      const own = generation.current;
+      openConnection.current = connection;
+      const check = async (): Promise<CheckedSession> => {
+        const checked = await checkSession({
+          connection,
+          diverId: me.diver.id,
+          onUnauthenticated,
+        });
+        // A sign-out, or a 401 of another call, ended the session meanwhile.
+        if (generation.current !== own) return { status: 'session-ended' };
+        if (checked.status === 'verified') {
+          setState((previous) =>
+            previous.status === 'signed-in' ? { ...previous, me: checked.me } : previous,
+          );
+        }
+        if (checked.status === 'other-diver') await endSession(signOutDiver);
+        return checked;
+      };
+      return {
+        status: 'signed-in',
+        me,
+        store: createSqliteLocalStore(connection),
+        downloadMark: createDownloadMark(connection),
+        check,
+        onUnauthenticated,
+      };
+    },
+    [endSession],
+  );
+
   useEffect(() => {
     let active = true;
     const onUnauthenticated = bindSession();
@@ -95,7 +157,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       (restored) => {
         // `session-ended`: the 401 has already called `onUnauthenticated`, which ends the session.
         if (!active || restored.status === 'session-ended') return;
-        setState(restored.status === 'signed-in' ? { ...restored, onUnauthenticated } : restored);
+        setState(
+          restored.status === 'signed-in' ? signedInState(restored, onUnauthenticated) : restored,
+        );
       },
       () => {
         if (active) setState({ status: 'unavailable', reason: 'storage' });
@@ -104,37 +168,44 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [attempt, bindSession]);
+  }, [attempt, bindSession, signedInState]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
-      const me = await signInDiver(email, password);
-      setState({ status: 'signed-in', me, onUnauthenticated: bindSession() });
+      const opened = await signInDiver(email, password);
+      setState(signedInState(opened, bindSession()));
     },
-    [bindSession],
+    [bindSession, signedInState],
   );
 
   const signOut = useCallback(async () => {
+    if (ending.current !== null) return ending.current;
     // The session ends now: a 401 of one of its calls arriving meanwhile starts no second purge.
-    generation.current += 1;
+    const own = generation.current;
+    const next = own + 1;
+    generation.current = next;
     try {
       await signOutDiver();
     } catch (error) {
-      // The token may still be on the device: the session goes on, with a handler of its own again
-      // (the previous one is stale since the increment above).
-      const onUnauthenticated = bindSession();
-      setState((previous) =>
-        previous.status === 'signed-in' ? { ...previous, onUnauthenticated } : previous,
-      );
+      if (openConnection.current !== null && isClosing(openConnection.current)) {
+        // Purged halfway: the database is closed, there is no session to go back to.
+        setState({ status: 'unavailable', reason: 'sign-out' });
+      } else if (generation.current === next) {
+        // The token may still be on the device: the session goes on, its handlers with it.
+        generation.current = own;
+      }
       throw error;
     }
     setState(SIGNED_OUT);
-  }, [bindSession]);
+  }, []);
 
+  // A session that had to end is ended again, never loaded: its stored profile would show the log.
+  const mustEnd = state.status === 'unavailable' && state.reason === 'sign-out';
   const retry = useCallback(() => {
     setState({ status: 'loading' });
-    setAttempt((previous) => previous + 1);
-  }, []);
+    if (mustEnd) void endSession(signOutDiver);
+    else setAttempt((previous) => previous + 1);
+  }, [mustEnd, endSession]);
 
   const session = useMemo<Session>(
     () => ({ ...state, signIn, signOut, retry }),
