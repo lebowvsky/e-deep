@@ -136,7 +136,8 @@ titre de barre 17 semi-gras, corps 17 (iOS) / 16 (Android), légende 13, libell�
 
 ## Gabarits et captures
 
-- **iOS** : iPhone 6,1" (390 × 844 pt). **Tous les états** listés dans la session.
+- **iOS** : iPhone 6,1" avec Dynamic Island (393 × 852 pt, zone sûre du haut 59 pt,
+  indicateur d'accueil 34 pt). **Tous les états** listés dans la session.
 - **Android** : 412 × 915 dp, **seulement** quand l'écran diffère d'iOS : barre d'onglets, en-tête
   et retour, sheets, clavier (la session dit lesquels).
 - **Texte à 200 %** : seulement les écrans que la session marque « 200 % » (variante iOS).

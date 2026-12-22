@@ -32,7 +32,8 @@ code exporté tel quel.
 
 - **Tous les écrans de la V1 avant M1**, en une seule campagne (D59 : périmètre).
 - **Captures** :
-  - tous les états sur **iPhone 6,1"** (390 × 844 pt, rendu @2x ou @3x) ;
+  - tous les états sur **iPhone 6,1"** avec Dynamic Island (393 × 852 pt, zone sûre du haut
+    59 pt, rendu @2x ou @3x) ;
   - sur **Android 412 × 915 dp**, **seulement ce qui diffère** : barre d'onglets, en-tête et
     retour, sheets, clavier ;
   - **texte à 200 %** sur les écrans clés : connexion, carnet, détail, formulaire.
@@ -241,5 +242,8 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   chaque carte.
 - **S1, police des captures iOS** : Inter remplace SF Pro, non redistribuable. L'app utilise la police
   système (D50) ; les largeurs de texte peuvent différer un peu.
+- **S1, gabarit iOS** : `01-shell-ios.png` est dessiné en 390 × 844 pt avec une Dynamic Island ;
+  le gabarit est 393 × 852 pt à partir de S2. L'écart (3 pt de large, quelques points en haut) ne
+  change pas S1 : l'en-tête suit la zone sûre réelle.
 - **S1, tokens proposés** : échelle typographique, hauteurs et opacité pressée de
   [`pages/fondations.md`](pages/fondations.md) § 1, à faire entrer dans `tokens.ts` avant M1.
