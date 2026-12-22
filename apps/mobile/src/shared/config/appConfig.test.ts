@@ -67,6 +67,23 @@ describe('app.config (D57, D88)', () => {
     },
   );
 
+  it.each(['development', 'preview', undefined])(
+    'removes the Android permissions the app does not use (variant %s)',
+    (value) => {
+      const blocked = configFor(value).android?.blockedPermissions;
+      expect(blocked).toEqual([
+        'android.permission.SYSTEM_ALERT_WINDOW',
+        'android.permission.READ_MEDIA_IMAGES',
+        'android.permission.READ_EXTERNAL_STORAGE',
+        'android.permission.WRITE_EXTERNAL_STORAGE',
+        'android.permission.ACCESS_FINE_LOCATION',
+        'android.permission.ACCESS_COARSE_LOCATION',
+      ]);
+      // expo-screen-capture registers its callback at launch on Android 14+: blocked, it crashes.
+      expect(blocked).not.toContain('android.permission.DETECT_SCREEN_CAPTURE');
+    },
+  );
+
   it('excludes every Android storage domain from the cloud backup and the device transfer', () => {
     const excludeAll = {
       exclude: [
