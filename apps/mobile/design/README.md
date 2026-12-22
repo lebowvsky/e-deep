@@ -25,14 +25,15 @@ plan est `docs/plans/mobile-app.md` (§ « D : maquettes natives »).
 maquettes. Une information absente des trois se demande au porteur : on ne devine jamais un visuel
 (`apps/mobile/CLAUDE.md`, règle 8).
 
-Au handoff, `apps/mobile/design/mockups/` s'ajoute à `.prettierignore` (comme `apps/web/design/`)
-pour garder le code exporté tel quel.
+`apps/mobile/design/mockups/` est dans `.prettierignore` (comme `apps/web/design/`) pour garder le
+code exporté tel quel.
 
 ## 2. Règles de la campagne (D86)
 
 - **Tous les écrans de la V1 avant M1**, en une seule campagne (D59 : périmètre).
 - **Captures** :
-  - tous les états sur **iPhone 6,1"** (390 × 844 pt, rendu @2x ou @3x) ;
+  - tous les états sur **iPhone 6,1"** avec Dynamic Island (393 × 852 pt, zone sûre du haut
+    59 pt, rendu @2x ou @3x) ;
   - sur **Android 412 × 915 dp**, **seulement ce qui diffère** : barre d'onglets, en-tête et
     retour, sheets, clavier ;
   - **texte à 200 %** sur les écrans clés : connexion, carnet, détail, formulaire.
@@ -135,10 +136,10 @@ qui diffère (§ 2) ; « 200 % » vaut pour la capture iOS.
 
 ### 0x · Fondations
 
-| #   | Écran                     | États                                                                                 | Android                         | 200 % | Spec | Captures |
-| --- | ------------------------- | ------------------------------------------------------------------------------------- | ------------------------------- | ----- | ---- | -------- |
-| 00  | Direction visuelle native | Tokens appliqués, typo native, boutons, champs, cellules, puces, badges, sheet, toast | navigation bar, sheet, snackbar | non   |      |          |
-| 01  | Coquille de navigation    | Barre d'onglets, en-tête grand titre, zones sûres                                     | navigation bar, top app bar     | non   |      |          |
+| #   | Écran                     | États                                                                                 | Android                         | 200 % | Spec                              | Captures                                                 |
+| --- | ------------------------- | ------------------------------------------------------------------------------------- | ------------------------------- | ----- | --------------------------------- | -------------------------------------------------------- |
+| 00  | Direction visuelle native | Tokens appliqués, typo native, boutons, champs, cellules, puces, badges, sheet, toast | navigation bar, sheet, snackbar | non   | [fondations](pages/fondations.md) | `00-visual-direction-ios`, `00-visual-direction-android` |
+| 01  | Coquille de navigation    | Barre d'onglets, en-tête grand titre, zones sûres                                     | navigation bar, top app bar     | non   | [fondations](pages/fondations.md) | `01-shell-ios`, `01-shell-android`                       |
 
 ### 5x · Accès et démarrage (redessinés, codés en M0)
 
@@ -231,5 +232,18 @@ qui diffère (§ 2) ; « 200 % » vaut pour la capture iOS.
 
 ## 9. Écarts et points ouverts
 
-Vide jusqu'au handoff. Chaque écart entre captures, code des maquettes et règles du dépôt s'y
-consigne, avec sa résolution ; ce paragraphe prime sur les captures et sur le code (§ 1).
+Chaque écart entre captures, code des maquettes et règles du dépôt s'y consigne, avec sa résolution ;
+ce paragraphe prime sur les captures et sur le code (§ 1).
+
+- **S1, barre d'onglets iOS** : `01-shell-ios.png` montre un fond `surface0` et 62 pt. Avec les onglets
+  natifs (D91), iOS 26 dessine lui-même le fond et la hauteur : seuls les libellés, l'ordre, les icônes
+  et la teinte `accent` font foi.
+- **S1, turquoise sur la profondeur** : seulement sur la plongée la plus profonde du carnet, jamais sur
+  chaque carte.
+- **S1, police des captures iOS** : Inter remplace SF Pro, non redistribuable. L'app utilise la police
+  système (D50) ; les largeurs de texte peuvent différer un peu.
+- **S1, gabarit iOS** : `01-shell-ios.png` est dessiné en 390 × 844 pt avec une Dynamic Island ;
+  le gabarit est 393 × 852 pt à partir de S2. L'écart (3 pt de large, quelques points en haut) ne
+  change pas S1 : l'en-tête suit la zone sûre réelle.
+- **S1, tokens proposés** : échelle typographique, hauteurs et opacité pressée de
+  [`pages/fondations.md`](pages/fondations.md) § 1, à faire entrer dans `tokens.ts` avant M1.

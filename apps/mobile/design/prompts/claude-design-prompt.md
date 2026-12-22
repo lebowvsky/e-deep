@@ -87,8 +87,8 @@ Couleurs :
 | Voile sous une sheet           | scrim                 | rgba(6,12,24,0.6)                |
 
 - **Accent turquoise avec parcimonie** : action principale, onglet actif, valeur culminante (la
-  profondeur max). Jamais en décoration. Le turquoise évoque l'eau par le contexte, pas par la
-  quantité.
+  plongée la plus profonde du carnet, jamais la profondeur de chaque carte). Jamais en décoration. Le
+  turquoise évoque l'eau par le contexte, pas par la quantité.
 - Surfaces stratifiées bleu nuit, jamais de gris neutre. Pas de dégradé spectaculaire : fond
   `abyss` plat ou un halo très discret.
 - Espacements sur une base 4 : 4, 8, 12, 16, 20, 24, 32, 40, 48, 64.
@@ -136,7 +136,8 @@ titre de barre 17 semi-gras, corps 17 (iOS) / 16 (Android), légende 13, libell�
 
 ## Gabarits et captures
 
-- **iOS** : iPhone 6,1" (390 × 844 pt). **Tous les états** listés dans la session.
+- **iOS** : iPhone 6,1" avec Dynamic Island (393 × 852 pt, zone sûre du haut 59 pt,
+  indicateur d'accueil 34 pt). **Tous les états** listés dans la session.
 - **Android** : 412 × 915 dp, **seulement** quand l'écran diffère d'iOS : barre d'onglets, en-tête
   et retour, sheets, clavier (la session dit lesquels).
 - **Texte à 200 %** : seulement les écrans que la session marque « 200 % » (variante iOS).
@@ -155,6 +156,9 @@ combinaison 7 mm humide, lest 6 kg, palier de sécurité 3 min à 5 m, structure
 Palanquée : Camille (toi), Lucas Bernard (N3), Inès Moreau (N2). Autres sites : La Bibliothèque
 (Corse), Les Moines (Bretagne), Sec de la Lune (Var), Tombant des Américains (Port-Cros),
 Épave du Donator (Var). Autres binômes : Hugo Petit, Sarah Lefèvre, Nadia Benali.
+Plongées précédentes (S1) : #126, mer. 8 avril 2026, La Bibliothèque, 18,6 m, 52 min, Camille et Inès,
+en attente ; #125, dim. 22 mars 2026, Épave du Donator, 30,8 m, 41 min, Camille, Lucas et Hugo ; #124,
+sam. 21 mars 2026, Tombant des Américains, 27,2 m, 45 min, Camille et Sarah.
 
 ## Livraison (à la fin de la session)
 
