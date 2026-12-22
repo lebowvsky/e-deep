@@ -1,6 +1,7 @@
 # Plan : app mobile, des fondations à la publication sur les stores
 
-Statut : **validé le 2026-12-12, en cours** (fondations F1 à F4 terminées le 2026-12-22 ; M0 en cours).
+Statut : **validé le 2026-12-12, en cours** (fondations F1 à F4 et M0 terminés le 2026-12-22 ;
+suivant : SDK 59, puis M1).
 Feuille de route et phases validées ; décisions validées : **D89 et D90**, **D85 et D-54**
 (2026-12-15, au début de F3), **D87 et D88** (2026-12-15, M0). D86 reste **proposée** (à trancher
 avant la phase D). Ce plan reprend le plan fondations
