@@ -7,6 +7,8 @@ import {
 } from '@/shared/lib/db/database';
 import { purgeLocalData } from '@/shared/lib/db/purge';
 
+import { checkLocalStore } from './checkLocalStore';
+
 /** A fixed development diver (UUIDv7): its database is `diver-<id>.db`, to inspect with sqlite3. */
 export const DEV_DIVER_ID = '0193f3a8-7c2e-7a41-9b2d-5e8f1c3a6d40';
 
@@ -15,6 +17,8 @@ export type DevDatabaseState =
   | {
       status: 'open';
       cipherVersion: string;
+      /** The local store reads and writes this database (`checkLocalStore`). */
+      storeWorks: boolean;
       directory: string;
       excludedFromBackup: boolean | null;
     }
@@ -35,7 +39,8 @@ export function useDevDatabase(): { state: DevDatabaseState; purge: () => void }
     (async () => {
       const database = await openDiverDatabase(DEV_DIVER_ID);
       const cipherVersion = (await readCipherVersion(database)) ?? '';
-      return { cipherVersion, ...databaseBackupStatus() };
+      const storeWorks = await checkLocalStore(database);
+      return { cipherVersion, storeWorks, ...databaseBackupStatus() };
     })().then(
       (details) => {
         if (active) setState({ status: 'open', ...details });
