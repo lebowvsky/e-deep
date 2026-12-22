@@ -189,7 +189,7 @@ e-deep/
 │           ├── features/<domaine>/
 │           ├── shared/{ui,hooks,lib}
 │           └── styles/index.css  entrée Tailwind + thème shadcn
-│   └── mobile/                   app compagnon Expo (SDK 58) + React Native 0.88, en cours (M0,
+│   └── mobile/                   app compagnon Expo (SDK 58) + React Native 0.88 (M0 livré,
 │       │                         docs/plans/mobile-app.md) ; CNG : ios/ et android/ jamais commités
 │       ├── CLAUDE.md             règles de l'app pour les agents (écarts avec les skills RN)
 │       ├── app.config.ts         variantes APP_VARIANT (D88), ATS, sauvegardes, plugins
@@ -242,7 +242,7 @@ Versions vérifiées le 2026-11-06. Node **26 LTS** (`.nvmrc`), pnpm **12.18** (
 | `apps/api`    | NestJS 12.4 (**CommonJS**), @nestjs/config, TypeORM 1.1 + pg, class-validator / class-transformer, Jest 30 + ts-jest + supertest. Authentification **sans dépendance** : `node:crypto` (Argon2id, SHA-256, HMAC, AES-256-GCM, TOTP), en-tête `Cookie` lu à la main (D33, D35, D42) |
 | `apps/web`    | React 19.3, Vite 8 (Rolldown), @vitejs/plugin-react 6, sass-embedded, Geist via fontsource, React Router 8 (data mode), TanStack Query 5.107 (D24), Vitest 5 + Testing Library (+ user-event) + jsdom, Playwright (captures)                                                       |
 | `apps/admin`  | Pareil que web pour React/Vite/tests, plus Tailwind 4.3 (`@tailwindcss/vite`) et shadcn/ui (CLI 4.23, base Radix, preset Nova), React Router 8 (data mode, D42), sans TanStack Query                                                                                               |
-| `apps/mobile` | Expo SDK 58 (CNG, dev builds), React Native 0.88, React 19.3, Expo Router 58, StyleSheet + `@e-deep/design-tokens` (D58), Jest 30 + jest-expo + Testing Library RN 14 ; base SQLCipher et SecureStore à venir (M0, D57)                                                            |
+| `apps/mobile` | Expo SDK 58 (CNG, dev builds), React Native 0.88, React 19.3, Expo Router 58, StyleSheet + `@e-deep/design-tokens` (D58), Jest 30 + jest-expo + Testing Library RN 14 ; base SQLCipher par plongeur et SecureStore (D57)                                                           |
 | Infra dev     | PostgreSQL 18 (`postgres:18-alpine`) via docker compose                                                                                                                                                                                                                            |
 | Infra prod    | Docker Compose sur un VPS : Caddy 2.11 (TLS, proxy, statique), image de l'api sur `node:26-alpine`, PostgreSQL 18 (§12)                                                                                                                                                            |
 | CI            | GitHub Actions (`.github/workflows/ci.yml`) : format, lint et typecheck ; tests ; build et `check:public-bundle` ; `test:db` sur un PostgreSQL 18 jetable. Actions épinglées par SHA, mises à jour par Dependabot                                                                  |
@@ -755,7 +755,7 @@ maintenant :
     l'enregistrement s'il est un UUID (`_unknown` pour une propriété inconnue). Les tombstones
     servies sont minimales (`{ id, updatedAt, deletedAt }`) : aucune donnée de santé dans une
     suppression. Le `current` d'un rejet n'est lu que parmi les lignes du plongeur.
-14. **Données sur l'appareil** (D57, à implémenter avant la fin du M0) : une base SQLCipher par plongeur,
+14. **Données sur l'appareil** (D57, livrées au M0) : une base SQLCipher par plongeur,
     clé de 32 octets aléatoires dans `expo-secure-store` (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`),
     base refusée si `PRAGMA cipher_version` est vide ; token de session `edm_` dans le Keychain /
     Keystore (D51), jamais journalisé. Purge locale (base, `-wal`, `-shm`, clé, token, caches) au
@@ -763,6 +763,16 @@ maintenant :
     réinstallation ; base et SecureStore exclus des sauvegardes iCloud et Android (Apple 5.1.3(ii)).
     Un compte supprimé depuis le web laisse les données chiffrées et masquées jusqu'à
     « Effacer les données de cet appareil » (limite assumée, plan fondations §2.5).
+    Mise en œuvre (détail : `apps/mobile/CLAUDE.md`) : la purge efface le token d'abord, puis les
+    bases, puis l'id du plongeur et la clé (une purge interrompue retrouve encore la base), une
+    seule à la fois ; une session que l'appareil abandonne sans que l'API l'ait close est d'abord
+    révoquée (`POST /api/mobile/auth/logout`). `expo-sqlite` n'exclut rien de la sauvegarde : un
+    module Expo local (`apps/mobile/modules/device-privacy`) exclut d'iCloud le dossier des
+    bases et le marqueur de réinstallation, et masque l'aperçu des récents sur Android 13+ ; sur
+    Android, `allowBackup="false"` et des `data_extraction_rules` (plugin de config de
+    `app.config.ts`) excluent tous les domaines de la sauvegarde et du transfert entre appareils.
+    Reste au M4 : le cache de tuiles MapLibre, non chiffré, à purger et à exclure de la sauvegarde
+    iOS.
 
 ## 10. Décisions
 
@@ -1390,9 +1400,9 @@ Issus du cadrage de l'app mobile (2026-11-27) :
   outbox, rebase et resynchronisation complète ; suppression d'une plongée ; purge planifiée.
   Décisions D46 à D60 et D85 au §10, D-39 à D-45 et D-54 dans `docs/data-model/decisions.md` (F4,
   2026-12-22). Feuille de route jusqu'aux stores (M0 à M8, outillage, points à trancher) :
-  `docs/plans/mobile-app.md`, validé le 2026-12-12 ; M0 en cours (squelette, thème et CI mergés,
-  PR #64 ; restent la connexion Bearer, la base SQLCipher et SecureStore, §9 point 14) ; D86 encore
-  proposée ; D89 attend le lot 1f. Reportés :
+  `docs/plans/mobile-app.md`, validé le 2026-12-12 ; M0 terminé le 2026-12-22 (squelette, thème
+  et CI : PR #64 ; connexion Bearer, base SQLCipher et SecureStore, §9 point 14 : PR #67) ; D86
+  encore proposée ; D89 attend le lot 1f. Reportés :
   - **Tuiles CARTO** (conflit 9 du plan fondations) : les conditions CARTO (clé obligatoire, cache
     de 30 jours au plus) concernent déjà le web ; tranchées avec le point « Tuiles » ci-dessus,
     avant la carte du mobile (M4) ; options dans `docs/plans/mobile-app.md` §8 point 5.
@@ -1450,7 +1460,7 @@ Issus de la mise en ligne (2026-11-28) :
   l'ancienne CSP. Un changement d'hôte par CARTO casserait la carte : à revoir avec la question des
   tuiles (clé, quotas). HSTS reste sans `includeSubDomains` ni `preload`.
 - **Auth mobile** : l'audience `mobile` en `Authorization: Bearer` existe depuis le lot 2 du plan
-  fondations mobile (token opaque `edm_`, qui sera gardé dans `expo-secure-store` à la fin du M0,
+  fondations mobile (token opaque `edm_`, gardé dans `expo-secure-store` par l'app depuis le M0,
   exempté de l'`OriginGuard` sans cookie de session). Le domaine admin retire `Authorization` :
   l'app mobile doit viser le domaine web.
 - **Test local** : en `localhost`, Caddy (non-root) logge l'échec de l'installation de sa CA dans le
