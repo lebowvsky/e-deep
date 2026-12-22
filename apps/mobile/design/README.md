@@ -264,12 +264,13 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
 - **S2, tokens proposés** : [`pages/carnet-detail.md`](pages/carnet-detail.md) § 1, avec ceux de S1.
 - **S3, numéro de plongée (30, 37)** : calculé selon la date (D26), donc en lecture seule avec « Calculé
   selon la date ». L'avertissement « Le n° 127 existe déjà » du brief n'est pas dessiné.
-- **S3, « Paliers respectés » (30)** : absent du brief, ajouté dans « Déroulé » car le modèle le requiert.
-  À confirmer par le porteur.
-- **S3, paliers de décompression et intervalle de surface (30)** : dessinés, mais non enregistrés par le
-  modèle (D-16, D-17). À trancher avant M2 : les stocker ou les retirer.
-- **S3, refus du serveur (36)** : `422 invalid-reference` ne nomme pas la référence manquante. La capture
-  désigne le membre : l'app doit le retrouver localement, ou l'API le nommer. À trancher avant M2.
+- **S3, « Déroulé » (30)** : « Paliers de décompression » et « Plongée successive » sont des
+  interrupteurs seuls. Le détail des paliers (D-16) et l'intervalle de surface (D-17) ne sont pas
+  enregistrés : ni champs, ni « Ajouter un palier ». L'intervalle reste une proposition en texte
+  (« Proposé : 3 h 30 après la n° 127 »). « Paliers respectés », absent du brief, est gardé.
+- **S3, refus du serveur sur la palanquée (36)** : `422 invalid-reference` ne dit pas quel membre manque.
+  Message générique « Un membre de la palanquée n'existe plus : retire-le ou choisis-en un autre. », et
+  la ligne du membre disparu porte « Introuvable », sans nom.
 - **S3, action principale** : seule la barre collante est en turquoise ; « Enregistrer » dans l'en-tête
   reste neutre. La barre collante disparaît quand un clavier ou un sélecteur est ouvert.
 - **S3, captures hautes** : `30-dive-form-ios`, `30-dive-form-ios-200`, `30-dive-form-sections-ios`, les

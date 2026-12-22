@@ -9,7 +9,7 @@ Toutes les captures sont en @3x. iOS en pt, Android en dp.
 | Capture                              | Taille logique          |
 | ------------------------------------ | ----------------------- |
 | `30-dive-form-ios.png`               | 393 × 1153 (cadre haut) |
-| `30-dive-form-sections-ios.png`      | 393 × 3279 (cadre haut) |
+| `30-dive-form-sections-ios.png`      | 393 × 3058 (cadre haut) |
 | `30-dive-form-ios-200.png`           | 393 × 2179 (cadre haut) |
 | `30-dive-form-android.png`           | 412 × 915               |
 | `31-dive-form-keyboard-ios.png`      | 393 × 852               |
@@ -24,7 +24,7 @@ Toutes les captures sont en @3x. iOS en pt, Android en dp.
 | `35-dive-form-datetime-android.png`  | 412 × 915               |
 | `36-dive-form-errors-ios.png`        | 393 × 2075 (cadre haut) |
 | `36-dive-form-errors-ios-200.png`    | 393 × 4165 (cadre haut) |
-| `36-dive-form-server-errors-ios.png` | 393 × 1638 (cadre haut) |
+| `36-dive-form-server-errors-ios.png` | 393 × 1620 (cadre haut) |
 | `37-dive-form-warnings-ios.png`      | 393 × 1215 (cadre haut) |
 | `38-dive-form-edit-ios.png`          | 393 × 1179 (cadre haut) |
 | `38-dive-form-discard-ios.png`       | 393 × 852               |
@@ -71,11 +71,12 @@ Aucune couleur nouvelle. S'ajoute aux listes de S1 et S2.
 
 1. Suite de `30-dive-form-ios`. Chaque section ouverte se lit « Déroulé, section 2 sur 6, complète, développée », puis ses champs de haut en bas.
 2. « Palier de sécurité, fait pendant la remontée, activé », interrupteur, puis sa durée et sa profondeur
-3. « Retirer le palier 1, 3 mètres, 4 minutes », bouton, après les deux champs de la ligne
-4. « Lucas Bernard », puis « Niveau, N3 », bouton, puis « Retirer Lucas Bernard », bouton
-5. « Gaz, Nitrox 32, sélectionné, 2 sur 4 », et de même pour chaque choix
-6. « Pression fin, en bars, 70, 130 bars consommés », champ
-7. « Mérou brun, 2, retirer », bouton
+3. « Paliers de décompression, imposés par ton ordinateur ou tes tables, activé », puis « Paliers respectés », interrupteurs
+4. « Plongée successive, activé, proposé : 3 heures 30 après la plongée 127 », interrupteur
+5. « Lucas Bernard », puis « Niveau, N3 », bouton, puis « Retirer Lucas Bernard », bouton
+6. « Gaz, Nitrox 32, sélectionné, 2 sur 4 », et de même pour chaque choix
+7. « Pression fin, en bars, 70, 130 bars consommés », champ
+8. « Mérou brun, 2, retirer », bouton
 
 ### `30-dive-form-ios-200`
 
@@ -219,7 +220,8 @@ Identique à `36-dive-form-errors-ios`.
 1. « Le serveur a refusé ces valeurs, 1 champ à corriger, ta saisie est gardée », annoncé ; le focus y va
 2. « Palanquée », bouton qui mène à la section
 3. « Palanquée, section 3 sur 6, à corriger, développée », bouton
-4. « Sarah Lefèvre, erreur, un membre de la palanquée n’existe plus dans ton carnet… », puis « Niveau, N1 » et « Retirer Sarah Lefèvre », boutons
+4. « Membre introuvable », puis « Retirer le membre introuvable », bouton
+5. « Erreur, un membre de la palanquée n’existe plus : retire-le ou choisis-en un autre »
 
 ### `37-dive-form-warnings-ios`
 
@@ -256,15 +258,13 @@ Comme `30-dive-form-ios`, avec « Modifier la plongée, numéro 127 » et « Enr
 
 ## 3. Écarts et questions
 
-### Le brief contredit ARCHITECTURE.md
+### Tranché (2026-12-22)
 
-1. **N° de plongée** : ARCHITECTURE (D26) le calcule selon la date et ne le stocke jamais. Le champ est donc en lecture seule, avec un cadenas et « Calculé selon la date », et l'avertissement « Le n° 127 existe déjà dans ton carnet » n'est pas dessiné. `37-dive-form-warnings-ios` ne montre que la profondeur.
-
-### À trancher
-
-1. **« Paliers respectés »** : absent du brief S3, mais requis par le modèle et présent sur le web. Ajouté dans « Déroulé ».
-2. **Paliers de décompression et intervalle de surface** : dessinés comme demandé, mais le modèle ne les enregistre pas (D-16, D-17). Sans évolution du modèle, la saisie serait perdue : les stocker, ou les retirer de M2.
-3. **Refus du serveur sur la palanquée** : `422 invalid-reference` ne dit pas quelle référence manque. La maquette désigne Sarah Lefèvre : l'app doit la retrouver en comparant avec les binômes reçus à la synchronisation, ou l'API doit la nommer.
+1. **N° de plongée** : ARCHITECTURE (D26) le calcule selon la date et ne le stocke jamais. Le champ est en lecture seule, avec un cadenas et « Calculé selon la date », et l'avertissement « Le n° 127 existe déjà dans ton carnet » n'est pas dessiné. `37-dive-form-warnings-ios` ne montre que la profondeur.
+2. **Paliers de décompression** : un interrupteur seul. Le détail (profondeur, durée) n'est pas enregistré (D-16), donc pas de champs ni de « Ajouter un palier ».
+3. **Plongée successive** : un interrupteur seul, avec dessous une proposition en texte (« Proposé : 3 h 30 après la n° 127 »). L'intervalle n'est pas enregistré (D-17), donc pas de champ.
+4. **« Paliers respectés »** : gardé dans « Déroulé », car le modèle le requiert et le web l'affiche.
+5. **Refus du serveur sur la palanquée** : `422 invalid-reference` ne dit pas quel membre manque. Message générique « Un membre de la palanquée n'existe plus : retire-le ou choisis-en un autre. », et la ligne du membre disparu porte « Introuvable », sans nom.
 
 ### Écarts au brief
 
@@ -294,6 +294,6 @@ Comme `30-dive-form-ios`, avec « Modifier la plongée, numéro 127 » et « Enr
 
 ### Données ajoutées, à reprendre dans S4 et S5
 
-- N° 128 : jeudi 9 avril 2026, Pointe de la Revellata, 14:30 à 15:14, 44 min, 28,5 m, Nitrox 32, successive (intervalle 3:30), palanquée Lucas et Inès.
+- N° 128 : jeudi 9 avril 2026, Pointe de la Revellata, 14:30 à 15:14, 44 min, 28,5 m, Nitrox 32, successive (3 h 30 après la n° 127), palanquée Lucas et Inès.
 - Site sans plongée : Grotte de la Revellata, Calvi, Corse.
 - Binômes : Lucas Bernard, Inès Moreau, Hugo Petit, Sarah Lefèvre, Nadia Benali.
