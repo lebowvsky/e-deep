@@ -53,20 +53,36 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   aucun autre fichier n'importe `expo-sqlite` ni `expo-secure-store`.
 - `secureStore/` : token de session, clé de base et id du plongeur courant, chacun écrit en
   `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY` ; une valeur mal formée lève une erreur, jamais remplacée en
-  silence ; aucun message d'erreur ne contient de valeur.
+  silence ; aucun message d'erreur ne contient de valeur. La clé : `readDatabaseKey`,
+  `drawDatabaseKey` (32 octets, en mémoire seulement) et `writeDatabaseKey`.
 - `db/database.ts` : une base `diver-<uuid>.db` par plongeur (id en UUID minuscule, sinon refusé),
   `PRAGMA key` en premier, refus (`DatabaseNotEncryptedError`) si `PRAGMA cipher_version` est vide,
-  lecture de `sqlite_master` (clé qui ne lit pas la base = `DatabaseKeyMismatchError`), puis WAL et
-  clés étrangères ; dossier exclu de la sauvegarde iCloud avant l'ouverture.
+  lecture de `sqlite_master`, puis WAL et clés étrangères ; dossier exclu de la sauvegarde iCloud
+  avant l'ouverture. Seul SQLITE_NOTADB (code 26, `isNotADatabaseError` de `db/sqliteError.ts`)
+  devient `DatabaseKeyMismatchError` ; tout autre échec SQLite (occupé, verrou, I/O, disque plein)
+  passe tel quel et n'entraîne jamais de purge.
+- Clé absente : tirée en mémoire, contrôle complet avec elle, **écrite seulement après la dernière
+  instruction SQL** (un échec n'en laisse aucune) ; un échec d'écriture ferme la base
+  (`SecureStoreError`). Un fichier sans clé (purge interrompue, Keystore invalidé :
+  expo-secure-store lit `null` et efface l'entrée sur Android) est supprimé et rouvert **une fois**
+  avec la même clé (suppression impossible : `UnreadableDatabaseResetError`). Une clé stockée qui
+  ne lit pas le fichier n'est jamais remplacée (`DatabaseKeyMismatchError`).
 - `db/purge.ts` : `purgeLocalData()`, une seule à la fois (un appel pendant une purge reçoit
   celle-ci), **dans cet ordre** : token (`clearToken()`), base, puis id du plongeur et clé (en
   dernier : une purge interrompue retrouve la base). Les futurs caches TanStack et tuiles se
-  branchent après la base. `switchDiver()` (purge si un autre plongeur se connecte), à appeler
-  avant d'écrire le nouveau token.
+  branchent après la base. `switchDiver()` (purge si un autre plongeur se connecte, ou si une clé
+  est stockée sans id de plongeur), à appeler avant d'écrire le nouveau token. `hasLeftoverData()` :
+  id du plongeur ou clé stockés (mal formés compris).
 - `devicePrivacy/` : `prepareDevice()` au démarrage, derrière `DeviceGate` dans le layout racine :
   marqueur de réinstallation (`Paths.document/.e-deep-installed`, absent = SecureStore vidé ; exclu
   de la sauvegarde à chaque lancement) puis sélecteur d'apps masqué (flou `expo-screen-capture` sur
-  iOS, aperçu des récents masqué sur Android 13+, captures autorisées). Un échec bloque l'app sur « Démarrage impossible ».
+  iOS, aperçu des récents masqué sur Android 13+, captures autorisées). Un échec bloque l'app sur
+  « Démarrage impossible ».
+- `app.config.ts`, `ANDROID_BLOCKED_PERMISSIONS` : 6 permissions retirées du manifeste
+  (`tools:node="remove"`) sur toutes les variantes (fenêtre superposée, médias, stockage externe,
+  localisation de MapLibre, à débloquer au M4 selon le besoin). `DETECT_SCREEN_CAPTURE` reste :
+  permission normale accordée à l'installation, exigée sur Android 14+ par le module
+  expo-screen-capture (callback enregistré au lancement, sans `catch`) ; bloquée, l'app plante.
 - **`modules/device-privacy/`** : module Expo local (Swift, Kotlin), autolié depuis `./modules`.
   `excludeFromBackup` (iOS), `hideRecentsPreview` (Android). Tout changement dedans demande un
   nouveau dev build. En test, `jest.mock('<chemin>/modules/device-privacy')` charge son
@@ -88,16 +104,24 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   bien formé, il est révoqué), puis **dans cet ordre** `switchDiver`, `openDiverDatabase`
   (`DatabaseNotEncryptedError` = refus), `writeToken`. Tout échec après le login révoque le token
   puis purge.
-- Démarrage : pas de token → connexion ; token → `GET /api/me` ; 401 → purge ; plongeur différent
+- Démarrage : pas de token → connexion, après une purge (échec ignoré, retentée au lancement
+  suivant) si `hasLeftoverData()` ; token → `GET /api/me` ; 401 → purge ; plongeur différent
   de l'id stocké, valeur stockée mal formée (token, id, clé), base non chiffrée ou clé qui ne la lit
-  pas → révocation du token (au mieux, 3 s) puis purge, déconnecté ; réseau ou 5xx → « Connexion
-  impossible » (token gardé, réessayer ou se déconnecter) ; autre échec local (SecureStore, SQLite)
-  → « Données illisibles » (se déconnecter seulement). Aucune identité n'est gardée hors de la base
-  chiffrée (D56).
+  pas (NOTADB) → révocation du token (au mieux, 3 s) puis purge, déconnecté ; réseau ou 5xx →
+  « Connexion impossible » (token gardé, réessayer ou se déconnecter) ; autre échec local
+  (SecureStore, SQLite) → « Données illisibles » (token gardé, réessayer ou se déconnecter). Aucune
+  identité n'est gardée hors de la base chiffrée (D56).
+- **Déconnecté seulement sur preuve** (`purgeSession()`) : la purge a réussi, ou, après son échec,
+  une relecture réussie du token rend exactement `null`. Sinon (`SignOutError`) : une déconnexion
+  demandée laisse connecté avec « La déconnexion n'a pas abouti. Réessaie. », bouton toujours
+  actif ; une purge imposée (401, données inutilisables) bloque sur « Déconnexion inachevée »
+  (`unavailable`, `sign-out`), dont « Réessayer » recharge la session et purge à nouveau.
 - Toute purge d'une session que l'API n'a pas terminée révoque d'abord son token
   (`logout(token).catch(() => undefined)`). Jamais de token dans une erreur.
-- `signOut` : `POST /api/mobile/auth/logout` au mieux (3 s, échec ignoré), puis `purgeLocalData()`
-  **toujours** ; un échec de la purge déconnecte quand même (le token est parti en premier).
+- `signOut` : lecture du token (échec = `SignOutError`, rien n'est purgé ; mal formé = rien à
+  révoquer), `POST /api/mobile/auth/logout` au mieux (3 s, échec ignoré), puis `purgeSession()`.
+- `signIn` : une garde `useRef` dans `useSignInForm` ; deux appuis dans le même rendu ne lancent
+  qu'un login (un second ouvrirait une session serveur jamais révoquée).
 - 401 : en M0, seul `GET /api/me` (au démarrage) déclenche `onUnauthenticated`, qui purge et ramène
   à la connexion. Un futur appel authentifié lit le token par `readToken()` et passe
   `session.onUnauthenticated` (état `signed-in` de `useSession()`) à `createAppApiClient` : ce

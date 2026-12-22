@@ -403,6 +403,13 @@ Règles communes à toutes les phases :
 - **Revue** : §6.1 puis **revue sécurité** (rejeu, idempotence, IDOR par id forgé côté client).
 - **RGPD** : brouillons et outbox dans la base chiffrée (jamais dans AsyncStorage, au contraire du
   `localStorage` du web) ; l'outbox contient des données de santé et part avec la purge.
+- **Reporté du durcissement de la session (2026-12-22)**, à traiter avant la première écriture
+  locale : un 401 masque les données au lieu de les purger (plan fondations §2.5 ; aujourd'hui,
+  le 401 purge tout) ; un échec passager pendant la reconnexion du même plongeur ne purge pas ; un
+  verrou entre `openDiverDatabase` et `purgeLocalData`, pour qu'une sync en arrière-plan ne
+  recrée ni clé ni fichier juste après une purge ; un fichier de base dont la clé et l'id du
+  plongeur sont tous deux perdus (Keystore Android invalidé) n'est jamais purgé à un changement
+  de plongeur : M2 liste les `diver-*.db` et supprime ceux qui ne sont pas du plongeur courant.
 
 ### M3 🔒 : état de la sync et conflits
 
