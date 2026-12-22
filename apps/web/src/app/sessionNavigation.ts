@@ -38,6 +38,9 @@ export function createSessionNavigation(getRouter: () => SessionRouter): Session
   return {
     classify: sessionEventOf,
     sessionKey: sessionKeys.all,
+    // The router's location changes once the loaders are done, before React renders the page:
+    // `isOnLogin` is true for the whole move, the page being left still on screen.
+    isLeavingForLogin: () => isOnLogin(getRouter()),
     leaveForLogin,
     onUnauthenticated: leaveForLogin,
     // The loader of the target page reads the fresh `/me` and lets the diver stay or moves them on;

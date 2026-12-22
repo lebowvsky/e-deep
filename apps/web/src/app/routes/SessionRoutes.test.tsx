@@ -24,6 +24,22 @@ import { linkedBroadcastPorts } from '@/test/linkedBroadcastPorts';
 import { TestProviders } from '@/test/TestProviders';
 import { createAppSession } from '../appSession';
 
+/** A slow device: each render of the login page takes this long (0 = as fast as the test runner). */
+const slowLogin = vi.hoisted(() => ({ ms: 0 }));
+vi.mock('./LoginPage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./LoginPage')>();
+  return {
+    ...actual,
+    LoginPage: (props: Parameters<typeof actual.LoginPage>[0]) => {
+      const end = performance.now() + slowLogin.ms;
+      while (performance.now() < end) {
+        // Busy: the render itself is slow, as on a slow CPU.
+      }
+      return actual.LoginPage(props);
+    },
+  };
+});
+
 interface RenderOptions {
   session?: typeof ME_FIXTURE | null;
   get?: ApiClient['get'];
@@ -84,14 +100,18 @@ function renderApp(
 function expiringApi() {
   const api = createFakeDiveApi();
   let expired = false;
+  let refused = 0;
   const client: ApiClient = {
     ...api.client,
-    get: (path, guard, options) =>
-      expired
-        ? Promise.reject(new ApiError('http', 'HTTP 401', { status: 401, code: 'unauthenticated' }))
-        : api.client.get(path, guard, options),
+    get: (path, guard, options) => {
+      if (!expired) return api.client.get(path, guard, options);
+      refused += 1;
+      return Promise.reject(
+        new ApiError('http', 'HTTP 401', { status: 401, code: 'unauthenticated' }),
+      );
+    },
   };
-  return { client, expire: () => (expired = true) };
+  return { client, expire: () => (expired = true), refused: () => refused };
 }
 
 /** Records whether the error element ever shows, even for a single render. */
@@ -225,6 +245,28 @@ describe('session lost while a page holding the diver is mounted', () => {
     expect(logged).not.toMatch(/AuthError|unauthenticated|concurrent rendering/);
   });
 
+  it('stops calling the API once refused, however slow the login page is to render', async () => {
+    slowLogin.ms = 20;
+    try {
+      const api = expiringApi();
+      const { router, queryClient, authClient } = renderApp('/dives/new', { client: api.client });
+      expect(await screen.findByLabelText('Notes')).toBeTruthy();
+
+      api.expire();
+      await authClient.logout();
+      await queryClient.invalidateQueries({ queryKey: divesKeys.log() });
+
+      await waitFor(() => expect(locationOf(router)).toBe('/login?next=%2Fdives%2Fnew'));
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Content de te revoir' }),
+      ).toBeTruthy();
+      // The form's queries fail once each: none is built again and again while it is left.
+      expect(api.refused()).toBeLessThanOrEqual(10);
+    } finally {
+      slowLogin.ms = 0;
+    }
+  });
+
   it('navigates once when several calls fail together', async () => {
     const { router, app, authClient, queryClient } = renderApp('/dashboard', {
       get: () => new Promise<never>(() => undefined),
@@ -233,7 +275,7 @@ describe('session lost while a page holding the diver is mounted', () => {
     await authClient.logout();
     const navigate = vi.spyOn(router, 'navigate');
 
-    // As the policy does on each 401: the cache first, then the navigation.
+    // As the policy does on a first 401 (the cache, then the navigation), and a second call.
     act(() => {
       queryClient.clear();
       app.navigation.onUnauthenticated();

@@ -33,6 +33,13 @@ export interface SessionErrorPolicy {
   classify: (error: unknown) => SessionErrorKind | null;
   /** Prefix of the session queries, marked stale (not refetched) on an onboarding refusal. */
   sessionKey: QueryKey;
+  /**
+   * The move to `/login` started by a first `401` is under way. A `401` then changes nothing: the
+   * cache is already cleared, and clearing it again would drop the queries still mounted on the page
+   * being left, whose observers would build them again and call the API again, in a loop that holds
+   * the login page back as long as it takes to render.
+   */
+  isLeavingForLogin: () => boolean;
   /** No session any more (`401`): the cache is already cleared; go to `/login?next=…`. */
   onUnauthenticated: () => void;
   /**
@@ -66,7 +73,7 @@ export function createQueryClient(policy?: SessionErrorPolicy): QueryClient {
     const kind = policy.classify(error);
     if (kind === null) return;
     if (kind === 'unauthenticated') {
-      leaveLostSession(queryClient, policy);
+      if (!policy.isLeavingForLogin()) leaveLostSession(queryClient, policy);
       return;
     }
     // Marked stale without a refetch: the screen in place keeps its diver until it is left.
