@@ -1,0 +1,270 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-22T18:52:13Z"
+ },
+ "title": "E-Deep mobile · S4 synchronisation, conflits et sites",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "60-sync-up-to-date-ios.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 393,
+   "h": 852,
+   "title": "60-sync-up-to-date-ios"
+  },
+  "60-sync-pending-ios.dc.html": {
+   "x": 473,
+   "y": 0,
+   "w": 393,
+   "h": 852,
+   "title": "60-sync-pending-ios"
+  },
+  "60-sync-running-ios.dc.html": {
+   "x": 946,
+   "y": 0,
+   "w": 393,
+   "h": 852,
+   "title": "60-sync-running-ios"
+  },
+  "60-sync-full-ios.dc.html": {
+   "x": 1419,
+   "y": 0,
+   "w": 393,
+   "h": 852,
+   "title": "60-sync-full-ios"
+  },
+  "60-sync-failed-ios.dc.html": {
+   "x": 1892,
+   "y": 0,
+   "w": 393,
+   "h": 852,
+   "title": "60-sync-failed-ios"
+  },
+  "61-sync-details-ios.dc.html": {
+   "x": 0,
+   "y": 1272,
+   "w": 393,
+   "h": 852,
+   "title": "61-sync-details-ios"
+  },
+  "61-sync-details-android.dc.html": {
+   "x": 473,
+   "y": 1272,
+   "w": 412,
+   "h": 915,
+   "title": "61-sync-details-android"
+  },
+  "62-sync-conflict-ios.dc.html": {
+   "x": 965,
+   "y": 1272,
+   "w": 393,
+   "h": 852,
+   "title": "62-sync-conflict-ios"
+  },
+  "63-sync-deleted-elsewhere-ios.dc.html": {
+   "x": 0,
+   "y": 2607,
+   "w": 393,
+   "h": 852,
+   "title": "63-sync-deleted-elsewhere-ios"
+  },
+  "63-sync-site-merged-ios.dc.html": {
+   "x": 473,
+   "y": 2607,
+   "w": 393,
+   "h": 852,
+   "title": "63-sync-site-merged-ios"
+  },
+  "63-sync-change-dropped-ios.dc.html": {
+   "x": 946,
+   "y": 2607,
+   "w": 393,
+   "h": 852,
+   "title": "63-sync-change-dropped-ios"
+  },
+  "64-update-required-ios.dc.html": {
+   "x": 1419,
+   "y": 2607,
+   "w": 393,
+   "h": 852,
+   "title": "64-update-required-ios"
+  },
+  "40-sites-map-ios.dc.html": {
+   "x": 0,
+   "y": 3879,
+   "w": 393,
+   "h": 852,
+   "title": "40-sites-map-ios"
+  },
+  "40-sites-map-android.dc.html": {
+   "x": 473,
+   "y": 3879,
+   "w": 412,
+   "h": 915,
+   "title": "40-sites-map-android"
+  },
+  "41-site-preview-ios.dc.html": {
+   "x": 965,
+   "y": 3879,
+   "w": 393,
+   "h": 852,
+   "title": "41-site-preview-ios"
+  },
+  "41-site-preview-expanded-ios.dc.html": {
+   "x": 1438,
+   "y": 3879,
+   "w": 393,
+   "h": 852,
+   "title": "41-site-preview-expanded-ios"
+  },
+  "41-site-preview-android.dc.html": {
+   "x": 1911,
+   "y": 3879,
+   "w": 412,
+   "h": 915,
+   "title": "41-site-preview-android"
+  },
+  "42-sites-map-offline-ios.dc.html": {
+   "x": 2403,
+   "y": 3879,
+   "w": 393,
+   "h": 852,
+   "title": "42-sites-map-offline-ios"
+  },
+  "43-sites-list-ios.dc.html": {
+   "x": 0,
+   "y": 5214,
+   "w": 393,
+   "h": 852,
+   "title": "43-sites-list-ios"
+  },
+  "43-sites-list-search-ios.dc.html": {
+   "x": 473,
+   "y": 5214,
+   "w": 393,
+   "h": 852,
+   "title": "43-sites-list-search-ios"
+  },
+  "43-sites-list-empty-ios.dc.html": {
+   "x": 946,
+   "y": 5214,
+   "w": 393,
+   "h": 852,
+   "title": "43-sites-list-empty-ios"
+  },
+  "44-site-detail-ios.dc.html": {
+   "x": 1419,
+   "y": 5214,
+   "w": 393,
+   "h": 1711,
+   "title": "44-site-detail-ios"
+  },
+  "44-site-detail-android.dc.html": {
+   "x": 1892,
+   "y": 5214,
+   "w": 412,
+   "h": 1737,
+   "title": "44-site-detail-android"
+  },
+  "44-site-detail-no-position-ios.dc.html": {
+   "x": 2384,
+   "y": 5214,
+   "w": 393,
+   "h": 852,
+   "title": "44-site-detail-no-position-ios"
+  }
+ },
+ "order": [
+  "60-sync-up-to-date-ios.dc.html",
+  "60-sync-pending-ios.dc.html",
+  "60-sync-running-ios.dc.html",
+  "60-sync-full-ios.dc.html",
+  "60-sync-failed-ios.dc.html",
+  "61-sync-details-ios.dc.html",
+  "61-sync-details-android.dc.html",
+  "62-sync-conflict-ios.dc.html",
+  "63-sync-deleted-elsewhere-ios.dc.html",
+  "63-sync-site-merged-ios.dc.html",
+  "63-sync-change-dropped-ios.dc.html",
+  "64-update-required-ios.dc.html",
+  "40-sites-map-ios.dc.html",
+  "40-sites-map-android.dc.html",
+  "41-site-preview-ios.dc.html",
+  "41-site-preview-expanded-ios.dc.html",
+  "41-site-preview-android.dc.html",
+  "42-sites-map-offline-ios.dc.html",
+  "43-sites-list-ios.dc.html",
+  "43-sites-list-search-ios.dc.html",
+  "43-sites-list-empty-ios.dc.html",
+  "44-site-detail-ios.dc.html",
+  "44-site-detail-android.dc.html",
+  "44-site-detail-no-position-ios.dc.html"
+ ],
+ "notes": {
+  "titre-0": {
+   "x": 0,
+   "y": -240,
+   "text": "Indicateur de synchronisation",
+   "kind": "title1",
+   "maxW": 2285
+  },
+  "titre-1": {
+   "x": 0,
+   "y": 1032,
+   "text": "Détail et conflit",
+   "kind": "title1",
+   "maxW": 1358
+  },
+  "lecture-1": {
+   "x": 1438,
+   "y": 1272,
+   "w": 560,
+   "text": "Ordre de lecture, 61-sync-details-ios\n1. « Synchronisation », titre de la sheet (le focus y entre)\n2. « Fermer », bouton\n3. « Dernière synchronisation : il y a 12 minutes »\n4. « Bloquées, 2 », titre\n5. « Plongée 124, Tombant des Américains, à corriger, un membre de la palanquée n’existe plus… », puis « Corriger la plongée 124 », bouton\n6. « Plongée 122, Les Moines, refusée par le serveur… », puis « Abandonner cette modification, plongée 122 », bouton\n7. « En attente, 3 », titre, puis « Plongée 127, Pointe de la Revellata, nouvelle plongée », et de même pour les deux autres\n8. « Synchroniser maintenant », bouton",
+   "fill": "blue",
+   "size": "s"
+  },
+  "titre-2": {
+   "x": 0,
+   "y": 2367,
+   "text": "Cas expliqués et mise à jour",
+   "kind": "title1",
+   "maxW": 1812
+  },
+  "titre-3": {
+   "x": 0,
+   "y": 3639,
+   "text": "Carte et aperçu d’un site",
+   "kind": "title1",
+   "maxW": 2796
+  },
+  "lecture-3": {
+   "x": 2876,
+   "y": 3879,
+   "w": 560,
+   "text": "Ordre de lecture, 40-sites-map-ios\n1. « Sites », titre\n2. « Carte, sélectionné, 1 sur 2 », puis « Liste, 2 sur 2 », boutons\n3. « Agrandir la carte », « Réduire la carte », « Voir tous mes sites », boutons\n4. « Pointe de la Revellata, 8 plongées, sélectionné », bouton\n5. Les autres marqueurs, du nord au sud : « Sec de Centuri, 7 plongées », ou « 6 sites ici. Zoomer pour les voir » pour un groupe\n6. « OpenStreetMap », attribution\n7. Onglets, « Sites » sélectionné",
+   "fill": "blue",
+   "size": "s"
+  },
+  "titre-4": {
+   "x": 0,
+   "y": 4974,
+   "text": "Liste et fiche",
+   "kind": "title1",
+   "maxW": 2777
+  },
+  "lecture-4": {
+   "x": 2857,
+   "y": 5214,
+   "w": 560,
+   "text": "Ordre de lecture, 44-site-detail-ios\n1. « Retour aux sites », bouton\n2. « Pointe de la Revellata », titre\n3. « Calvi, Corse », « Tombant »\n4. « Plongées ici, 8, depuis juin 2025 »\n5. « Ta profondeur max ici, 32,4 mètres, ton record personnel »\n6. « Position », titre, puis « Carte, position du site », image, et les coordonnées\n7. « Tes plongées ici, 8 », titre\n8. « Plongée 127, 9 avril 2026, 32,4 mètres, 48 minutes », lien, et de même pour les autres\n9. « Infos du site », puis « Accès et conseils », titres et contenu\n10. « Pour modifier ce site, passe par le web »",
+   "fill": "blue",
+   "size": "s"
+  }
+ },
+ "designSystems": []
+}
