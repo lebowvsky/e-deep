@@ -5,12 +5,14 @@ import {
   clearSecureStore,
   clearToken,
   MalformedSecureValueError,
+  readDatabaseKey,
   readDiverId,
+  SecureStoreError,
   writeDiverId,
 } from '@/shared/lib/secureStore/secureStore';
 
 import { closeDiverDatabase, openDiverId } from './database';
-import { DatabasePurgeError, purgeLocalData, switchDiver } from './purge';
+import { DatabasePurgeError, hasLeftoverData, purgeLocalData, switchDiver } from './purge';
 
 jest.mock('@/shared/lib/secureStore/secureStore', () => {
   const actual: typeof import('@/shared/lib/secureStore/secureStore') = jest.requireActual(
@@ -18,7 +20,9 @@ jest.mock('@/shared/lib/secureStore/secureStore', () => {
   );
   return {
     MalformedSecureValueError: actual.MalformedSecureValueError,
+    SecureStoreError: actual.SecureStoreError,
     readDiverId: jest.fn(),
+    readDatabaseKey: jest.fn(),
     writeDiverId: jest.fn(() => Promise.resolve()),
     clearToken: jest.fn(() => Promise.resolve()),
     clearSecureStore: jest.fn(() => Promise.resolve()),
@@ -35,6 +39,7 @@ jest.mock('expo-sqlite', () => ({
 
 const DIVER_ID = '0193f3a8-7c2e-7a41-9b2d-5e8f1c3a6d40';
 const OTHER_DIVER_ID = '0193f3a8-7c2e-7a41-9b2d-5e8f1c3a6d41';
+const KEY = '0f'.repeat(32);
 
 // The first call's rank among every mock call of the test.
 const callOrder = (fn: (...args: never[]) => unknown) =>
@@ -43,6 +48,7 @@ const callOrder = (fn: (...args: never[]) => unknown) =>
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(readDiverId).mockResolvedValue(DIVER_ID);
+  jest.mocked(readDatabaseKey).mockResolvedValue(KEY);
   jest.mocked(openDiverId).mockReturnValue(null);
 });
 
@@ -158,10 +164,29 @@ describe('switchDiver', () => {
 
   it('purges nothing on a first sign-in', async () => {
     jest.mocked(readDiverId).mockResolvedValue(null);
+    jest.mocked(readDatabaseKey).mockResolvedValue(null);
 
     await switchDiver(DIVER_ID);
 
     expect(clearSecureStore).not.toHaveBeenCalled();
+    expect(writeDiverId).toHaveBeenCalledWith(DIVER_ID);
+  });
+
+  it.each([
+    ['a database key', () => Promise.resolve(KEY)],
+    [
+      'a malformed database key',
+      () => Promise.reject(new MalformedSecureValueError('databaseKey')),
+    ],
+  ])('purges %s stored without a diver id before storing the new one', async (_case, key) => {
+    jest.mocked(readDiverId).mockResolvedValue(null);
+    jest.mocked(readDatabaseKey).mockImplementation(key);
+
+    await switchDiver(DIVER_ID);
+
+    expect(clearSecureStore).toHaveBeenCalledTimes(1);
+    expect(callOrder(clearSecureStore)).toBeLessThan(callOrder(writeDiverId));
+    expect(writeDiverId).toHaveBeenCalledWith(DIVER_ID);
   });
 
   it('purges when the stored diver id is malformed', async () => {
@@ -185,5 +210,36 @@ describe('switchDiver', () => {
     await expect(switchDiver('Diver@Example.com')).rejects.toThrow(InvalidDiverIdError);
     expect(readDiverId).not.toHaveBeenCalled();
     expect(writeDiverId).not.toHaveBeenCalled();
+  });
+});
+
+describe('hasLeftoverData', () => {
+  it.each([
+    ['a diver id and a key', DIVER_ID, KEY, true],
+    ['a diver id alone', DIVER_ID, null, true],
+    ['a key alone', null, KEY, true],
+    ['nothing', null, null, false],
+  ])('reports %s', async (_case, diverId, key, expected) => {
+    jest.mocked(readDiverId).mockResolvedValue(diverId);
+    jest.mocked(readDatabaseKey).mockResolvedValue(key);
+
+    await expect(hasLeftoverData()).resolves.toBe(expected);
+  });
+
+  it('counts malformed values', async () => {
+    jest.mocked(readDiverId).mockRejectedValueOnce(new MalformedSecureValueError('diverId'));
+    await expect(hasLeftoverData()).resolves.toBe(true);
+
+    jest.mocked(readDiverId).mockResolvedValue(null);
+    jest
+      .mocked(readDatabaseKey)
+      .mockRejectedValueOnce(new MalformedSecureValueError('databaseKey'));
+    await expect(hasLeftoverData()).resolves.toBe(true);
+  });
+
+  it('passes on a SecureStore failure', async () => {
+    jest.mocked(readDiverId).mockRejectedValue(new SecureStoreError('read', 'diverId'));
+
+    await expect(hasLeftoverData()).rejects.toBeInstanceOf(SecureStoreError);
   });
 });

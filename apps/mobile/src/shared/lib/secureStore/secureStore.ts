@@ -99,19 +99,30 @@ export async function writeDiverId(diverId: string): Promise<void> {
 }
 
 /**
- * The SQLCipher key, 32 random bytes as 64 lowercase hex characters, created on first call.
+ * The stored SQLCipher key (64 lowercase hex characters), or `null` when none is stored.
  * @throws MalformedSecureValueError when the stored key is malformed: never replaced silently, a new
  * key would leave the existing database unreadable without anyone noticing.
  */
-export async function readOrCreateDatabaseKey(): Promise<string> {
+export async function readDatabaseKey(): Promise<string | null> {
   const stored = await read('databaseKey');
-  if (stored !== null) {
-    if (!DATABASE_KEY_FORMAT.test(stored)) throw new MalformedSecureValueError('databaseKey');
-    return stored;
+  if (stored !== null && !DATABASE_KEY_FORMAT.test(stored)) {
+    throw new MalformedSecureValueError('databaseKey');
   }
-  const key = toHex(getRandomBytes(DATABASE_KEY_BYTES));
+  return stored;
+}
+
+/**
+ * A new SQLCipher key, 32 random bytes as 64 lowercase hex characters, in memory only: it is stored
+ * by `writeDatabaseKey` once it has opened the database (see `openDiverDatabase`).
+ */
+export function drawDatabaseKey(): string {
+  return toHex(getRandomBytes(DATABASE_KEY_BYTES));
+}
+
+/** @throws MalformedSecureValueError when `key` is not a key drawn by `drawDatabaseKey`. */
+export async function writeDatabaseKey(key: string): Promise<void> {
+  if (!DATABASE_KEY_FORMAT.test(key)) throw new MalformedSecureValueError('databaseKey');
   await write('databaseKey', key);
-  return key;
 }
 
 /**

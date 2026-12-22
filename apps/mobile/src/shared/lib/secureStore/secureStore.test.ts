@@ -7,9 +7,11 @@ import {
   clearToken,
   MalformedSecureValueError,
   readDiverId,
-  readOrCreateDatabaseKey,
+  drawDatabaseKey,
+  readDatabaseKey,
   readToken,
   SecureStoreError,
+  writeDatabaseKey,
   writeDiverId,
   writeToken,
 } from './secureStore';
@@ -49,7 +51,7 @@ describe('secureStore', () => {
   it('writes every entry AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY (D57)', async () => {
     await writeToken(TOKEN);
     await writeDiverId(DIVER_ID);
-    await readOrCreateDatabaseKey();
+    await writeDatabaseKey(drawDatabaseKey());
 
     const writes = jest.mocked(SecureStore.setItemAsync).mock.calls;
     expect(writes).toHaveLength(3);
@@ -79,22 +81,25 @@ describe('secureStore', () => {
     await expect(readDiverId()).rejects.toThrow(MalformedSecureValueError);
   });
 
-  describe('readOrCreateDatabaseKey', () => {
-    it('creates a key of 64 lowercase hex characters from 32 random bytes', async () => {
-      const key = await readOrCreateDatabaseKey();
+  describe('database key', () => {
+    it('draws a key of 64 lowercase hex characters from 32 random bytes, storing nothing', () => {
+      const key = drawDatabaseKey();
 
       expect(mockRandomBytes).toHaveBeenCalledWith(32);
       expect(key).toMatch(/^[0-9a-f]{64}$/);
       expect(key.startsWith('000102030405')).toBe(true);
-      expect(mockStore.get('db.key')).toBe(key);
+      expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
     });
 
-    it('returns the stored key without drawing a new one', async () => {
-      const stored = 'ab'.repeat(32);
-      mockStore.set('db.key', stored);
+    it('reads null when no key is stored, then the key once written', async () => {
+      await expect(readDatabaseKey()).resolves.toBeNull();
+      const key = drawDatabaseKey();
 
-      await expect(readOrCreateDatabaseKey()).resolves.toBe(stored);
-      expect(mockRandomBytes).not.toHaveBeenCalled();
+      await writeDatabaseKey(key);
+
+      expect(mockStore.get('db.key')).toBe(key);
+      await expect(readDatabaseKey()).resolves.toBe(key);
+      expect(mockRandomBytes).toHaveBeenCalledTimes(1);
     });
 
     it.each(['AB'.repeat(32), 'ab'.repeat(31), 'zz'.repeat(32), ''])(
@@ -102,17 +107,32 @@ describe('secureStore', () => {
       async (stored) => {
         mockStore.set('db.key', stored);
 
-        await expect(readOrCreateDatabaseKey()).rejects.toThrow(MalformedSecureValueError);
+        await expect(readDatabaseKey()).rejects.toThrow(MalformedSecureValueError);
         expect(mockStore.get('db.key')).toBe(stored);
         expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
       },
     );
+
+    it('refuses to write a malformed key', async () => {
+      await expect(writeDatabaseKey('not-a-key')).rejects.toThrow(MalformedSecureValueError);
+      expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed write typed, without the key', async () => {
+      const key = drawDatabaseKey();
+      jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error(`refused ${key}`));
+
+      const error: unknown = await writeDatabaseKey(key).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(SecureStoreError);
+      expect(error).toHaveProperty('message', 'SecureStore write failed: databaseKey');
+    });
   });
 
   it('clears the three entries, the database key last', async () => {
     await writeToken(TOKEN);
     await writeDiverId(DIVER_ID);
-    await readOrCreateDatabaseKey();
+    await writeDatabaseKey(drawDatabaseKey());
 
     await clearSecureStore();
 
@@ -136,7 +156,7 @@ describe('secureStore', () => {
   it('clears the token alone', async () => {
     await writeToken(TOKEN);
     await writeDiverId(DIVER_ID);
-    await readOrCreateDatabaseKey();
+    await writeDatabaseKey(drawDatabaseKey());
 
     await clearToken();
 
