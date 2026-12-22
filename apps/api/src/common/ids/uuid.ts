@@ -18,3 +18,14 @@ export function isSameUuid(left: string, right: string): boolean {
 export function canonicalUuids(ids: readonly string[]): string[] {
   return [...new Set(ids.map(normalizeUuid))].sort();
 }
+
+/** RFC 9562: version nibble `7`, variant bits `10` (`8`, `9`, `a` or `b`), any case. */
+const UUID_V7_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * Whether `id` is a UUIDv7 (D-45 amended): the sync push requires one for an id the client
+ * creates, and accepts any version for an id the server already knows.
+ */
+export function isUuidV7(id: string): boolean {
+  return UUID_V7_PATTERN.test(id);
+}

@@ -150,6 +150,7 @@ const MATRIX: Readonly<Record<string, MatrixEntry>> = {
   'POST /api/mobile/auth/login': { kind: 'public', path: fixed('/api/mobile/auth/login') },
   'POST /api/mobile/auth/logout': { kind: 'mobile', path: fixed('/api/mobile/auth/logout') },
   'GET /api/sync/pull': { kind: 'mobile', path: fixed('/api/sync/pull?v=1') },
+  'POST /api/sync/push': { kind: 'mobile', path: fixed('/api/sync/push') },
   'GET /api/admin/me': { kind: 'admin', path: fixed('/api/admin/me') },
   'GET /api/me': { kind: 'account', path: fixed('/api/me') },
   'POST /api/me/onboarding': { kind: 'account', path: fixed('/api/me/onboarding') },

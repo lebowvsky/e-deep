@@ -41,9 +41,6 @@ export const FAKE_PASSWORD_HASH =
 
 export const SYNC_SETTINGS_90_DAYS: SyncSettings = { purgeHorizonDays: 90 };
 
-/** A last pull that is always within the purge horizon. */
-export const recentPull = (): Date => new Date();
-
 /**
  * `date` as a `SyncInstant`, its microseconds at zero: for a base that only has to be well before or
  * after a row. A base meant to be a row's own `updated_at` is read by `Fixtures.updatedAt`.

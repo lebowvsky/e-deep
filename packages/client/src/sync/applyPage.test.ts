@@ -3,8 +3,13 @@ import { applyPage } from './applyPage';
 import type { LocalStore, LocalStoreTransaction } from './localStore';
 import { createMemoryLocalStore, type MemoryLocalStore } from '../testing/sync/memoryLocalStore';
 import {
+  T1,
   T2,
   T3,
+  diveChange,
+  diveDeleteChange,
+  outboxEntry,
+  siteChange,
   siteTombstone,
   syncBuddy,
   syncEvent,
@@ -77,7 +82,7 @@ describe('applyPage', () => {
     expect(idsOf(store, 'buddies')).toEqual([]);
     expect(idsOf(store, 'events')).toEqual([]);
     expect(idsOf(store, 'participations')).toEqual([]);
-    expect(counts).toEqual({ upserted: 0, deleted: 5, levelsReplaced: false });
+    expect(counts).toEqual({ upserted: 0, deleted: 5, held: 0, levelsReplaced: false });
   });
 
   it('removes the participations of a removed event before their own tombstones come', async () => {
@@ -243,6 +248,302 @@ describe('applyPage', () => {
       }),
     );
 
-    expect(counts).toEqual({ upserted: 5, deleted: 3, levelsReplaced: true });
+    expect(counts).toEqual({ upserted: 5, deleted: 3, held: 0, levelsReplaced: true });
+  });
+
+  it('leaves the rows the outbox holds as they are, and still retains the state', async () => {
+    const localSite = syncSite('s1', { name: 'Mine' });
+    const localEvent = syncEvent('e1', 's1');
+    const localParticipation = syncParticipation('p1', 'e1');
+    const store = createMemoryLocalStore({
+      tables: {
+        sites: [localSite],
+        events: [localEvent, syncEvent('e2', 's1')],
+        participations: [localParticipation, syncParticipation('p2', 'e2')],
+      },
+      outbox: [
+        outboxEntry(1, siteChange('s1', T1)),
+        outboxEntry(2, diveChange('e1', 's1', T1), { kind: 'failed', code: 'not-found' }),
+        outboxEntry(3, diveDeleteChange('e2', T1)),
+      ],
+    });
+
+    const counts = await applyPage(
+      store,
+      syncPage({
+        sites: [syncSite('s1', { name: 'Theirs', updatedAt: T2 })],
+        events: [syncEvent('e1', 's1', { updatedAt: T2 }), tombstone('e2')],
+        participations: [syncParticipation('p1', 'e1', { updatedAt: T2 }), tombstone('p2')],
+      }),
+    );
+
+    expect(counts).toEqual({ upserted: 0, deleted: 0, held: 5, levelsReplaced: false });
+    const { tables, syncState } = store.snapshot();
+    expect(tables.sites.get('s1')).toEqual(localSite);
+    expect(tables.events.get('e1')).toEqual(localEvent);
+    expect(tables.participations.get('p1')).toEqual(localParticipation);
+    expect(idsOf(store, 'events')).toEqual(['e1', 'e2']);
+    expect(idsOf(store, 'participations')).toEqual(['p1', 'p2']);
+    expect(syncState).toEqual({ cursor: 'cursor-end', lastPulledAt: T3 });
+  });
+
+  it('leaves the outbox entries of a merged site as they are', async () => {
+    const pending = outboxEntry(1, diveChange('e1', 's1', null));
+    const store = createMemoryLocalStore({
+      tables: { sites: [syncSite('s1'), syncSite('s2')] },
+      outbox: [pending],
+    });
+
+    await applyPage(store, syncPage({ sites: [siteTombstone('s1', 's2')] }));
+
+    expect(store.snapshot().outbox).toEqual([pending]);
+  });
+});
+
+describe('applyPage and the outbox', () => {
+  it('keeps a held site the server deleted, and counts it held', async () => {
+    const local = syncSite('s1', { name: 'Mine' });
+    const store = createMemoryLocalStore({
+      tables: { sites: [local] },
+      outbox: [outboxEntry(1, siteChange('s1', T1, { name: 'Mine' }))],
+    });
+
+    const counts = await applyPage(store, syncPage({ sites: [siteTombstone('s1')] }));
+
+    expect(counts).toEqual({ upserted: 0, deleted: 0, held: 1, levelsReplaced: false });
+    expect(store.snapshot().tables.sites.get('s1')).toEqual(local);
+  });
+
+  it('holds both rows of a held dive and writes the rest of the page', async () => {
+    const localEvent = syncEvent('e1', 's1');
+    const localParticipation = syncParticipation('p1', 'e1', { maxDepthM: 30 });
+    const store = createMemoryLocalStore({
+      tables: {
+        sites: [syncSite('s1')],
+        events: [localEvent],
+        participations: [localParticipation],
+      },
+      outbox: [outboxEntry(1, diveChange('e1', 's1', T1))],
+    });
+
+    const counts = await applyPage(
+      store,
+      syncPage({
+        sites: [syncSite('s1', { name: 'Renamed', updatedAt: T2 })],
+        events: [syncEvent('e1', 's1', { updatedAt: T2 }), syncEvent('e2', 's1')],
+        participations: [
+          syncParticipation('p1', 'e1', { updatedAt: T2 }),
+          syncParticipation('p2', 'e2'),
+        ],
+      }),
+    );
+
+    expect(counts).toEqual({ upserted: 3, deleted: 0, held: 2, levelsReplaced: false });
+    const { tables } = store.snapshot();
+    expect(tables.sites.get('s1')?.name).toBe('Renamed');
+    expect(tables.events.get('e1')).toEqual(localEvent);
+    expect(tables.participations.get('p1')).toEqual(localParticipation);
+    expect(idsOf(store, 'events')).toEqual(['e1', 'e2']);
+  });
+
+  it('matches a participation tombstone to its held dive through the local row', async () => {
+    const store = createMemoryLocalStore({
+      tables: { events: [syncEvent('e1', 's1')], participations: [syncParticipation('p1', 'e1')] },
+      outbox: [outboxEntry(1, diveDeleteChange('e1', T1))],
+    });
+
+    const counts = await applyPage(
+      store,
+      syncPage({ participations: [tombstone('p1'), tombstone('p-unknown')] }),
+    );
+
+    expect(counts).toEqual({ upserted: 0, deleted: 1, held: 1, levelsReplaced: false });
+    expect(idsOf(store, 'participations')).toEqual(['p1']);
+  });
+
+  it('moves the local dives of a held site merged on the server, and keeps the site', async () => {
+    const local = syncSite('s1', { name: 'Mine' });
+    const siteEdit = outboxEntry(1, siteChange('s1', T1, { name: 'Mine' }));
+    const dive = outboxEntry(2, diveChange('e2', 's1', null));
+    const store = createMemoryLocalStore({
+      tables: { sites: [local, syncSite('s2')], events: [syncEvent('e1', 's1')] },
+      outbox: [siteEdit, dive],
+    });
+
+    const counts = await applyPage(store, syncPage({ sites: [siteTombstone('s1', 's2')] }));
+
+    expect(counts.held).toBe(1);
+    const { tables, outbox } = store.snapshot();
+    expect(tables.sites.get('s1')).toEqual(local);
+    expect(tables.events.get('e1')?.siteId).toBe('s2');
+    expect(outbox).toEqual([
+      { ...siteEdit, serverCopy: { kind: 'site', row: siteTombstone('s1', 's2') } },
+      dive,
+    ]);
+  });
+
+  it('holds the rows of an entry whatever the case of their ids', async () => {
+    const upperSite = '0193A1B2-C3D4-7E5F-8A9B-0C1D2E3F4A5B';
+    const upperEvent = '0193A1B2-C3D4-7E5F-8A9B-0C1D2E3F4A5C';
+    const localSite = syncSite(upperSite, { name: 'Mine' });
+    const localParticipation = syncParticipation('p1', upperEvent.toLowerCase());
+    const store = createMemoryLocalStore({
+      tables: {
+        sites: [localSite],
+        events: [syncEvent(upperEvent, upperSite)],
+        participations: [localParticipation],
+      },
+      outbox: [
+        outboxEntry(1, siteChange(upperSite.toLowerCase(), T1)),
+        outboxEntry(2, diveChange(upperEvent, upperSite, T1)),
+      ],
+    });
+
+    const counts = await applyPage(
+      store,
+      syncPage({
+        sites: [syncSite(upperSite.toLowerCase(), { name: 'Theirs', updatedAt: T2 })],
+        events: [tombstone(upperEvent.toLowerCase())],
+        participations: [tombstone('P1')],
+      }),
+    );
+
+    expect(counts).toEqual({ upserted: 0, deleted: 0, held: 3, levelsReplaced: false });
+    const { tables } = store.snapshot();
+    expect([...tables.sites.values()]).toEqual([localSite]);
+    expect(tables.events.size).toBe(1);
+    expect([...tables.participations.values()]).toEqual([localParticipation]);
+  });
+});
+
+describe('applyPage and the server copies of the outbox', () => {
+  it('takes the rows it skips into the server copy of their entries, seq and block kept', async () => {
+    const blocked = { kind: 'failed' as const, code: 'not-found' as const };
+    const store = createMemoryLocalStore({
+      tables: {
+        sites: [syncSite('s1', { name: 'Mine' })],
+        events: [syncEvent('e1', 's1')],
+        participations: [syncParticipation('p1', 'e1')],
+      },
+      outbox: [
+        outboxEntry(1, siteChange('s1', T1, { name: 'Mine' }), blocked),
+        outboxEntry(2, diveChange('e1', 's1', T1)),
+      ],
+    });
+    const site = syncSite('s1', { name: 'Theirs', updatedAt: T2 });
+    const event = syncEvent('e1', 's1', { updatedAt: T2 });
+    const participation = syncParticipation('p1', 'e1', { updatedAt: T2, maxDepthM: 40 });
+
+    await applyPage(
+      store,
+      syncPage({ sites: [site], events: [event], participations: [participation] }),
+    );
+
+    expect(store.snapshot().outbox).toEqual([
+      outboxEntry(1, siteChange('s1', T1, { name: 'Mine' }), blocked, {
+        serverCopy: { kind: 'site', row: site },
+      }),
+      outboxEntry(2, diveChange('e1', 's1', T1), null, {
+        serverCopy: { kind: 'dive', event, participation },
+      }),
+    ]);
+  });
+
+  it('builds the copy of a dive from parts served on two pages, tombstones included', async () => {
+    const store = createMemoryLocalStore({
+      tables: { events: [syncEvent('e1', 's1')], participations: [syncParticipation('p1', 'e1')] },
+      outbox: [outboxEntry(1, diveChange('e1', 's1', null))],
+    });
+    const event = syncEvent('e1', 's1', { updatedAt: T2 });
+
+    await applyPage(store, syncPage({ events: [event], hasMore: true }));
+    expect(store.snapshot().outbox[0]?.serverCopy).toEqual({
+      kind: 'dive',
+      event,
+      participation: null,
+    });
+
+    await applyPage(store, syncPage({ participations: [tombstone('p1')] }));
+    expect(store.snapshot().outbox[0]?.serverCopy).toEqual({
+      kind: 'dive',
+      event,
+      participation: tombstone('p1'),
+    });
+  });
+});
+
+describe('the participation of a dive created on the device', () => {
+  it('makes way for the one the server drew: exactly one participation, the server’s', async () => {
+    const store = createMemoryLocalStore({
+      tables: {
+        sites: [syncSite('s1')],
+        events: [syncEvent('e1', 's1')],
+        participations: [syncParticipation('p-local', 'e1'), syncParticipation('p-other', 'e2')],
+      },
+    });
+    const served = syncParticipation('p-server', 'e1', { updatedAt: T2 });
+
+    const counts = await applyPage(
+      store,
+      syncPage({ events: [syncEvent('e1', 's1', { updatedAt: T2 })], participations: [served] }),
+    );
+
+    expect(counts.upserted).toBe(2);
+    const { tables } = store.snapshot();
+    expect(idsOf(store, 'participations')).toEqual(['p-other', 'p-server']);
+    expect(tables.participations.get('p-server')).toEqual(served);
+    // Another event's participation is left as it was.
+    expect(tables.participations.get('p-other')).toEqual(syncParticipation('p-other', 'e2'));
+  });
+
+  it('matches the event and the ids without case', async () => {
+    const store = createMemoryLocalStore({
+      tables: {
+        events: [syncEvent('E1', 's1')],
+        participations: [syncParticipation('P-LOCAL', 'E1')],
+      },
+    });
+    const served = syncParticipation('p-server', 'e1');
+
+    await applyPage(store, syncPage({ participations: [served] }));
+    await applyPage(store, syncPage({ participations: [{ ...served, id: 'P-SERVER' }] }));
+
+    expect(idsOf(store, 'participations')).toEqual(['p-server']);
+    expect(store.snapshot().tables.participations.get('p-server')?.id).toBe('P-SERVER');
+  });
+
+  it('keeps the local participation while the outbox holds the dive', async () => {
+    const store = createMemoryLocalStore({
+      tables: {
+        events: [syncEvent('e1', 's1')],
+        participations: [syncParticipation('p-local', 'e1')],
+      },
+      outbox: [outboxEntry(1, diveChange('e1', 's1', null))],
+    });
+
+    const counts = await applyPage(
+      store,
+      syncPage({ participations: [syncParticipation('p-server', 'e1')] }),
+    );
+
+    expect(counts.held).toBe(1);
+    expect(idsOf(store, 'participations')).toEqual(['p-local']);
+  });
+
+  it('goes with its event when the server deleted the dive', async () => {
+    const store = createMemoryLocalStore({
+      tables: {
+        events: [syncEvent('e1', 's1')],
+        participations: [syncParticipation('p-local', 'e1')],
+      },
+    });
+
+    await applyPage(
+      store,
+      syncPage({ events: [tombstone('e1')], participations: [tombstone('p-server')] }),
+    );
+
+    expect(idsOf(store, 'events')).toEqual([]);
+    expect(idsOf(store, 'participations')).toEqual([]);
   });
 });

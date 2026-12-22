@@ -18,7 +18,12 @@
 > **Révision du 2026-12-01** (mode évolution) : connexions entre plongeurs et propositions de
 > plongée (D-46 à D-53 ; plan `docs/plans/buddy-connections.md`, D76 à D84 d'`ARCHITECTURE.md`).
 > D-08 révisée par D-46 (reste la cible du mode club), H-05 amendée. D-39 à D-45 sont réservées au
-> plan mobile.
+> plan mobile (reportées le 2026-12-22).
+> **Révision du 2026-12-22** : fondations mobiles (D-39 à D-45, D-54 ; plans
+> `docs/plans/mobile-foundations.md` et `docs/plans/mobile-app.md`, D46 à D60 et D85
+> d'`ARCHITECTURE.md`), livrées du 2026-12-15 au
+> 2026-12-18 (PR #58, #62, #63, #65). D-02, D-03 et D-24 amendées ;
+> questions ouvertes 19 et 20 fermées.
 > **Numérotation** : les décisions du modèle s'écrivent `D-xx` (avec tiret) ; celles
 > d'`ARCHITECTURE.md` §10 s'écrivent `Dxx` (sans tiret). D-13 à D-22 ici ne sont pas D13 à D22
 > là-bas.
@@ -87,6 +92,10 @@
 
 ### D-02 — Identifiants : UUIDv7 générés par le client pour les données saisies hors ligne
 
+> Amendée par D46 (2026-11-27) : la saisie hors ligne est portée par l'app mobile, le web reste en
+> ligne ; et par D-45 (2026-11-27, 2026-12-15) : v7 tiré par le web et le mobile, participation
+> tirée par le serveur en v7 ; la sync n'exige le v7 que pour un id créé par le client.
+
 - **Contexte** : sites, événements, participations et binômes se créent hors ligne dans IndexedDB ;
   une plongée référence un site et des binômes créés dans la même session hors ligne. Les ids sont
   exposés dans les URL (`/dives/:diveId`).
@@ -104,6 +113,10 @@
 - **Réversibilité** : faible (les ids sont publics), mais aucune raison d'en changer.
 
 ### D-03 — Synchronisation : `updated_at` serveur, tombstones, LWW par enregistrement
+
+> Amendée par D-40 (pull global en une transaction par page, au lieu d'un pull par table), D-41
+> (détection de conflit au lieu du LWW, sur le canal de sync seulement ; le web reste en LWW, D-25)
+> et D-42 (tombstones horodatées par le serveur), 2026-11-27.
 
 - **Contexte** : offline-first ; plusieurs appareils par plongeur ; décision Q3 : LWW par
   enregistrement. Complétée par D-12.
@@ -695,6 +708,9 @@ Réponse à la question 6 de la note d'évolution.
 
 ### D-22 — Une seule migration, tous les champs obligatoires au push
 
+> Amendée par D46 (2026-11-27) : le hors ligne est porté par l'app mobile (base SQLCipher, D57), plus
+> par une PWA et IndexedDB ; D-44 répond à la question de la mise à jour d'un client périmé.
+
 Réponse à la question 8 de la note d'évolution (impact offline).
 
 - **Contexte** : chaque colonne ajoutée entre dans le protocole de synchronisation (D-12) et dans
@@ -742,6 +758,9 @@ Révision du **2026-11-18** (API d'écriture des plongées, `api-ecriture-plonge
   `NOT NULL`).
 
 ### D-24 — Endpoints REST d'écriture d'une plongée
+
+> Amendée par D-45 (2026-11-27, 2026-12-15) : la participation est tirée par le serveur en v7
+> (`SELECT uuidv7()`).
 
 Révision du **2026-11-18**.
 
@@ -1007,6 +1026,125 @@ Révision du **2026-11-20** (authentification, `docs/plans/auth.md` §2 ; D36, D
   `CompleteDiver`. Le `down()` échoue tant qu'un profil incomplet existe.
 - **Réversibilité** : moyenne (le retour en `NOT NULL` exige de compléter les profils).
 
+### D-39 — Push par lot sur le canal de sync
+
+Révision du **2026-11-27** (plan `docs/plans/mobile-foundations.md`) ; livrée au lot 3c
+(2026-12-18).
+
+- **Contexte** : l'app mobile hors ligne (D46) écrit par la synchronisation seulement ; un lot
+  d'écritures accumulé sur le bateau doit passer sans qu'un enregistrement invalide bloque les autres.
+- **Options étudiées** : une transaction pour tout le lot (un seul refus annule tout, verrous longs) ;
+  une route par type (allers-retours) ; **un lot, une transaction par enregistrement**.
+- **Décision** : `POST /api/sync/push`, enveloppe `{ protocolVersion, lastPulledAt, changes }`, 1 à
+  25 changements de type `site`, `dive` ou `dive-delete` (pas de binôme autonome : ils sont créés
+  par l'agrégat plongée). Une transaction par enregistrement, dans l'ordre du tableau (le client
+  envoie les sites avant les plongées). Un résultat par enregistrement, même longueur et même ordre :
+  `applied` (avec `updatedAt`), `rejected` (raison et état serveur, dans les formes du pull),
+  `invalid` (`fieldErrors` préfixés par leur chemin, `changes.1.record.participation.maxDepthM`) ou
+  `failed` (code métier). L'enveloppe est lue à la main ; chaque `record` est validé par des DTO
+  dérivés de ceux du web (`SyncDiveWriteDto` sans `fromShareId` ni `linkedDiverId`,
+  `SyncSiteWriteDto` = création de site + base). La plongée passe par
+  `DiveWriteService.writeIn(manager, diverId, request, mode)`, extrait de `create` et `replace`
+  (`mode` : `create`, `replace` ou `sync`). `lastPulledAt` est le `serverTime` du dernier pull
+  complet ; l'horizon de purge est contrôlé une fois par lot, à la microseconde (les `upsertIn` ne
+  le contrôlent plus). Idempotence par id, sans table de clés.
+- **Conséquences** : le même DTO et le même service servent le formulaire web et la sync. Une erreur
+  hors métier remonte en 500 ; les enregistrements déjà traités restent, et le lot rejoué donne les
+  mêmes résultats (D-41). Un lot en ordre inverse (plongée qui crée son site par son nom avant le
+  changement `site`) produit un conflit sur le site ; le client envoie les sites d'abord.
+- **Réversibilité** : élevée (protocole versionné, D-44).
+
+### D-40 — Pull global, cohérent entre tables
+
+Révision du **2026-11-27** ; livrée au lot 3b (2026-12-18). Amende D-03 (pull par table).
+
+- **Contexte** : D-03 prévoyait un pull par table ; une participation pouvait arriver avant le site
+  ou l'événement qu'elle référence.
+- **Décision** : `GET /api/sync/pull?v=1&cursor=&limit=` (500 par défaut, 1 à 1000, hors plage → 400).
+  Une page = une transaction `REPEATABLE READ` qui lit `sites` → `buddies` → `events` →
+  `participations` (avec `buddyIds` et `observations`) sous un budget commun ; une table aval n'est
+  lue que si toutes les tables amont sont épuisées dans le même instantané. Curseur opaque (JSON en
+  base64url, non signé : le filtre par propriétaire en SQL suffit) : phase `start` / `continue`,
+  `issuedAt` (contrôlé contre l'horizon : `409 full-sync-required`), `levelsAt`, un sous-curseur
+  `(updatedAt µs, id)` par table ; la fenêtre de 5 s de D-03 recule les sous-curseurs d'un curseur
+  `start` seulement. Tombstones minimales `{ id, updatedAt, deletedAt }`, plus `mergedIntoId` pour
+  un site fusionné. Niveaux de certification complets (`SyncLevel`, inactifs compris) sans curseur
+  et quand `max(updated_at)` change ; binômes et participations portent `certificationLevelId`.
+  Profil par `GET /api/me`.
+- **Conséquences** : un seul aller-retour par page et une cohérence entre tables garantie par le
+  serveur. Une tombstone ne recopie aucune donnée de santé. Limite admise : un changement de niveau
+  validé en retard, sous le maximum déjà servi, n'est pas détecté (niveaux modifiés par migration ou
+  admin seulement). Non tirés : connexions, blocages, propositions, notifications.
+- **Réversibilité** : élevée (curseur opaque, version `v`).
+
+### D-41 — Détection de conflit sur le canal de sync
+
+Révision du **2026-11-27** (choix du porteur) ; livrée au lot 3c. Amende D-03 (LWW) pour la sync
+seulement ; amendée le 2026-12-18 (rejeu reconnu par son contenu).
+
+- **Contexte** : un mobile hors ligne plusieurs semaines écraserait en silence une correction faite
+  sur le web, l'outil de gestion fine.
+- **Décision** : dans cet ordre, après le contrôle du propriétaire et sous les verrous : un site
+  fusionné donne `rejected: merged` ; base fournie et ligne serveur pas plus récente → écriture ;
+  sinon (base plus ancienne ou `null`) une tombstone donne `rejected: stale-restore` ; une ligne
+  vivante au contenu identique (`isSameDiveWrite` avec le niveau courant des binômes existants,
+  `isSameSiteWrite`) donne `applied` sans aucune écriture (rejeu d'une création, d'une modification
+  ou d'une restauration) ; sinon `rejected: conflict` avec l'état serveur. Pour une plongée,
+  l'instant comparé est `max(event.updated_at, participation.updated_at)`. Comparaison à la
+  microseconde, lue en SQL. **Le PUT web reste en LWW strict (D-25).** Sans migration.
+- **Conséquences** : côté mobile, la version serveur est appliquée et la version locale devient un
+  brouillon de conflit, avec un choix explicite (réappliquer avec une base à jour, ou abandonner).
+- **Réversibilité** : élevée.
+
+### D-42 — Tombstones horodatées par le serveur
+
+Révision du **2026-11-27** ; livrée au lot 3a (2026-12-17).
+
+- **Contexte** : D-03 veut l'horloge serveur seule ; le code reprenait `write.deletedAt`.
+- **Décision** : `deleted_at = now()` à l'application ; le client n'envoie qu'une intention
+  (`deleted: boolean`), jamais une date. Une ligne déjà supprimée garde son `deleted_at`.
+- **Conséquences** : aucun chemin du push ne réécrit une tombstone (`dive-delete` passe par
+  `tombstoneDiveIn` ; le niveau d'un contact supprimé est écrit après sa restauration).
+- **Réversibilité** : élevée.
+
+### D-43 — Suppression d'une plongée
+
+Révision du **2026-11-27** ; livrée au lot 3a (route) et 3c (`dive-delete`). Ferme la question #19.
+
+- **Décision** : l'événement et la participation sont tombstonés ensemble, au même instant serveur
+  (MVP à participant unique, H-16), par `DELETE /api/dives/:id` (204 idempotent, 404 générique si la
+  plongée est absente ou étrangère) et par `dive-delete` dans le push (base obligatoire ; déjà
+  supprimée → `applied` sans écriture, rejeu ; sinon conflit selon D-41 ; absente ou étrangère →
+  `failed: not-found`). Les propositions en attente de l'événement sont retirées (D85, D-54). Le
+  texte d'interface dit « supprimer ma plongée », pour le futur partage.
+- **Conséquences** : supprimer aussi l'événement évite une ligne orpheline tant qu'il n'y a qu'un
+  participant ; la purge (D-12 d) supprime ensuite ses propositions en `CASCADE`.
+- **Réversibilité** : moyenne (à revoir avec le partage réel d'un événement).
+
+### D-44 — Client périmé
+
+Révision du **2026-11-27** ; livrée aux lots 3b et 3c. Ferme la question #20.
+
+- **Décision** : `protocolVersion` dans le push et `v` (obligatoire) dans le pull ; hors de la plage
+  supportée, `409 client-outdated`, qui prime sur tout `400` (D-22). L'app affiche « Mise à jour
+  requise » et garde sa file.
+- **Conséquences** : un seul code, sans en-tête `Upgrade` (qu'imposerait un 426).
+- **Réversibilité** : élevée.
+
+### D-45 — Identifiants v7 partout
+
+Révision du **2026-11-27**, amendée le 2026-12-15. Amende D-02 et D-24.
+
+- **Décision** : web et mobile tirent des UUIDv7 (D49, `@e-deep/client/ids`) ; la participation est
+  tirée par le serveur en v7 (`SELECT uuidv7()`) ; le canal de sync exige le v7 pour un id **créé**
+  par le client (contrôlé après lecture de la ligne : `invalid`, code `uuid-v7`) et accepte toute
+  version pour un id déjà connu du serveur. Les routes en ligne gardent `@IsUUID('all')` sans
+  échéance.
+- **Conséquences** : les lignes créées avant gardent leurs v4 pour toujours. L'id de la
+  participation tiré par le serveur remplace côté mobile celui de la participation créée sur
+  l'appareil.
+- **Réversibilité** : élevée.
+
 ### D-46 — Partage entre plongeurs par proposition pré-remplie (révise D-08)
 
 Révision du **2026-12-01** (connexions et propositions, `docs/plans/buddy-connections.md` ; D76
@@ -1193,6 +1331,23 @@ d'`ARCHITECTURE.md`, qui amende D43). Décision du porteur.
   (D-51) à l'initiative du propriétaire. Aucun changement de schéma (contraintes de D-05 inchangées).
 - **Réversibilité** : élevée.
 
+### D-54 — Rapprochement des propositions sur le canal de sync
+
+Révision du **2026-12-15** (plan `docs/plans/mobile-app.md`, D85) ; livrée au lot 3c. Amende D-39,
+complète D-51.
+
+- **Contexte** : une plongée saisie sur le bateau doit proposer la plongée à la palanquée connectée
+  comme une saisie web, et une modification faite sur le mobile ne doit pas laisser de proposition
+  périmée.
+- **Décision** : le `writeIn` en mode `sync` crée, met à jour et retire les `dive_shares` comme
+  `create` et `replace`, dans la transaction de l'enregistrement ; un `dive-delete` retire les
+  propositions en attente comme `DELETE /api/dives/:id`. Un enregistrement `rejected` ou `invalid`
+  ne touche aucune proposition. Le contrat du push n'a ni `fromShareId` ni `linkedDiverId`. Sans
+  migration.
+- **Conséquences** : une transaction par enregistrement (D-39) borne le rapprochement au même
+  périmètre que l'écriture : rien n'est fait pour une écriture refusée.
+- **Réversibilité** : élevée.
+
 ## Dénormalisations et snapshots
 
 | Donnée copiée                    | Où                    | Type                             | Mécanisme                                                                                                                                                                         |
@@ -1286,11 +1441,10 @@ Données de plongée absentes des sources, **non ajoutées** :
     participation, alors que D-04 / D-08 font l'inverse ; la mention « Site, date et palanquée sont
     partagés entre les plongeurs » est donc inexacte pour la palanquée. Le modèle est conservé ; la
     copie de la page est à revoir avec le partage.
-19. **Suppression depuis le détail** : la spec ne retire que « ta participation », H-16 tombstone en
-    MVP l'événement et la participation. Toujours ouverte : les endpoints d'écriture (D-24) ne
-    couvrent pas la suppression.
-20. **Mise à jour d'un client périmé** (D-22) : comment la PWA signale-t-elle qu'elle doit se mettre
-    à jour avant de pousser (version de protocole, code d'erreur dédié) ?
+19. ~~**Suppression depuis le détail**~~ : fermée par D-43 (2026-11-27) : `DELETE /api/dives/:id`
+    et `dive-delete` dans le push tombstonent l'événement et la participation (MVP, H-16).
+20. ~~**Mise à jour d'un client périmé**~~ (D-22) : fermée par D-44 (2026-11-27) : `protocolVersion`
+    au push et `v` au pull, `409 client-outdated` hors de la plage supportée.
 21. **Notice de confidentialité** (DPO), finalité « mise en relation » (D-46 à D-53) : en partie
     résolue : promesse de l'accueil mise à jour le 2026-12-03 ; notice `/privacy` encore à rédiger.
 22. ~~**Site d'une proposition**~~ : région, localité, zone, position et type du site de

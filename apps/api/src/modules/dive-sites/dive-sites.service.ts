@@ -6,7 +6,7 @@ import type {
   SiteType,
   SiteWriteRequest,
 } from '@e-deep/shared';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, IsNull, type EntityManager } from 'typeorm';
 import { lockIdForTransaction } from '../../common/database/advisory-lock';
 import { upsertOwnedRow } from '../../common/database/owned-upsert';
@@ -19,9 +19,9 @@ import {
   SiteInUseError,
 } from '../../common/errors/domain-errors';
 import { canonicalUuids, isSameUuid, normalizeUuid } from '../../common/ids/uuid';
-import { assertWithinPurgeHorizon, tombstoneToWrite } from '../../common/sync/sync-rules';
-import { SYNC_SETTINGS, type SyncSettings } from '../../common/sync/sync-settings';
+import { tombstoneToWrite } from '../../common/sync/sync-rules';
 import type {
+  PulledItem,
   PullPage,
   SyncCursor,
   SyncedWrite,
@@ -78,24 +78,16 @@ export function siteNotFound(): NotFoundException {
  */
 @Injectable()
 export class DiveSitesService {
-  constructor(
-    private readonly dataSource: DataSource,
-    @Inject(SYNC_SETTINGS) private readonly settings: SyncSettings,
-  ) {}
+  constructor(private readonly dataSource: DataSource) {}
 
   /**
-   * Synchronised write (create, update, tombstone or restore).
+   * Synchronised write (create, update, tombstone or restore). The purge horizon is the caller's
+   * (the sync push checks it once per batch, D-39).
    *
-   * @throws {FullSyncRequiredError} | {IdentifierConflictError} | {SiteInUseError}
+   * @throws {IdentifierConflictError} | {SiteInUseError}
    */
-  upsert(
-    ownerId: DiverId,
-    write: DiveSiteWrite,
-    lastPulledAt: Date,
-  ): Promise<SyncWriteResult<DiveSite>> {
-    return this.dataSource.transaction((manager) =>
-      this.upsertIn(manager, ownerId, write, lastPulledAt),
-    );
+  upsert(ownerId: DiverId, write: DiveSiteWrite): Promise<SyncWriteResult<DiveSite>> {
+    return this.dataSource.transaction((manager) => this.upsertIn(manager, ownerId, write));
   }
 
   /**
@@ -108,10 +100,8 @@ export class DiveSitesService {
     manager: EntityManager,
     ownerId: DiverId,
     write: DiveSiteWrite,
-    lastPulledAt: Date,
   ): Promise<SyncWriteResult<DiveSite>> {
     const now = new Date();
-    assertWithinPurgeHorizon(lastPulledAt, now, this.settings.purgeHorizonDays);
 
     const existing = await manager.findOne(DiveSite, {
       where: { id: write.id },
@@ -187,6 +177,26 @@ export class DiveSitesService {
     return pullPage(query, cursor, limit);
   }
 
+  /**
+   * A site of the owner as the sync pull serves it (instants read in SQL, at the microsecond),
+   * tombstones and their `mergedIntoId` included: the server state of a rejected push
+   * (`current`). `null` when `siteId` is not one of the owner's sites (owner filter in SQL).
+   */
+  async readSyncedSiteIn(
+    manager: EntityManager,
+    ownerId: DiverId,
+    siteId: string,
+  ): Promise<PulledItem<DiveSite> | null> {
+    const page = await pullPage(
+      manager
+        .createQueryBuilder(DiveSite, 'site')
+        .where('site.id = :siteId AND site.ownerId = :ownerId', { siteId, ownerId }),
+      null,
+      1,
+    );
+    return page.items[0] ?? null;
+  }
+
   /** `GET /api/sites`: the live sites of the owner, by name then id. */
   async list(ownerId: DiverId): Promise<SiteListResponse> {
     const sites = await this.dataSource.manager.find(DiveSite, {
@@ -237,7 +247,7 @@ export class DiveSitesService {
         }
         return { outcome: 'replayed', site: toSiteResponse(existing) };
       }
-      const { current } = await this.upsertIn(manager, ownerId, write, new Date());
+      const { current } = await this.upsertIn(manager, ownerId, write);
       return { outcome: 'created', site: toSiteResponse(current) };
     });
   }
@@ -258,7 +268,6 @@ export class DiveSitesService {
         manager,
         ownerId,
         toDiveSiteWrite(request, site.createdVia),
-        new Date(),
       );
       return toSiteResponse(current);
     });

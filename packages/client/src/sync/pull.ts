@@ -9,14 +9,15 @@ export interface PullSummary {
   pages: number;
   upserted: number;
   deleted: number;
+  /** Rows left as they were because the outbox holds a local version. */
+  held: number;
   levelsReplaced: boolean;
 }
 
 /**
  * Why a pull stopped before its last page, for the caller to switch on:
- * - `full-sync-required`: the retained cursor is older than the purge horizon. Lot 3c runs the
- *   full pull (no cursor, local rows absent from it deleted unless the outbox holds them) and then
- *   rebases the outbox (§2.4); this function only reports it.
+ * - `full-sync-required`: the retained cursor is older than the purge horizon; `fullResync`
+ *   (`./rebase`) handles it, this function only reports it.
  * - `client-outdated` (D-44): the app shows « Mise à jour requise » and keeps its queue.
  */
 export type PullStopReason = 'full-sync-required' | 'client-outdated';
@@ -29,9 +30,22 @@ export interface PullAllOptions {
   store: LocalStore;
   /** Rows per page; the server's default when left out. */
   limit?: number | undefined;
+  /**
+   * `false`: the last page does not retain the state of the next cycle, the caller writes it
+   * (the full resync, in the transaction of its rebase). `true` by default.
+   */
+  retainState?: boolean | undefined;
+  /** Called with each page once it is applied, and what it changed. */
+  onPage?: ((page: SyncPullResponse, counts: AppliedPageCounts) => void) | undefined;
 }
 
-const EMPTY_SUMMARY: PullSummary = { pages: 0, upserted: 0, deleted: 0, levelsReplaced: false };
+export const EMPTY_PULL_SUMMARY: PullSummary = {
+  pages: 0,
+  upserted: 0,
+  deleted: 0,
+  held: 0,
+  levelsReplaced: false,
+};
 
 const STOP_REASONS: readonly PullStopReason[] = ['full-sync-required', 'client-outdated'];
 
@@ -40,11 +54,13 @@ function stopReasonOf(error: unknown): PullStopReason | null {
   return STOP_REASONS.find((reason) => isApiHttpError(error, 409, reason)) ?? null;
 }
 
-function addPage(summary: PullSummary, counts: AppliedPageCounts): PullSummary {
+/** `summary` with one more page, of `counts`. */
+export function addPulledPage(summary: PullSummary, counts: AppliedPageCounts): PullSummary {
   return {
     pages: summary.pages + 1,
     upserted: summary.upserted + counts.upserted,
     deleted: summary.deleted + counts.deleted,
+    held: summary.held + counts.held,
     levelsReplaced: summary.levelsReplaced || counts.levelsReplaced,
   };
 }
@@ -57,9 +73,15 @@ function addPage(summary: PullSummary, counts: AppliedPageCounts): PullSummary {
  * invalid page, a local transaction that failed) is thrown as is. In both cases the pages already
  * applied stay, and the next session starts again from the retained cursor.
  */
-export async function pullAll({ api, store, limit }: PullAllOptions): Promise<PullOutcome> {
+export async function pullAll({
+  api,
+  store,
+  limit,
+  retainState = true,
+  onPage,
+}: PullAllOptions): Promise<PullOutcome> {
   let { cursor } = await store.transaction((tx) => tx.readSyncState());
-  let summary = EMPTY_SUMMARY;
+  let summary = EMPTY_PULL_SUMMARY;
   let hasMore = true;
 
   while (hasMore) {
@@ -71,7 +93,9 @@ export async function pullAll({ api, store, limit }: PullAllOptions): Promise<Pu
       if (reason === null) throw error;
       return { kind: reason, summary };
     }
-    summary = addPage(summary, await applyPage(store, page));
+    const counts = await applyPage(store, page, { retainState });
+    summary = addPulledPage(summary, counts);
+    onPage?.(page, counts);
     cursor = page.nextCursor;
     hasMore = page.hasMore;
   }

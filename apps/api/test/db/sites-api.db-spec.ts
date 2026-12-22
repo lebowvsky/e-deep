@@ -18,14 +18,7 @@ import { DiveWriteService } from '../../src/modules/dives/dive-write.service';
 import { DivesService } from '../../src/modules/dives/dives.service';
 import { diveWriteRequest } from '../support/dive-write-request';
 import { siteCreateRequest } from '../support/site-request';
-import {
-  diveWrite,
-  Fixtures,
-  recentPull,
-  siteWrite,
-  syncInstantAt,
-  SYNC_SETTINGS_90_DAYS,
-} from './support/fixtures';
+import { diveWrite, Fixtures, siteWrite, syncInstantAt } from './support/fixtures';
 import { updatedAtOf } from './support/sql';
 import { createTestDataSource, resetDatabase } from './support/test-database';
 
@@ -46,14 +39,14 @@ describe('DiveSitesService: online API (D-33)', () => {
   beforeAll(async () => {
     dataSource = await createTestDataSource().initialize();
     fixtures = new Fixtures(dataSource);
-    sites = new DiveSitesService(dataSource, SYNC_SETTINGS_90_DAYS);
-    dives = new DivesService(dataSource, SYNC_SETTINGS_90_DAYS);
+    sites = new DiveSitesService(dataSource);
+    dives = new DivesService(dataSource);
     diveLog = new DiveLogService(dataSource);
     diveWrites = new DiveWriteService(
       dataSource,
       dives,
       sites,
-      new BuddiesService(dataSource, SYNC_SETTINGS_90_DAYS),
+      new BuddiesService(dataSource),
       diveLog,
     );
   });
@@ -484,7 +477,6 @@ describe('DiveSitesService: online API (D-33)', () => {
       const restore = await sites.upsert(
         diver.id,
         siteWrite({ id: merged.id, baseUpdatedAt: syncInstantAt(new Date(Date.now() + 60_000)) }),
-        recentPull(),
       );
 
       expect(restore).toMatchObject({
@@ -501,8 +493,8 @@ describe('DiveSitesService: online API (D-33)', () => {
       const diver = await fixtures.diver();
       const write = siteWrite({ createdVia: 'quick' });
 
-      await sites.upsert(diver.id, write, recentPull());
-      await sites.upsert(diver.id, { ...write, createdVia: 'full' }, recentPull());
+      await sites.upsert(diver.id, write);
+      await sites.upsert(diver.id, { ...write, createdVia: 'full' });
 
       expect(await siteRow(write.id)).toMatchObject({ createdVia: 'quick' });
     });
@@ -572,7 +564,7 @@ describe('DiveSitesService: online API (D-33)', () => {
       await dataSource.manager.update(DiveSite, { id: target.id }, { deletedAt: new Date() });
       const write = diveWrite(source.id);
 
-      const result = await dives.upsertDive(diver.id, write, recentPull());
+      const result = await dives.upsertDive(diver.id, write);
 
       expect(result).toMatchObject({
         status: 'applied',
@@ -586,7 +578,7 @@ describe('DiveSitesService: online API (D-33)', () => {
       const { source } = await mergedSites();
       const other = await fixtures.diver();
 
-      await expect(dives.upsertDive(other.id, diveWrite(source.id), recentPull())).rejects.toThrow(
+      await expect(dives.upsertDive(other.id, diveWrite(source.id))).rejects.toThrow(
         InvalidReferenceError,
       );
     });

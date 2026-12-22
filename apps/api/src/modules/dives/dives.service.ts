@@ -1,9 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { DataSource, In, IsNull, Not, type EntityManager } from 'typeorm';
+import { Injectable } from '@nestjs/common';
+import { DataSource, In, IsNull, Not, type EntityManager, type SelectQueryBuilder } from 'typeorm';
 import type { DiverId } from '../../common/auth/diver-id';
 import { upsertOwnedRow } from '../../common/database/owned-upsert';
 import { isUniqueViolation } from '../../common/database/postgres-errors';
-import { isStaleRestoreIn } from '../../common/database/sync-instant-sql';
+import { queryRows } from '../../common/database/query-rows';
+import { isStaleRestoreIn, syncInstantSql } from '../../common/database/sync-instant-sql';
 import { pullPage } from '../../common/database/sync-pull';
 import {
   BuddyLinkConflictError,
@@ -13,8 +14,8 @@ import {
   TooManyObservationsError,
 } from '../../common/errors/domain-errors';
 import { canonicalUuids, isSameUuid } from '../../common/ids/uuid';
-import { assertWithinPurgeHorizon, tombstoneToWrite } from '../../common/sync/sync-rules';
-import { SYNC_SETTINGS, type SyncSettings } from '../../common/sync/sync-settings';
+import { toSyncInstant, type SyncInstant } from '../../common/sync/sync-instant';
+import { tombstoneToWrite } from '../../common/sync/sync-rules';
 import type { PullPage, SyncCursor, SyncWriteResult } from '../../common/sync/sync.types';
 import { Buddy, BUDDY_LINK_UNIQUE_INDEX } from '../buddies/buddy.entity';
 import { CertificationLevel } from '../certification-levels/certification-level.entity';
@@ -34,6 +35,7 @@ import type {
   DiveObservationWrite,
   DiveWrite,
   ParticipationWithBuddies,
+  SyncedDive,
 } from './dive.types';
 
 /** Cap of observations per participation (RG-27), also guaranteed by `ck_dive_observations__position`. */
@@ -52,10 +54,7 @@ export const MAX_DIVE_BUDDIES = 50;
  */
 @Injectable()
 export class DivesService {
-  constructor(
-    private readonly dataSource: DataSource,
-    @Inject(SYNC_SETTINGS) private readonly settings: SyncSettings,
-  ) {}
+  constructor(private readonly dataSource: DataSource) {}
 
   /**
    * Synchronised write of a whole dive, in a single transaction: any failure writes nothing.
@@ -72,17 +71,13 @@ export class DivesService {
    * - A tombstone is timestamped by the server (D-42), with one instant for the event and the
    *   participation.
    *
-   * @throws {FullSyncRequiredError} | {IdentifierConflictError} | {InvalidReferenceError} |
-   *   {BuddyLinkConflictError} | {DuplicateObservationError} | {TooManyObservationsError}
+   * The purge horizon is the caller's (the sync push checks it once per batch, D-39).
+   *
+   * @throws {IdentifierConflictError} | {InvalidReferenceError} | {BuddyLinkConflictError} |
+   *   {DuplicateObservationError} | {TooManyObservationsError}
    */
-  upsertDive(
-    diverId: DiverId,
-    write: DiveWrite,
-    lastPulledAt: Date,
-  ): Promise<SyncWriteResult<Dive>> {
-    return this.dataSource.transaction((manager) =>
-      this.upsertDiveIn(manager, diverId, write, lastPulledAt),
-    );
+  upsertDive(diverId: DiverId, write: DiveWrite): Promise<SyncWriteResult<Dive>> {
+    return this.dataSource.transaction((manager) => this.upsertDiveIn(manager, diverId, write));
   }
 
   /** `upsertDive` within the caller's transaction (e.g. with a new site and new buddies, D-24). */
@@ -90,10 +85,8 @@ export class DivesService {
     manager: EntityManager,
     diverId: DiverId,
     write: DiveWrite,
-    lastPulledAt: Date,
   ): Promise<SyncWriteResult<Dive>> {
     const now = new Date();
-    assertWithinPurgeHorizon(lastPulledAt, now, this.settings.purgeHorizonDays);
     const observations = normalizeObservations(write.observations);
     const { participation } = write;
     const event = {
@@ -245,7 +238,7 @@ export class DivesService {
    * participation are tombstoned together, with one server instant (D-42, D-43), then the pending
    * proposals of the event are withdrawn (`reconcileSharesIn` wants nobody for a deleted dive;
    * accepted and declined ones are kept, D85). A dive already deleted is not written again, so its
-   * `deleted_at` and `updated_at` stay as they are. Shared by the online route and, later, the
+   * `deleted_at` and `updated_at` stay as they are. Shared by the online route and the
    * `dive-delete` change of the sync push (after its conflict check, D-41).
    *
    * @throws {Error} when the dive is not the diver's (a caller that skipped `findDiveForWriteIn`):
@@ -273,6 +266,62 @@ export class DivesService {
       { deletedAt },
     );
     await reconcileSharesIn(manager, diverId, dive.event.id);
+  }
+
+  /**
+   * `max(event.updated_at, participation.updated_at)` of a dive of the diver, at the microsecond
+   * (D-41): the instant the sync compares a `baseUpdatedAt` with, and the one it answers. `null`
+   * when `eventId` is not one of the diver's dives (filtered in SQL by the creator and the
+   * participant). Call it on rows the transaction has locked (`findDiveForWriteIn`).
+   */
+  async readDiveUpdatedAtIn(
+    manager: EntityManager,
+    diverId: DiverId,
+    eventId: string,
+  ): Promise<SyncInstant | null> {
+    const [row] = await queryRows<{ updated_at: string }>(
+      manager,
+      `SELECT ${syncInstantSql('GREATEST(event.updated_at, participation.updated_at)')} AS updated_at
+         FROM dive_events event
+         JOIN dive_participations participation
+           ON participation.dive_event_id = event.id AND participation.diver_id = $2
+        WHERE event.id = $1 AND event.creator_id = $2`,
+      [eventId, diverId],
+    );
+    return row === undefined ? null : toSyncInstant(row.updated_at);
+  }
+
+  /**
+   * A dive of the diver as the sync pull serves it (instants read in SQL, at the microsecond),
+   * tombstones included: the server state of a rejected push (`current`). `null` when `eventId` is
+   * not one of the diver's dives; never another diver's rows (owner filters in SQL).
+   */
+  async readSyncedDiveIn(
+    manager: EntityManager,
+    diverId: DiverId,
+    eventId: string,
+  ): Promise<SyncedDive | null> {
+    const events = await pullPage(
+      manager
+        .createQueryBuilder(DiveEvent, 'event')
+        .where('event.id = :eventId AND event.creatorId = :diverId', { eventId, diverId }),
+      null,
+      1,
+    );
+    const participations = await this.pullParticipations(
+      manager,
+      manager
+        .createQueryBuilder(DiveParticipation, 'participation')
+        .where('participation.diveEventId = :eventId AND participation.diverId = :diverId', {
+          eventId,
+          diverId,
+        }),
+      null,
+      1,
+    );
+    const [event] = events.items;
+    const [participation] = participations.items;
+    return event === undefined || participation === undefined ? null : { event, participation };
   }
 
   /**
@@ -307,6 +356,16 @@ export class DivesService {
     const query = manager
       .createQueryBuilder(DiveParticipation, 'participation')
       .where('participation.diverId = :diverId', { diverId });
+    return this.pullParticipations(manager, query, cursor, limit);
+  }
+
+  /** A page of participations (the caller's query filters by the diver), with team and observations. */
+  private async pullParticipations(
+    manager: EntityManager,
+    query: SelectQueryBuilder<DiveParticipation>,
+    cursor: SyncCursor | null,
+    limit?: number,
+  ): Promise<PullPage<ParticipationWithBuddies>> {
     const page = await pullPage(query, cursor, limit);
     const participationIds = page.items.map((item) => item.value.id);
     const teams = await loadDiveTeams(manager, participationIds);

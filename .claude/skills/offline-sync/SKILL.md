@@ -5,11 +5,11 @@ description: Règles du protocole de synchronisation hors ligne d'E-Deep (push e
 
 # Synchronisation hors ligne
 
-Sources, dans l'ordre : `ARCHITECTURE.md` (vérité), puis `docs/plans/mobile-foundations.md`
-(§1.1 D54, D55 ; §1.2 D-39 à D-45 ; §2.1 contrats ; §2.2 routes ; §2.4 et §2.5 client ; §7
-scénarios) et `docs/plans/mobile-app.md` (D85, D-54). Un conflit entre ce skill et ces documents :
-s'arrêter et signaler. Les décisions D46 à D60 et D-39 à D-45 n'entrent au §10 et dans
-`docs/data-model/decisions.md` qu'au lot 4 (F4).
+Sources, dans l'ordre : `ARCHITECTURE.md` (vérité ; §10 D54, D55, D85), puis
+`docs/data-model/decisions.md` (D-39 à D-45, D-54), puis le détail des plans terminés ou en cours :
+`docs/plans/mobile-foundations.md` (§2.1 contrats ; §2.2 routes ; §2.4 et §2.5 client ; §3 lot 3,
+choix à l'implémentation ; §7 scénarios) et `docs/plans/mobile-app.md`. Un conflit entre ce skill
+et ces documents : s'arrêter et signaler.
 
 ## Invariants (ne jamais déroger)
 
@@ -37,19 +37,34 @@ s'arrêter et signaler. Les décisions D46 à D60 et D-39 à D-45 n'entrent au �
 
 - Enveloppe `{ protocolVersion, lastPulledAt, changes }`, 1 à 25 changements (`site`, `dive`,
   `dive-delete`), corps ≤ 100 kB (`JSON_BODY_LIMIT`). Version hors plage : `409 client-outdated`,
-  qui prime sur le 400. Horizon contrôlé **une fois par lot** (`409 full-sync-required`).
+  qui prime sur le 400. Horizon contrôlé **une fois par lot** (`409 full-sync-required`), à la µs
+  (`assertInstantWithinPurgeHorizon`) ; les `upsertIn` ne prennent plus de `lastPulledAt`.
+- Ordre des contrôles (`sync.controller.ts`) : `SyncThrottle.assertPushAllowed` (rafale de 10 puis
+  1 toutes les 6 s, par session), puis `SyncPushGate` (un push en cours par **plongeur**, toutes
+  sessions confondues : sinon `429 too-many-attempts`, `Retry-After: 1`, libéré dans un `finally`,
+  en mémoire), puis `parseSyncPushRequest` (`sync-push-request.ts`, lu à la main : version, puis
+  profondeur du corps, au plus `MAX_PUSH_BODY_DEPTH` = 16 niveaux, mesurée sans récursion, sinon
+  `400` `_body: too-deep` seul, puis enveloppe), puis le service. Corps typé `unknown` : jamais de
+  DTO global.
+- Contrat (`packages/shared/src/sync.ts`) : `SyncSiteWrite` = `SiteCreateRequest` + base ;
+  `SyncDiveWrite` sans `fromShareId` ni `linkedDiverId` (envoyés : `_unknown`). Codes propres :
+  `uuid-v7`, `sync-instant`, `too-few`, `too-deep`. Un `dive-delete` mal formé est un `invalid`, pas un 400.
 - **Une transaction par enregistrement**, dans l'ordre du tableau ; un résultat par enregistrement,
   même longueur et même ordre : `applied` (`updatedAt`), `rejected` (`conflict`, `stale-restore`,
   `merged`, avec `current`), `invalid` (`fieldErrors` préfixés par le chemin :
   `changes.1.record.participation.maxDepthM`), `failed` (code de `SyncRecordFailureCode`). Un
   enregistrement en échec n'empêche jamais les suivants.
-- Validation : enveloppe par DTO, puis chaque `record` par les DTO existants
-  (`DiveWriteRequestDto`, `SiteWriteRequestDto`). Plongée : `DiveWriteService.writeIn(manager,
+- Validation : enveloppe par `parseSyncPushRequest`, puis chaque `record` par ses DTO
+  (`SyncDiveWriteDto` dérivé de `DiveWriteContentDto`, `SyncSiteWriteDto`) avec
+  `VALIDATOR_OPTIONS` ; `_unknown` préfixé par le chemin de l'enregistrement. Une erreur hors
+  `DomainError` remonte en 500 (les enregistrements déjà traités restent, le rejeu est idempotent). Plongée : `DiveWriteService.writeIn(manager,
 diverId, request, mode)`, un seul chemin d'écriture avec le web.
-- **Conflit** (D-41) : base fournie et ligne serveur plus récente → `rejected: conflict` (plongée :
-  `max(event.updated_at, participation.updated_at)`). Base `null` sur une ligne existante : `applied`
-  si contenu identique (`isSameDiveWrite`, rejeu), sinon `conflict`. Écriture vivante sur une
-  tombstone plus récente que la base : `stale-restore` (`isStaleRestoreIn`).
+- **Conflit** (D-41), dans cet ordre, après le contrôle du propriétaire et sous les verrous : base
+  fournie et ligne serveur pas plus récente → écriture ; sinon (base plus ancienne ou `null`) une
+  tombstone donne `stale-restore` ; une ligne vivante au **contenu identique** (`isSameDiveWrite`,
+  `isSameSiteWrite`, plus le niveau courant de chaque binôme existant envoyé avec un `levelCode`, D-21) donne `applied` sans aucune écriture (rejeu d'une création, d'une
+  modification ou d'une restauration : le lot rejoué est idempotent) ; sinon `conflict` (plongée :
+  `max(event.updated_at, participation.updated_at)`).
 - **Propositions** (D85, D-54) : `writeIn` appelle `reconcileSharesIn` dans la transaction de
   l'enregistrement ; `dive-delete` passe par `tombstoneDiveIn` (comme `DELETE /api/dives/:id`).
   Un `rejected` ou `invalid` ne touche aucune proposition. Pas de `fromShareId`, pas de
@@ -94,12 +109,39 @@ diverId, request, mode)`, un seul chemin d'écriture avec le web.
   (vivants parents d'abord, tombstones enfants d'abord), `retainedStateAfter`, `pullAll` (rend
   `completed`, `full-sync-required` ou `client-outdated`), `createHttpSyncApi` avec la garde
   `isSyncPullResponse` ; faux `createMemoryLocalStore` dans `./testing`.
-- Outbox : une entrée par enregistrement (la dernière écriture locale remplace), avec sa
-  `baseUpdatedAt`. Chaque cycle fait **push puis pull** ; première connexion = pull complet.
+- Outbox (`outbox.ts`, port `LocalStore`) : une entrée par enregistrement (id du site ou de
+  l'événement, **comparé en minuscules**), la dernière écriture locale remplace la précédente et
+  garde la base de la première non poussée ; numéro `seq` monotone : un résultat n'agit que si le
+  `seq` envoyé est encore celui de l'entrée. Lots de 25 au plus et ~90 kB (UTF-8 compté à la main),
+  sites d'abord. Supprimer une création jamais poussée retire l'entrée.
+- **L'outbox prime sur le pull** : `applyPage` n'écrase pas une ligne tenue (bloquée ou non).
+- Participation : son id est tiré par le serveur ; écrire la participation servie d'un événement
+  (`upsertServedParticipation`) retire d'abord toute autre participation locale de cet événement.
+- Le `current` d'un `rejected` est recoupé avec le changement envoyé (genre, id, `eventId` d'une
+  participation vivante) ; sinon rien du lot n'est appliqué (erreur de contrat).
+- Résultats (`push.ts`) : `applied` estampille l'`updatedAt` local ; `conflict`/`stale-restore`
+  appliquent `current` et gardent la version locale en brouillon de conflit ; `merged` redirige
+  les plongées **locales** vers la cible (`repointEvents`) et abandonne l'édition du site ; l'outbox
+  n'est jamais réécrite sur une fusion (le serveur redirige, RG-36) ; `invalid`/`failed` (et
+  `too-large`) **bloquent** l'entrée jusqu'à une nouvelle écriture ou un abandon.
+- Copie serveur (`serverCopy.ts`) : chaque entrée garde la version serveur de l'enregistrement
+  (capturée à la première écriture locale, que l'app enregistre **avant** d'écrire ses lignes, dans
+  la même transaction ; mise à jour par `applyPage` quand il saute une ligne tenue) ; `null` pour
+  une création, `unknown` après un `applied` sur une entrée réécrite. L'abandon
+  (`abandonLocalWrite`) restaure la copie, supprime les lignes d'une création, ou, copie inconnue,
+  remet l'état retenu à zéro (resynchronisation complète au cycle suivant).
+- Suppression d'une création déjà envoyée (`sent`) : l'entrée garde la création avec
+  `deleteAfterCreation` ; le résultat de la création donne la base du `dive-delete` qui suit.
+- `syncCycle` (`sync.ts`) : première connexion = resynchronisation complète, rien poussé avant ;
+  puis **push puis pull** ; issues `completed`, `client-outdated`, `unauthenticated`,
+  `consent-required`, `onboarding-required`, `throttled` ; un second `full-sync-required` dans un
+  cycle lève une erreur.
 - Une transaction locale par page ; `nextCursor` et `serverTime` retenus à la dernière page
   seulement (`hasMore: false`).
-- `full-sync-required` : pull complet sans curseur, lignes locales absentes supprimées sauf celles
-  de l'outbox, puis rebase (§2.4). Conflit : version serveur appliquée, version locale gardée en
+- `full-sync-required` (`rebase.ts`, push ou pull) : pull complet sans curseur, puis en une
+  transaction : rebase (une entrée à base non nulle dont la ligne n'est plus servie est abandonnée
+  et signalée ; une création est gardée ; une tombstone servie garde l'entrée), suppression des
+  lignes absentes non tenues par l'outbox, état retenu. Conflit : version serveur appliquée, version locale gardée en
   brouillon de conflit. 401 et 403 : §2.5.
 - Tests en Vitest sur le faux `LocalStore` en mémoire du paquet (`environment: 'node'`).
 
@@ -108,14 +150,16 @@ diverId, request, mode)`, un seul chemin d'écriture avec le web.
 - Unitaires : curseur (encodage, validation), budget par page, préfixage des `fieldErrors`, règle
   de conflit, `SyncInstant`, protocole client.
 - e2e sans base : enveloppe (26 changements → 400, > 100 kB → 413, non JSON → 415), audiences
-  (cookie web sur `/api/sync/*` → 401), `no-store`, 429 par session. Toute route ajoutée entre dans
+  (cookie web sur `/api/sync/*` → 401), `no-store`, 429 par session et 429 d’un second push concurrent du plongeur, corps trop profond → 400. Toute route ajoutée entre dans
   `ROUTE_AUDIENCES` (`apps/api/test/support/route-audiences.ts`) et dans la matrice
   d'autorisation.
 - `test:db` : scénarios 1 à 11 du plan fondations §7.2, matrice §7.1 (A ne lit ni n'écrit rien de
   B), rapprochement des propositions par le push. Les suites qui démarrent une app appellent
   `resetDatabaseBeforeBoot()`. Comparer les instants à la µs (`Fixtures.updatedAt`).
 - Piège : renvoyer par `upsertIn` une ligne déjà supprimée, comme supprimée, avance son
-  `updated_at` (le trigger, l'upsert réécrit la ligne) ; aucun chemin du push ne doit le faire
-  (`dive-delete` passe par `tombstoneDiveIn`). Un test du lot 3c le vérifie (`ARCHITECTURE.md` §11).
+  `updated_at` (le trigger, l'upsert réécrit la ligne) ; aucun chemin du push ne le fait
+  (`dive-delete` passe par `tombstoneDiveIn` ; `updateBuddyLevel` n'écrit plus un contact supprimé,
+  son niveau est écrit après sa restauration). Test dans `sync-push.db-spec.ts` ; ne pas le
+  réintroduire (`ARCHITECTURE.md` §11).
 - Piège : une écriture de test construite en recopiant une entité (`{ ...site }`) échappe au
   contrôle des propriétés en trop de TypeScript ; construire les écritures champ par champ.

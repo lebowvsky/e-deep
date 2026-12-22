@@ -2,7 +2,6 @@ import { FullSyncRequiredError } from '../errors/domain-errors';
 import { toSyncInstant } from './sync-instant';
 import {
   assertInstantWithinPurgeHorizon,
-  assertWithinPurgeHorizon,
   isStaleRestore,
   purgeHorizonStart,
   tombstoneToWrite,
@@ -14,16 +13,6 @@ const DAY = 86_400_000;
 describe('purge horizon', () => {
   it('starts horizonDays before now', () => {
     expect(purgeHorizonStart(NOW, 90)).toEqual(new Date(NOW.getTime() - 90 * DAY));
-  });
-
-  it('accepts a last pull within the horizon, boundary included', () => {
-    expect(() => assertWithinPurgeHorizon(new Date(NOW.getTime() - DAY), NOW, 90)).not.toThrow();
-    expect(() => assertWithinPurgeHorizon(purgeHorizonStart(NOW, 90), NOW, 90)).not.toThrow();
-  });
-
-  it('requires a full sync when the last pull is older than the horizon', () => {
-    const lastPulledAt = new Date(purgeHorizonStart(NOW, 90).getTime() - 1);
-    expect(() => assertWithinPurgeHorizon(lastPulledAt, NOW, 90)).toThrow(FullSyncRequiredError);
   });
 });
 

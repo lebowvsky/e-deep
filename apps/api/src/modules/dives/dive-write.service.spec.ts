@@ -1,4 +1,9 @@
-import type { DiveWriteBuddy, DiveWriteRequest, DiveWriteResponse } from '@e-deep/shared';
+import type {
+  DiveWriteBuddy,
+  DiveWriteRequest,
+  DiveWriteResponse,
+  SyncDiveWrite,
+} from '@e-deep/shared';
 import { NotFoundException } from '@nestjs/common';
 import type { DataSource, EntityManager } from 'typeorm';
 import { asDiverId } from '../../common/auth/diver-id';
@@ -23,6 +28,9 @@ const BUDDY_ID = '01900000-0000-7000-8000-0000000000b1';
 const MERGED_SITE_ID = '01900000-0000-7000-8000-0000000000c1';
 const TARGET_SITE_ID = '01900000-0000-7000-8000-0000000000c2';
 const N3_ID = 'level-n3';
+const N2_ID = 'level-n2';
+/** Code of each fake level id (agency FFESSM). */
+const LEVEL_CODES: Readonly<Record<string, string | null>> = { [N3_ID]: 'N3', [N2_ID]: 'N2' };
 const SAVED: DiveWriteResponse = { id: 'dive', number: 12, updatedAt: '2026-11-18T10:00:00.000Z' };
 
 /** What the fake `uuidv7()` draws (D-45). */
@@ -49,10 +57,24 @@ function setup(lookup: DiveLookup, rows: StoredRows = {}) {
     }
     throw new Error('Unexpected entity');
   };
+  /** The current level of the diver's contacts, as `hasBuddyLevelsIn` reads it. */
+  const buddyLevels = ([ownerId, ids]: unknown[]): unknown[] =>
+    (rows.buddies ?? [])
+      .filter((row) => row.ownerId === ownerId && (ids as string[]).includes(row.id ?? ''))
+      .map(({ id, certificationLevelId }) => {
+        const code = LEVEL_CODES[certificationLevelId ?? ''] ?? null;
+        return { id, agency: code === null ? null : 'FFESSM', code };
+      });
   const manager = {
-    // The only raw read of the service: the id drawn by PostgreSQL.
-    query: jest.fn((sql: string) =>
-      Promise.resolve(sql.includes('uuidv7()') ? [{ id: DRAWN_V7 }] : []),
+    // The raw reads of the service: the id drawn by PostgreSQL, the contacts' current levels.
+    query: jest.fn((sql: string, parameters: unknown[] = []) =>
+      Promise.resolve(
+        sql.includes('uuidv7()')
+          ? [{ id: DRAWN_V7 }]
+          : sql.includes('certification_levels')
+            ? buddyLevels(parameters)
+            : [],
+      ),
     ),
     findOneBy: jest.fn((entity: unknown, where: Record<string, unknown>) =>
       Promise.resolve(findBy(entity, where)),
@@ -60,6 +82,9 @@ function setup(lookup: DiveLookup, rows: StoredRows = {}) {
     findOne: jest.fn(
       (entity: unknown, { where, lock }: { where: Record<string, unknown>; lock?: unknown }) =>
         Promise.resolve(findBy(entity, where, lock !== undefined)),
+    ),
+    existsBy: jest.fn((entity: unknown, where: Record<string, unknown>) =>
+      Promise.resolve(findBy(entity, where) !== null),
     ),
   };
   const dataSource = {
@@ -70,6 +95,8 @@ function setup(lookup: DiveLookup, rows: StoredRows = {}) {
     findDiveForWriteIn: jest.fn().mockResolvedValue(lookup),
     upsertDiveIn: jest.fn().mockResolvedValue({ status: 'applied' }),
     deleteDive: jest.fn().mockResolvedValue(true),
+    readDiveUpdatedAtIn: jest.fn().mockResolvedValue(null),
+    readSyncedDiveIn: jest.fn().mockResolvedValue(null),
   };
   const sites = { upsertIn: jest.fn().mockResolvedValue({ status: 'applied' }) };
   const buddies = { upsertIn: jest.fn().mockResolvedValue({ status: 'applied' }) };
@@ -85,7 +112,7 @@ function setup(lookup: DiveLookup, rows: StoredRows = {}) {
 }
 
 function writtenDive(dives: { upsertDiveIn: jest.Mock }): DiveWrite {
-  const [call] = dives.upsertDiveIn.mock.calls as [EntityManager, string, DiveWrite, Date][];
+  const [call] = dives.upsertDiveIn.mock.calls as [EntityManager, string, DiveWrite][];
   if (call === undefined) {
     throw new Error('No dive written');
   }
@@ -127,41 +154,31 @@ describe('DiveWriteService', () => {
       const creation = await service.create(DIVER_ID, request);
 
       expect(creation).toEqual({ outcome: 'created', saved: SAVED });
-      expect(sites.upsertIn).toHaveBeenCalledWith(
-        expect.anything(),
-        DIVER_ID,
-        {
-          id: request.site.id,
-          name: 'Tombant des Américains',
-          locality: null,
-          region: null,
-          area: null,
-          latitude: null,
-          longitude: null,
-          type: null,
-          depthMinM: null,
-          depthMaxM: null,
-          accessNotes: null,
-          createdVia: 'quick',
-          baseUpdatedAt: null,
-          deleted: false,
-        },
-        expect.any(Date),
-      );
-      expect(buddies.upsertIn).toHaveBeenCalledWith(
-        expect.anything(),
-        DIVER_ID,
-        {
-          id: BUDDY_ID,
-          firstName: 'Lucas',
-          lastName: 'Bernard',
-          linkedDiverId: null,
-          certificationLevelId: N3_ID,
-          baseUpdatedAt: null,
-          deleted: false,
-        },
-        expect.any(Date),
-      );
+      expect(sites.upsertIn).toHaveBeenCalledWith(expect.anything(), DIVER_ID, {
+        id: request.site.id,
+        name: 'Tombant des Américains',
+        locality: null,
+        region: null,
+        area: null,
+        latitude: null,
+        longitude: null,
+        type: null,
+        depthMinM: null,
+        depthMaxM: null,
+        accessNotes: null,
+        createdVia: 'quick',
+        baseUpdatedAt: null,
+        deleted: false,
+      });
+      expect(buddies.upsertIn).toHaveBeenCalledWith(expect.anything(), DIVER_ID, {
+        id: BUDDY_ID,
+        firstName: 'Lucas',
+        lastName: 'Bernard',
+        linkedDiverId: null,
+        certificationLevelId: N3_ID,
+        baseUpdatedAt: null,
+        deleted: false,
+      });
       const write = writtenDive(dives);
       expect(write.event.id).toBe(request.event.id);
       // Drawn by PostgreSQL in v7, within the transaction (D-45).
@@ -255,6 +272,63 @@ describe('DiveWriteService', () => {
       expect(sites.upsertIn).not.toHaveBeenCalled();
       expect(buddies.upsertIn).not.toHaveBeenCalled();
       expect(dives.upsertDiveIn).not.toHaveBeenCalled();
+    });
+
+    describe('a replayed creation and the level of an existing buddy (D-21)', () => {
+      const contact = (certificationLevelId: string | null): Partial<Buddy> => ({
+        id: BUDDY_ID,
+        ownerId: DIVER_ID,
+        certificationLevelId,
+      });
+
+      it('the level already the contact’s: replayed, nothing written', async () => {
+        const request = diveWriteRequest({ buddies: [buddy({ levelCode: 'N3' })] });
+        const { service, manager, buddies, dives } = setup(
+          { status: 'own', dive: stored(request) },
+          { buddies: [contact(N3_ID)] },
+        );
+
+        expect((await service.create(DIVER_ID, request)).outcome).toBe('replayed');
+        expect(manager.query).toHaveBeenCalledWith(expect.stringContaining('owner_id = $1'), [
+          DIVER_ID,
+          [BUDDY_ID],
+        ]);
+        expect(buddies.upsertIn).not.toHaveBeenCalled();
+        expect(dives.upsertDiveIn).not.toHaveBeenCalled();
+      });
+
+      it.each<[string, Partial<Buddy>[], string]>([
+        ['another level', [contact(N2_ID)], 'N3'],
+        ['no level', [contact(null)], 'N3'],
+        ['an unknown code', [contact(N3_ID)], 'X9'],
+        ["another diver's contact", [{ ...contact(N3_ID), ownerId: OTHER_DIVER_ID }], 'N3'],
+      ])('%s: identifier-conflict, nothing written', async (_case, contacts, levelCode) => {
+        const request = diveWriteRequest({ buddies: [buddy({ levelCode })] });
+        const { service, buddies, dives } = setup(
+          { status: 'own', dive: stored(request) },
+          { buddies: contacts },
+        );
+
+        await expect(service.create(DIVER_ID, request)).rejects.toThrow(IdentifierConflictError);
+        expect(buddies.upsertIn).not.toHaveBeenCalled();
+        expect(dives.upsertDiveIn).not.toHaveBeenCalled();
+      });
+
+      it('a buddy sent as new is left out (its creation never rewrites it), and no level is read without a code', async () => {
+        const request = diveWriteRequest({
+          buddies: [buddy({ isNew: true, levelCode: 'N3' })],
+        });
+        const { service, manager } = setup(
+          { status: 'own', dive: stored(request) },
+          { buddies: [contact(N2_ID)] },
+        );
+
+        expect((await service.create(DIVER_ID, request)).outcome).toBe('replayed');
+        expect(manager.query).not.toHaveBeenCalledWith(
+          expect.stringContaining('certification_levels'),
+          expect.anything(),
+        );
+      });
     });
 
     it('writes a dive on a merged site to its target (RG-36), without recreating the site', async () => {
@@ -391,20 +465,15 @@ describe('DiveWriteService', () => {
         await run();
 
         expect(lockedReads(manager)).toHaveLength(1);
-        expect(buddies.upsertIn).toHaveBeenCalledWith(
-          expect.anything(),
-          DIVER_ID,
-          {
-            id: BUDDY_ID,
-            firstName: 'Luc',
-            lastName: 'Bernard',
-            certificationLevelId: N3_ID,
-            // No base: the write copies the row's own deleted state, never a stale restore (D-41).
-            baseUpdatedAt: null,
-            deleted: false,
-          },
-          expect.any(Date),
-        );
+        expect(buddies.upsertIn).toHaveBeenCalledWith(expect.anything(), DIVER_ID, {
+          id: BUDDY_ID,
+          firstName: 'Luc',
+          lastName: 'Bernard',
+          certificationLevelId: N3_ID,
+          // No base: the write copies the row's own deleted state, never a stale restore (D-41).
+          baseUpdatedAt: null,
+          deleted: false,
+        });
       });
 
       it('neither locks nor writes when the level is unchanged or not given', async () => {
@@ -431,9 +500,337 @@ describe('DiveWriteService', () => {
         expect(buddies.upsertIn).not.toHaveBeenCalled();
       });
 
+      it('never rewrites a deleted contact: its level is written once, live, after the dive restored it', async () => {
+        const deleted = { ...contact, deletedAt: new Date('2026-07-03T00:00:00.000Z') };
+        const rows: StoredRows = { buddies: [deleted], lockedBuddies: [deleted] };
+        const request = diveWriteRequest({ buddies: [buddy({ levelCode: 'N3' })] });
+        const { service, dives, buddies } = setup({ status: 'own', dive: stored(request) }, rows);
+        // `restoreParents` (within `upsertDiveIn`) restores the contact of the live dive.
+        dives.upsertDiveIn.mockImplementation(() => {
+          rows.buddies = [contact];
+          rows.lockedBuddies = [contact];
+          return Promise.resolve({ status: 'applied' });
+        });
+
+        await service.replace(DIVER_ID, request.event.id, request);
+
+        expect(buddies.upsertIn).toHaveBeenCalledTimes(1);
+        expect(buddies.upsertIn).toHaveBeenCalledWith(expect.anything(), DIVER_ID, {
+          id: BUDDY_ID,
+          firstName: 'Lucas',
+          lastName: 'Bernard',
+          certificationLevelId: N3_ID,
+          baseUpdatedAt: null,
+          deleted: false,
+        });
+        const [upsertDiveOrder] = dives.upsertDiveIn.mock.invocationCallOrder;
+        const [upsertBuddyOrder] = buddies.upsertIn.mock.invocationCallOrder;
+        expect(upsertBuddyOrder).toBeGreaterThan(upsertDiveOrder ?? Infinity);
+      });
+
       it("refuses another diver's buddy or an unknown level", async () => {
         await expect(replaceWith('N3', []).run()).rejects.toThrow(InvalidReferenceError);
         await expect(replaceWith('X9').run()).rejects.toThrow(InvalidReferenceError);
+      });
+    });
+  });
+
+  describe('writeIn, sync mode (D-41, D-12 a, D-45 amended)', () => {
+    /** `max(event.updated_at, participation.updated_at)` of the stored dive, at the microsecond. */
+    const SERVER = '2026-12-18T10:00:00.000002Z';
+    const ONE_MICRO_BEFORE = '2026-12-18T10:00:00.000001Z';
+    const ONE_MICRO_AFTER = '2026-12-18T10:00:00.000003Z';
+    const WRITTEN = '2026-12-18T10:00:05.000000Z';
+    const V7 = (suffix: string) => `01900000-0000-7000-8000-0000000000${suffix}`;
+    const V4 = (suffix: string) => `0f8fad5b-d9cb-469f-a165-7086772895${suffix}`;
+
+    /** The request as the push sends it: no `fromShareId`, no `linkedDiverId`, a sync base. */
+    function syncWrite(request: DiveWriteRequest, baseUpdatedAt: string | null): SyncDiveWrite {
+      const { event, participation, observations, site, buddies } = request;
+      return {
+        event,
+        participation,
+        observations,
+        site,
+        buddies: buddies.map(({ id, firstName, lastName, levelCode, isNew }) => ({
+          id,
+          firstName,
+          lastName,
+          levelCode,
+          isNew,
+        })),
+        baseUpdatedAt,
+      };
+    }
+
+    /** A stored dive of the diver (live unless `deletedAt`), its instant `SERVER`. */
+    function syncSetup(request: DiveWriteRequest, deletedAt: Date | null = null) {
+      const doubles = setup({ status: 'own', dive: stored(request, deletedAt) });
+      doubles.dives.readDiveUpdatedAtIn
+        .mockResolvedValueOnce(SERVER)
+        .mockResolvedValueOnce(WRITTEN);
+      doubles.dives.readSyncedDiveIn.mockResolvedValue({ current: 'dive' });
+      return doubles;
+    }
+
+    function expectNothingWritten(doubles: ReturnType<typeof setup>): void {
+      expect(doubles.sites.upsertIn).not.toHaveBeenCalled();
+      expect(doubles.buddies.upsertIn).not.toHaveBeenCalled();
+      expect(doubles.dives.upsertDiveIn).not.toHaveBeenCalled();
+    }
+
+    const sync = (doubles: ReturnType<typeof setup>, write: SyncDiveWrite) =>
+      doubles.service.writeIn(doubles.manager as unknown as EntityManager, DIVER_ID, write, 'sync');
+
+    it.each([
+      ['equal to the server instant', SERVER],
+      ['later than it', ONE_MICRO_AFTER],
+    ])('a live dive and a base %s: written, with the base on both rows', async (_case, base) => {
+      const request = diveWriteRequest({ participation: { durationMin: 40 } });
+      const doubles = syncSetup(diveWriteRequest({ event: request.event }));
+
+      expect(await sync(doubles, syncWrite(request, base))).toEqual({
+        status: 'applied',
+        updatedAt: WRITTEN,
+      });
+      const write = writtenDive(doubles.dives);
+      expect(write.participation).toMatchObject({ id: 'participation-1', durationMin: 40 });
+      expect(write.event.baseUpdatedAt).toBe(base);
+      expect(write.participation.baseUpdatedAt).toBe(base);
+    });
+
+    it('a live dive changed since the base (1 µs), another content: rejected conflict with the server state, nothing written', async () => {
+      const request = diveWriteRequest({ participation: { notes: 'mine' } });
+      const doubles = syncSetup(diveWriteRequest({ participation: { notes: 'theirs' } }));
+
+      expect(await sync(doubles, syncWrite(request, ONE_MICRO_BEFORE))).toEqual({
+        status: 'rejected',
+        reason: 'conflict',
+        current: { current: 'dive' },
+      });
+      expect(doubles.dives.readSyncedDiveIn).toHaveBeenCalledWith(
+        doubles.manager,
+        DIVER_ID,
+        request.event.id,
+      );
+      expectNothingWritten(doubles);
+    });
+
+    it('a live dive changed since the base, the same content: a replayed update, applied with the server instant, nothing written', async () => {
+      const request = diveWriteRequest({
+        participation: { durationMin: 40 },
+        site: { isNew: true },
+        buddies: [buddy({ isNew: true })],
+      });
+      const doubles = syncSetup(request);
+
+      expect(await sync(doubles, syncWrite(request, ONE_MICRO_BEFORE))).toEqual({
+        status: 'applied',
+        updatedAt: SERVER,
+      });
+      expectNothingWritten(doubles);
+      expect(doubles.dives.readSyncedDiveIn).not.toHaveBeenCalled();
+    });
+
+    it('a live dive and no base: the same content is a replay, nothing written', async () => {
+      const request = diveWriteRequest({
+        site: { isNew: true },
+        buddies: [buddy({ isNew: true })],
+      });
+      const doubles = syncSetup(request);
+
+      expect(await sync(doubles, syncWrite(request, null))).toEqual({
+        status: 'applied',
+        updatedAt: SERVER,
+      });
+      expectNothingWritten(doubles);
+    });
+
+    describe('a buddy level as the only difference (D-21)', () => {
+      const withLevel = (request: DiveWriteRequest) => ({
+        ...request,
+        buddies: [buddy({ levelCode: 'N3' })],
+      });
+
+      function levelSetup(certificationLevelId: string) {
+        const request = diveWriteRequest({ buddies: [buddy()] });
+        const doubles = setup(
+          { status: 'own', dive: stored(request) },
+          { buddies: [{ id: BUDDY_ID, ownerId: DIVER_ID, certificationLevelId, deletedAt: null }] },
+        );
+        doubles.dives.readDiveUpdatedAtIn
+          .mockResolvedValueOnce(SERVER)
+          .mockResolvedValueOnce(WRITTEN);
+        doubles.dives.readSyncedDiveIn.mockResolvedValue({ current: 'dive' });
+        return { request: withLevel(request), doubles };
+      }
+
+      it.each([
+        ['no base', null],
+        ['an older base', ONE_MICRO_BEFORE],
+      ])('the level already the contact’s, %s: a replay, nothing written', async (_case, base) => {
+        const { request, doubles } = levelSetup(N3_ID);
+
+        expect(await sync(doubles, syncWrite(request, base))).toEqual({
+          status: 'applied',
+          updatedAt: SERVER,
+        });
+        expectNothingWritten(doubles);
+      });
+
+      it.each([
+        ['no base', null],
+        ['an older base', ONE_MICRO_BEFORE],
+      ])('another level, %s: a conflict, nothing written', async (_case, base) => {
+        const { request, doubles } = levelSetup(N2_ID);
+
+        expect(await sync(doubles, syncWrite(request, base))).toEqual({
+          status: 'rejected',
+          reason: 'conflict',
+          current: { current: 'dive' },
+        });
+        expectNothingWritten(doubles);
+      });
+
+      it('another level and an up-to-date base: written, the contact getting the level', async () => {
+        const { request, doubles } = levelSetup(N2_ID);
+
+        expect(await sync(doubles, syncWrite(request, SERVER))).toEqual({
+          status: 'applied',
+          updatedAt: WRITTEN,
+        });
+        expect(doubles.buddies.upsertIn).toHaveBeenCalledWith(
+          expect.anything(),
+          DIVER_ID,
+          expect.objectContaining({ id: BUDDY_ID, certificationLevelId: N3_ID }),
+        );
+        expect(doubles.manager.query).not.toHaveBeenCalledWith(
+          expect.stringContaining('certification_levels'),
+          expect.anything(),
+        );
+      });
+    });
+
+    it('a live dive and no base: another content is a conflict', async () => {
+      const request = diveWriteRequest();
+      const doubles = syncSetup(request);
+      const other = { ...request, participation: { ...request.participation, notes: 'other' } };
+
+      expect(await sync(doubles, syncWrite(other, null))).toMatchObject({
+        status: 'rejected',
+        reason: 'conflict',
+      });
+      expectNothingWritten(doubles);
+    });
+
+    it.each([
+      ['no base', null],
+      ['a base older than the deletion', ONE_MICRO_BEFORE],
+    ])(
+      'a deleted dive and %s, its content identical: rejected stale-restore (a tombstone is never a replay), nothing written',
+      async (_case, base) => {
+        const request = diveWriteRequest({ site: { isNew: true } });
+        const doubles = syncSetup(request, new Date('2026-12-18T10:00:00.000Z'));
+
+        expect(await sync(doubles, syncWrite(request, base))).toEqual({
+          status: 'rejected',
+          reason: 'stale-restore',
+          current: { current: 'dive' },
+        });
+        expectNothingWritten(doubles);
+      },
+    );
+
+    it('a deleted dive and a base that saw the deletion: restored, its base on both rows', async () => {
+      const request = diveWriteRequest();
+      const doubles = syncSetup(request, new Date('2026-12-18T10:00:00.000Z'));
+
+      expect(await sync(doubles, syncWrite(request, SERVER))).toEqual({
+        status: 'applied',
+        updatedAt: WRITTEN,
+      });
+      expect(writtenDive(doubles.dives).event).toMatchObject({
+        baseUpdatedAt: SERVER,
+        deleted: false,
+      });
+    });
+
+    it("another diver's event: identifier-conflict, nothing written", async () => {
+      const doubles = setup({ status: 'foreign' });
+
+      await expect(sync(doubles, syncWrite(diveWriteRequest(), null))).rejects.toThrow(
+        IdentifierConflictError,
+      );
+      expectNothingWritten(doubles);
+    });
+
+    describe('a creation', () => {
+      function creation(eventId: string, siteId: string, buddyId: string): DiveWriteRequest {
+        return diveWriteRequest({
+          event: { id: eventId, siteId },
+          site: { id: siteId, isNew: true },
+          buddies: [buddy({ id: buddyId, isNew: true })],
+        });
+      }
+
+      it('UUIDv7 ids: written, the new buddy never linked (D85)', async () => {
+        const doubles = setup({ status: 'absent' });
+        doubles.dives.readDiveUpdatedAtIn.mockResolvedValue(WRITTEN);
+        const request = creation(V7('e1'), V7('a1'), V7('b1'));
+        const write = syncWrite(request, null);
+        // A link the DTO refuses, should it reach the service all the same.
+        const linked = {
+          ...write,
+          buddies: write.buddies.map((member) => ({ ...member, linkedDiverId: OTHER_DIVER_ID })),
+        };
+
+        expect(await sync(doubles, linked)).toEqual({ status: 'applied', updatedAt: WRITTEN });
+        expect(doubles.buddies.upsertIn).toHaveBeenCalledWith(
+          expect.anything(),
+          DIVER_ID,
+          expect.objectContaining({ id: V7('b1'), linkedDiverId: null }),
+        );
+        expect(writtenDive(doubles.dives).event.baseUpdatedAt).toBeNull();
+      });
+
+      it('ids the client creates that are not UUIDv7: invalid, keyed by their path, nothing written', async () => {
+        const doubles = setup({ status: 'absent' });
+
+        expect(
+          await sync(doubles, syncWrite(creation(V4('e1'), V4('a1'), V4('b1')), null)),
+        ).toEqual({
+          status: 'invalid',
+          fieldErrors: {
+            'event.id': ['uuid-v7'],
+            'site.id': ['uuid-v7'],
+            'buddies.0.id': ['uuid-v7'],
+          },
+        });
+        expectNothingWritten(doubles);
+      });
+
+      it('a site or a buddy the server already knows keeps its version', async () => {
+        const doubles = setup(
+          { status: 'absent' },
+          {
+            sites: [{ id: V4('a1'), ownerId: DIVER_ID, mergedIntoId: null }],
+            buddies: [{ id: V4('b1'), ownerId: DIVER_ID }],
+          },
+        );
+        doubles.dives.readDiveUpdatedAtIn.mockResolvedValue(WRITTEN);
+
+        expect(
+          await sync(doubles, syncWrite(creation(V7('e1'), V4('a1'), V4('b1')), null)),
+        ).toEqual({ status: 'applied', updatedAt: WRITTEN });
+      });
+
+      it('an update keeps the version of the event id', async () => {
+        const request = diveWriteRequest({ event: { id: V4('e1') } });
+        const doubles = syncSetup(request);
+
+        expect(await sync(doubles, syncWrite(request, SERVER))).toMatchObject({
+          status: 'applied',
+        });
       });
     });
   });

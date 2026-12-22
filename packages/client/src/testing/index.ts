@@ -14,3 +14,4 @@ export {
   type MemoryLocalState,
   type MemoryLocalStore,
 } from './sync/memoryLocalStore';
+export { scriptedSyncApi, type ScriptedStep, type ScriptedSyncApi } from './sync/scriptedSyncApi';

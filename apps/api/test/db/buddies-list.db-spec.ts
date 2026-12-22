@@ -1,6 +1,6 @@
 import type { DataSource } from 'typeorm';
 import { BuddiesService } from '../../src/modules/buddies/buddies.service';
-import { Fixtures, SYNC_SETTINGS_90_DAYS } from './support/fixtures';
+import { Fixtures } from './support/fixtures';
 import { createTestDataSource, resetDatabase } from './support/test-database';
 
 // `GET /api/buddies` (D83) on the `_test` database: the live contacts of a diver with the number of
@@ -14,7 +14,7 @@ describe('buddies list (db)', () => {
   beforeAll(async () => {
     dataSource = await createTestDataSource().initialize();
     fixtures = new Fixtures(dataSource);
-    buddies = new BuddiesService(dataSource, SYNC_SETTINGS_90_DAYS);
+    buddies = new BuddiesService(dataSource);
   });
 
   afterAll(async () => {

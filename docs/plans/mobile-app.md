@@ -1,6 +1,6 @@
 # Plan : app mobile, des fondations à la publication sur les stores
 
-Statut : **validé le 2026-12-12, en cours** (F1 et F2 terminées ; F3 et M0 en parallèle).
+Statut : **validé le 2026-12-12, en cours** (fondations F1 à F4 terminées le 2026-12-22 ; M0 en cours).
 Feuille de route et phases validées ; décisions validées : **D89 et D90**, **D85 et D-54**
 (2026-12-15, au début de F3), **D87 et D88** (2026-12-15, M0). D86 reste **proposée** (à trancher
 avant la phase D). Ce plan reprend le plan fondations
@@ -271,7 +271,9 @@ Règles communes à toutes les phases :
   - 3b : ids de niveau au lieu de `levelCode`, `mergedIntoId` sur la tombstone d'un site fusionné,
     `v` obligatoire, `SyncSettingsModule` (détail : plan fondations, lot 3b) ;
   - 3c : `writeIn` appelle `reconcileSharesIn` (D85, D-54) ; tests `dive-shares.db-spec.ts` étendus
-    au push (création, mise à jour, `dive-delete`, conflit sans effet).
+    au push (création, mise à jour, `dive-delete`, conflit sans effet) ; `fromShareId` et `linkedDiverId`
+    absents du contrat de push ; outbox prioritaire sur le pull, entrées `invalid`/`failed`
+    bloquées, horizon contrôlé une fois par lot (détail : plan fondations, lot 3c).
 - **Périmètre** : `apps/api/src/modules/{sync,dives,dive-sites,buddies,dive-shares}/**`,
   `apps/api/src/cli/` (purge), `packages/shared/src/sync.ts`, `packages/client/src/sync/**`.
 - **Agents** : `Backend NestJS Expert` pour l'API ; `general-purpose` avec `developing-typescript`
@@ -339,6 +341,11 @@ Règles communes à toutes les phases :
   `docs/data-model/decisions.md`, sections listées au lot 4 du plan fondations.
 - **Prérequis** : F3 et M0. **Agent** : agent principal. Critère : chaque conflit du plan fondations
   §1.3 tranché ou reporté ; le plan fondations passe au statut « terminé ».
+- **Fait le 2026-12-22**, avant la fin du M0 (connexion Bearer, base SQLCipher et SecureStore) : les décisions qui
+  encadrent le code de l'app (D56 à D58, D60) étaient déjà au §10 (D90), et la fin du M0 n'en prend
+  aucune nouvelle. Reportés au §10 : D46 à D55, D59 et D85, avec les amendements de D13, D22, D25,
+  D33, D34, D37 et D42 ; dans `docs/data-model/decisions.md` : D-39 à D-45 et D-54, questions 19 et
+  20 fermées. Conflit 9 (CARTO) reporté au §11, conflit 12 soldé au M0.
 
 ### M1 🔒 : carnet et détail en lecture hors ligne
 

@@ -16,19 +16,9 @@ export function purgeHorizonStart(now: Date, horizonDays: number): Date {
 
 /**
  * D-12 d: a client whose last successful pull predates the purge horizon may push records that were
- * purged meanwhile (an upsert of an unknown id is a creation): it must fully resync first.
- *
- * @throws {FullSyncRequiredError}
- */
-export function assertWithinPurgeHorizon(lastPulledAt: Date, now: Date, horizonDays: number): void {
-  if (lastPulledAt.getTime() < purgeHorizonStart(now, horizonDays).getTime()) {
-    throw new FullSyncRequiredError();
-  }
-}
-
-/**
- * D-12 d at the microsecond, for the instants of the protocol (`SyncInstant`): the `issuedAt` of a
- * pull cursor, the `lastPulledAt` of a push. The horizon is the one of the purge
+ * purged meanwhile (an upsert of an unknown id is a creation): it must fully resync first. At the
+ * microsecond, for the instants of the protocol (`SyncInstant`): the `issuedAt` of a pull cursor,
+ * the `lastPulledAt` of a push (checked once per batch, D-39). The horizon is the one of the purge
  * (`purgeHorizonStart`, at the millisecond of `serverTime`); an instant on it is still within.
  *
  * @throws {FullSyncRequiredError} when `instant` is earlier than the horizon.
