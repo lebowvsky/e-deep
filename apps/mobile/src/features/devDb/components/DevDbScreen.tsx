@@ -59,6 +59,7 @@ function Details({ state }: { state: DevDatabaseState }) {
       return (
         <>
           <Row label="Version SQLCipher" value={state.cipherVersion} />
+          <Row label="Base locale" value={state.storeWorks ? 'Fonctionne' : 'En échec'} />
           <Row label="Dossier de la base" value={state.directory} />
           <Row
             label="Exclu de la sauvegarde iCloud"

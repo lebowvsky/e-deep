@@ -15,3 +15,21 @@ export {
   type MemoryLocalStore,
 } from './sync/memoryLocalStore';
 export { scriptedSyncApi, type ScriptedStep, type ScriptedSyncApi } from './sync/scriptedSyncApi';
+export {
+  diveChange,
+  diveDeleteChange,
+  outboxEntry,
+  siteChange,
+  siteTombstone,
+  syncBuddy,
+  syncEvent,
+  syncLevel,
+  syncPage,
+  syncParticipation,
+  syncPushAnswer,
+  syncSite,
+  T1,
+  T2,
+  T3,
+  tombstone,
+} from './sync/syncFixtures';

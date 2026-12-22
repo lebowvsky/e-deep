@@ -10,6 +10,7 @@ import {
 } from '@/shared/lib/db/database';
 import { DatabasePurgeError, purgeLocalData } from '@/shared/lib/db/purge';
 
+import { checkLocalStore } from '../checkLocalStore';
 import { DEV_DIVER_ID } from '../useDevDatabase';
 import { DevDbScreen } from './DevDbScreen';
 
@@ -29,6 +30,7 @@ jest.mock('@/shared/lib/db/purge', () => {
     jest.requireActual('@/shared/lib/db/purge');
   return { DatabasePurgeError: actual.DatabasePurgeError, purgeLocalData: jest.fn() };
 });
+jest.mock('../checkLocalStore', () => ({ checkLocalStore: jest.fn() }));
 jest.mock('../../../../modules/device-privacy');
 jest.mock('@/features/auth/session/SessionProvider', () => ({ useSession: jest.fn() }));
 
@@ -45,6 +47,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   withSession({ status: 'signed-out' });
   jest.mocked(readCipherVersion).mockResolvedValue('4.6.1 community');
+  jest.mocked(checkLocalStore).mockResolvedValue(true);
   jest.mocked(databaseBackupStatus).mockReturnValue({
     directory: '/sandbox/Documents/SQLite',
     excludedFromBackup: true,
@@ -57,10 +60,19 @@ describe('DevDbScreen', () => {
 
     expect(await screen.findByLabelText('Version SQLCipher : 4.6.1 community')).toBeOnTheScreen();
     expect(openDiverDatabase).toHaveBeenCalledWith(DEV_DIVER_ID);
+    expect(screen.getByLabelText('Base locale : Fonctionne')).toBeOnTheScreen();
     expect(
       screen.getByLabelText('Dossier de la base : /sandbox/Documents/SQLite'),
     ).toBeOnTheScreen();
     expect(screen.getByLabelText('Exclu de la sauvegarde iCloud : Oui')).toBeOnTheScreen();
+  });
+
+  it('tells when the local store does not work on the device', async () => {
+    jest.mocked(checkLocalStore).mockResolvedValue(false);
+
+    await render(<DevDbScreen />);
+
+    expect(await screen.findByLabelText('Base locale : En échec')).toBeOnTheScreen();
   });
 
   it('reports a refused database by its error class only', async () => {

@@ -18,6 +18,7 @@ import {
   openDiverId,
   UnreadableDatabaseResetError,
 } from './database';
+import { DatabaseTooRecentError, SCHEMA_VERSION } from './migrations';
 
 jest.mock('../../../../modules/device-privacy');
 jest.mock('@/shared/lib/secureStore/secureStore', () => {
@@ -45,16 +46,20 @@ const NEW_KEY = 'a1'.repeat(32);
 const NOT_A_DATABASE = `Calling the 'prepareAsync' function has failed\n→ Caused by: Error code 26: file is not a database`;
 
 // `cipherRow`: the row of `PRAGMA cipher_version`; SQLite without SQLCipher returns none.
-// `masterRead`: the first read of the file, which fails with a wrong key.
+// `masterRead`: the first read of the file, which fails with a wrong key. `schemaVersion`: by default
+// up to date, so that only the tests of the migration run its scripts.
 function fakeDatabase(
   cipherRow: unknown = { cipher_version: '4.6.1 community' },
   masterRead: () => Promise<unknown> = () => Promise.resolve({ 'count(*)': 0 }),
+  schemaVersion = SCHEMA_VERSION,
 ) {
   return {
     execAsync: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
-    getFirstAsync: jest.fn<Promise<unknown>, [string]>((sql) =>
-      sql === 'PRAGMA cipher_version' ? Promise.resolve(cipherRow) : masterRead(),
-    ),
+    getFirstAsync: jest.fn<Promise<unknown>, [string]>((sql) => {
+      if (sql === 'PRAGMA cipher_version') return Promise.resolve(cipherRow);
+      if (sql === 'PRAGMA user_version') return Promise.resolve({ user_version: schemaVersion });
+      return masterRead();
+    }),
     closeAsync: jest.fn<Promise<void>, []>(() => Promise.resolve()),
   };
 }
@@ -107,6 +112,7 @@ describe('openDiverDatabase', () => {
     expect(database.getFirstAsync.mock.calls.map(([sql]) => sql)).toEqual([
       'PRAGMA cipher_version',
       'SELECT count(*) FROM sqlite_master',
+      'PRAGMA user_version',
     ]);
     expect(database.execAsync.mock.calls.map(([sql]) => sql)).toEqual([
       `PRAGMA key = "x'${KEY}'";`,
@@ -114,6 +120,33 @@ describe('openDiverDatabase', () => {
       'PRAGMA foreign_keys = ON;',
     ]);
     expect(database.closeAsync).not.toHaveBeenCalled();
+  });
+
+  it('creates the schema of a new file, after the key and the checks', async () => {
+    const database = fakeDatabase(undefined, undefined, 0);
+    willOpen(database);
+
+    await openDiverDatabase(DIVER_ID);
+
+    expect(database.execAsync.mock.calls.map(([sql]) => sql)).toEqual([
+      `PRAGMA key = "x'${KEY}'";`,
+      'PRAGMA journal_mode = WAL;',
+      'PRAGMA foreign_keys = ON;',
+      'BEGIN IMMEDIATE;',
+      expect.stringContaining('CREATE TABLE sites'),
+      'PRAGMA user_version = 1;',
+      'COMMIT;',
+    ]);
+  });
+
+  it('closes and refuses, without deleting it, a file written by a newer app', async () => {
+    const database = fakeDatabase(undefined, undefined, SCHEMA_VERSION + 1);
+    willOpen(database);
+
+    await expect(openDiverDatabase(DIVER_ID)).rejects.toThrow(DatabaseTooRecentError);
+    expect(database.closeAsync).toHaveBeenCalled();
+    expect(SQLite.deleteDatabaseAsync).not.toHaveBeenCalled();
+    expect(openDiverId()).toBeNull();
   });
 
   it('excludes the database directory from the backup before the file is opened', async () => {
@@ -229,7 +262,7 @@ describe('openDiverDatabase without a stored key', () => {
   });
 
   it('checks the file with a key drawn in memory, and stores it after the last statement', async () => {
-    const database = fakeDatabase();
+    const database = fakeDatabase(undefined, undefined, 0);
     willOpen(database);
 
     await expect(openDiverDatabase(DIVER_ID)).resolves.toBe(database);

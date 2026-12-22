@@ -51,15 +51,16 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 
 ## Données sur l'appareil (D57)
 
-- **SQL et SecureStore seulement par `src/shared/lib/db/` et `src/shared/lib/secureStore/`** :
-  aucun autre fichier n'importe `expo-sqlite` ni `expo-secure-store`.
+- **SQL et SecureStore seulement par `src/shared/lib/{db,localStore}/` et
+  `src/shared/lib/secureStore/`** : aucun fichier hors de `db/` et `secureStore/` n'importe
+  `expo-sqlite` ni `expo-secure-store`.
 - `secureStore/` : token de session, clé de base et id du plongeur courant, chacun écrit en
   `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY` ; une valeur mal formée lève une erreur, jamais remplacée en
   silence ; aucun message d'erreur ne contient de valeur. La clé : `readDatabaseKey`,
   `drawDatabaseKey` (32 octets, en mémoire seulement) et `writeDatabaseKey`.
 - `db/database.ts` : une base `diver-<uuid>.db` par plongeur (id en UUID minuscule, sinon refusé),
   `PRAGMA key` en premier, refus (`DatabaseNotEncryptedError`) si `PRAGMA cipher_version` est vide,
-  lecture de `sqlite_master`, puis WAL et clés étrangères ; dossier exclu de la sauvegarde iCloud
+  lecture de `sqlite_master`, puis WAL, clés étrangères et migrations ; dossier exclu de la sauvegarde iCloud
   avant l'ouverture. Seul SQLITE_NOTADB (code 26, `isNotADatabaseError` de `db/sqliteError.ts`)
   devient `DatabaseKeyMismatchError` ; tout autre échec SQLite (occupé, verrou, I/O, disque plein)
   passe tel quel et n'entraîne jamais de purge.
@@ -69,6 +70,18 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   expo-secure-store lit `null` et efface l'entrée sur Android) est supprimé et rouvert **une fois**
   avec la même clé (suppression impossible : `UnreadableDatabaseResetError`). Une clé stockée qui
   ne lit pas le fichier n'est jamais remplacée (`DatabaseKeyMismatchError`).
+- `db/migrations.ts` : un script par version (`PRAGMA user_version`), chacun dans sa transaction ; un
+  script livré ne se modifie jamais, un changement en ajoute un. Base plus récente que l'app :
+  `DatabaseTooRecentError`, ni lue ni purgée. Une ligne = colonnes clés (`*_key`, id en minuscules)
+  et enregistrement complet en JSON (`record`) ; aucune clé étrangère : l'adaptateur fait la cascade.
+- `db/transaction.ts` : `inTransaction(connexion, travail)`, seule façon d'ouvrir une transaction :
+  une file par connexion, jamais imbriquée. Une lecture passe aussi par elle, sinon elle voit les
+  écritures en cours. `withExclusiveTransactionAsync` est interdit : il ouvre une seconde connexion
+  sans `PRAGMA key`.
+- `localStore/` : `createSqliteLocalStore(connexion)`, sans règle de protocole. Ses tests jouent les
+  mêmes scénarios sur le faux en mémoire de `@e-deep/client/testing` et sur le SQLite de Node
+  (`testing/nodeConnection.ts`, `node:sqlite`) ; SQLCipher se vérifie sur `/_dev/db` (« Base
+  locale »). Ligne illisible : `MalformedLocalRowError`, sans citer de valeur.
 - `db/purge.ts` : `purgeLocalData()`, une seule à la fois (un appel pendant une purge reçoit
   celle-ci), **dans cet ordre** : token (`clearToken()`), base, puis id du plongeur et clé (en
   dernier : une purge interrompue retrouve la base). Les futurs caches TanStack et tuiles se
@@ -90,7 +103,8 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   nouveau dev build. En test, `jest.mock('<chemin>/modules/device-privacy')` charge son
   `__mocks__/` : sans lui, le test échoue sur le module natif introuvable.
 - `/_dev/db` (variante `development`, **déconnecté seulement** : sinon « Déconnecte-toi pour
-  utiliser cet écran. ») : version SQLCipher, dossier, exclusion de la sauvegarde, bouton
+  utiliser cet écran. ») : version SQLCipher, contrôle de la base locale
+  (`checkLocalStore`), dossier, exclusion de la sauvegarde, bouton
   « Purger », sur le plongeur de développement fixe.
 
 ## Session (D51 à D53)

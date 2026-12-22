@@ -1,5 +1,5 @@
 // The diver's SQLCipher database (D57): one file per diver, opened with the key of SecureStore and
-// refused when SQLCipher is not there. The only place, with purge.ts, that runs SQL.
+// refused when SQLCipher is not there. SQL runs only here and in ../localStore.
 import * as SQLite from 'expo-sqlite';
 
 import { assertDiverId } from '@/shared/lib/diverId';
@@ -10,6 +10,7 @@ import {
 } from '@/shared/lib/secureStore/secureStore';
 
 import { excludeFromBackup, isExcludedFromBackup } from '../../../../modules/device-privacy';
+import { migrateDatabase } from './migrations';
 import { isNotADatabaseError } from './sqliteError';
 
 /**
@@ -77,9 +78,10 @@ export function openDiverId(): string | null {
 }
 
 /**
- * Opens the encrypted database of `diverId`, closing another diver's first. No schema yet (M1+).
+ * Opens the encrypted database of `diverId`, closing another diver's first, and brings its
+ * schema up to date.
  * @throws InvalidDiverIdError, DatabaseNotEncryptedError, DatabaseKeyMismatchError,
- * UnreadableDatabaseResetError, or a SecureStore or SQLite error.
+ * UnreadableDatabaseResetError, DatabaseTooRecentError, or a SecureStore or SQLite error.
  */
 export async function openDiverDatabase(diverId: string): Promise<SQLite.SQLiteDatabase> {
   // Everything up to the first `await` runs synchronously: a second call sees `current` already set.
@@ -167,7 +169,7 @@ async function deleteUnreadableFile(diverId: string): Promise<void> {
   }
 }
 
-/** Opens and checks the file with `key`; closes it again on any failure. */
+/** Opens, checks and migrates the file with `key`; closes it again on any failure. */
 async function openWithKey(diverId: string, key: string): Promise<SQLite.SQLiteDatabase> {
   const database = await SQLite.openDatabaseAsync(databaseFileName(diverId));
   try {
@@ -178,6 +180,7 @@ async function openWithKey(diverId: string, key: string): Promise<SQLite.SQLiteD
     await assertKeyReadsDatabase(database);
     await database.execAsync('PRAGMA journal_mode = WAL;');
     await database.execAsync('PRAGMA foreign_keys = ON;');
+    await migrateDatabase(database);
     return database;
   } catch (error) {
     await database.closeAsync().catch(() => undefined);

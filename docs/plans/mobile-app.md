@@ -1,10 +1,10 @@
 # Plan : app mobile, des fondations à la publication sur les stores
 
 Statut : **validé le 2026-12-12, en cours** (fondations F1 à F4 et M0 terminés le 2026-12-22 ;
-suivant : phase D (maquettes) et SDK 59, puis M1).
+phase D terminée le 2026-12-22 ; M1 en cours, sur le SDK 58, D93).
 Feuille de route et phases validées ; décisions validées : **D89 et D90**, **D85 et D-54**
 (2026-12-15, au début de F3), **D87 et D88** (2026-12-15, M0), **D86** (2026-12-22, avant la
-phase D), **D91** (2026-12-22, session S1 de la phase D), **D92** (2026-12-22, tokens natifs). Ce plan reprend le plan fondations
+phase D), **D91** (2026-12-22, session S1 de la phase D), **D92** (2026-12-22, tokens natifs), **D93** (2026-12-22, M1 sur le SDK 58). Ce plan reprend le plan fondations
 (`docs/plans/mobile-foundations.md`, validé le 2026-11-27, non commencé) et le prolonge jusqu'aux
 stores. Il est subordonné à `CLAUDE.md`, puis à `ARCHITECTURE.md`, puis au plan fondations : un
 conflit se signale, il ne se tranche pas en silence (§8). Les décisions D46 à D60 et D-39 à D-45
@@ -128,6 +128,7 @@ parallèle de F3**, parce qu'il n'a besoin que du client HTTP, des tokens et du 
 | D90 | **Validée (2026-12-12).** **Ordre et documentation progressive.** M0 démarre après F1 et F2, en parallèle de F3. Les décisions qui encadrent le code de l'app (D56, D57, D58, D60) entrent au §10, `CLAUDE.md` et §5 **avec M0**, avant la première ligne de `apps/mobile` ; le reste de D46 à D60 et D-39 à D-45 suit F4 comme prévu. Amende le calendrier documentaire du plan fondations (§9).                                                                                                                                                                                                                                                                                                                               | `ARCHITECTURE.md` est la source de vérité : une app en `StyleSheet` mergée avant l'exception D58 violerait §5 pendant tout F3. Paralléliser M0 et F3 gagne le temps des dev builds et de SQLCipher, qui ne dépendent pas de la sync.                   |
 | D91 | **Validée (2026-12-22, session S1 de la phase D).** **Barre d'onglets native** : les 3 onglets (Carnet, Sites, Réglages) passent par les onglets natifs d'Expo Router (`expo-router/native-tabs`, stable dans `expo-router` 58.1), pas par une barre dessinée par l'app. L'app ne fixe que l'ordre, les libellés, les icônes (SF Symbols sur iOS, Material Symbols sur Android, à choisir avant M1) et la teinte `accent` ; sur iOS 26, le système dessine le fond et la hauteur. Détail : `ARCHITECTURE.md` §10.                                                                                                                                                                                                               | Comportement, accessibilité (VoiceOver, TalkBack, texte agrandi) et apparence du système sans code à maintenir. Coût accepté : fond et hauteur non réglables sur iOS 26, icônes Lucide des maquettes à remplacer (`apps/mobile/design/README.md` § 9). |
 | D92 | **Validée (2026-12-22, après la critique des maquettes).** **Tokens natifs** : groupe `native` de `tokens.ts` (branches `ios` et `android`), lu par `apps/mobile/src/theme/` selon `Platform.OS`. Détail : `ARCHITECTURE.md` §10.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Le SCSS du web ne le lit pas ; cible tactile Android portée à 48 dp.                                                                                                                                                                                   |
+| D93 | **Validée (2026-12-22).** **M1 démarre sur le SDK 58.** La montée au SDK 59 se fait dans une PR dédiée dès sa sortie stable, entre deux lots de M1 au besoin, après vérification de MapLibre RN et de SQLCipher (`/_dev/db`). Amende le §8.4 et D56 (« avant M1 »).                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `expo@59` est encore sous le tag `next` (59.0.6) et `latest` vaut 58.1.5 : attendre bloquerait M1 sans date connue.                                                                                                                                    |
 
 Précisions du porteur à la validation de D87 et D88 (2026-12-15, M0) : D87, le compte Expo et le
 `projectId` ne sont nécessaires qu'à partir de M7 ; D88, (1) la variante est lue dans `APP_VARIANT`,
@@ -355,6 +356,14 @@ Règles communes à toutes les phases :
 ### M1 🔒 : carnet et détail en lecture hors ligne
 
 - **Objectif** : premier pull complet, puis carnet et détail lisibles sans réseau.
+- **Découpage** (validé le 2026-12-22, une PR par lot) : **1** base locale (migrations, adaptateur
+  `LocalStore`) ; **2** session et sync (démarrage hors ligne, verrou entre purge et ouverture de la
+  base, avancé de M2 parce que le pull écrit déjà, cycle, progression) ; **3** carnet (onglets,
+  liste, ligne de sync, états 10, 14 et 15) ; **4** recherche et filtres (11 à 13) ; **5** détail
+  (20 à 22), mesure sur 1 000 plongées, clôture.
+- **Schéma local** (validé le 2026-12-22) : une ligne par enregistrement, colonnes clés et
+  enregistrement complet en JSON. Le port lit et écrit des enregistrements entiers et `selectDives`
+  filtre en mémoire ; une colonne par champ n'apporterait que du mapping.
 - **Prérequis** : F3b (pull et `applyPage`), M0, maquettes D du carnet et du détail.
 - **Périmètre** : `apps/mobile/src/shared/lib/localStore/` (adaptateur expo-sqlite du port
   `LocalStore`, migrations par `PRAGMA user_version`), `apps/mobile/src/features/{dives,sync}/`,
@@ -642,6 +651,8 @@ enregistrement, contournement de l'`OriginGuard`, rejeu, tailles) et, pour l'app
   dédiée monte au SDK 59 dès sa sortie stable, après vérification de MapLibre RN et SQLCipher,
   **avant M1** : il y a alors le moins de code à migrer et l'app ne sera pas publiée sur un SDK
   ancien.
+- **Amendé le 2026-12-22** (D93) : M1 démarre sur le SDK 58, `expo@59` n'étant toujours pas stable ;
+  la PR dédiée passe entre deux lots de M1 dès sa sortie.
 
 ### 8.5 Tuiles de la carte (conflit 9 du plan fondations)
 
