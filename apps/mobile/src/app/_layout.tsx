@@ -2,6 +2,8 @@ import { Stack } from 'expo-router';
 import { StatusBar, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { SessionProvider } from '@/features/auth/session/SessionProvider';
+import { DeviceGate } from '@/features/startup/components/DeviceGate';
 import { theme } from '@/theme/theme';
 
 const styles = StyleSheet.create({
@@ -16,18 +18,30 @@ const screenOptions = {
   contentStyle: styles.content,
 } as const;
 
-const noHeader = { headerShown: false } as const;
-const devIntlOptions = { title: 'Diagnostic Intl' } as const;
+// The title names each screen in the back button of the screens pushed over it (`/_dev/*`).
+const appOptions = { headerShown: false, title: 'Accueil' } as const;
+const authOptions = { headerShown: false, title: 'Connexion' } as const;
+// Folded to '' in release bundles (`__DEV__` is false): the diagnostics leave no text behind.
+const devIntlOptions = { title: __DEV__ ? 'Diagnostic Intl' : '' } as const;
+const devDbOptions = { title: __DEV__ ? 'Diagnostic base' : '' } as const;
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="light-content" />
-      <Stack screenOptions={screenOptions}>
-        <Stack.Screen name="index" options={noHeader} />
-        <Stack.Screen name="(auth)/login" options={noHeader} />
-        <Stack.Screen name="_dev/intl" options={devIntlOptions} />
-      </Stack>
+      {/* D57: no route renders, and no token is read, before the reinstall check, which may clear
+          SecureStore. */}
+      <DeviceGate>
+        <SessionProvider>
+          {/* (app) and (auth) redirect on the session; /_dev/* stay reachable whatever it is. */}
+          <Stack screenOptions={screenOptions}>
+            <Stack.Screen name="(app)" options={appOptions} />
+            <Stack.Screen name="(auth)" options={authOptions} />
+            <Stack.Screen name="_dev/intl" options={devIntlOptions} />
+            <Stack.Screen name="_dev/db" options={devDbOptions} />
+          </Stack>
+        </SessionProvider>
+      </DeviceGate>
     </SafeAreaProvider>
   );
 }

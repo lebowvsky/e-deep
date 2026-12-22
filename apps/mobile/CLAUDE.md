@@ -47,6 +47,63 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   `__DEV__ ? … : null`) pour être absente des builds de release, et la route refuse toute variante
   autre que `development`.
 
+## Données sur l'appareil (D57)
+
+- **SQL et SecureStore seulement par `src/shared/lib/db/` et `src/shared/lib/secureStore/`** :
+  aucun autre fichier n'importe `expo-sqlite` ni `expo-secure-store`.
+- `secureStore/` : token de session, clé de base et id du plongeur courant, chacun écrit en
+  `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY` ; une valeur mal formée lève une erreur, jamais remplacée en
+  silence ; aucun message d'erreur ne contient de valeur.
+- `db/database.ts` : une base `diver-<uuid>.db` par plongeur (id en UUID minuscule, sinon refusé),
+  `PRAGMA key` en premier, refus (`DatabaseNotEncryptedError`) si `PRAGMA cipher_version` est vide,
+  lecture de `sqlite_master` (clé qui ne lit pas la base = `DatabaseKeyMismatchError`), puis WAL et
+  clés étrangères ; dossier exclu de la sauvegarde iCloud avant l'ouverture.
+- `db/purge.ts` : `purgeLocalData()`, une seule à la fois (un appel pendant une purge reçoit
+  celle-ci), **dans cet ordre** : token (`clearToken()`), base, puis id du plongeur et clé (en
+  dernier : une purge interrompue retrouve la base). Les futurs caches TanStack et tuiles se
+  branchent après la base. `switchDiver()` (purge si un autre plongeur se connecte), à appeler
+  avant d'écrire le nouveau token.
+- `devicePrivacy/` : `prepareDevice()` au démarrage, derrière `DeviceGate` dans le layout racine :
+  marqueur de réinstallation (`Paths.document/.e-deep-installed`, absent = SecureStore vidé ; exclu
+  de la sauvegarde à chaque lancement) puis sélecteur d'apps masqué (flou `expo-screen-capture` sur
+  iOS, aperçu des récents masqué sur Android 13+, captures autorisées). Un échec bloque l'app sur « Démarrage impossible ».
+- **`modules/device-privacy/`** : module Expo local (Swift, Kotlin), autolié depuis `./modules`.
+  `excludeFromBackup` (iOS), `hideRecentsPreview` (Android). Tout changement dedans demande un
+  nouveau dev build. En test, `jest.mock('<chemin>/modules/device-privacy')` charge son
+  `__mocks__/` : sans lui, le test échoue sur le module natif introuvable.
+- `/_dev/db` (variante `development`, **déconnecté seulement** : sinon « Déconnecte-toi pour
+  utiliser cet écran. ») : version SQLCipher, dossier, exclusion de la sauvegarde, bouton
+  « Purger », sur le plongeur de développement fixe.
+
+## Session (D51 à D53)
+
+- Client HTTP : `createAppApiClient()` (`src/shared/lib/apiClient/`), seul point d'appel à l'API ;
+  le Bearer passe par l'`ApiAuth` de `createApiClient`, jamais par un en-tête écrit à la main (le
+  schéma `Bearer` est lu tel quel par l'API) ; jamais de cookie (`credentials: 'omit'`). Base :
+  `EXPO_PUBLIC_API_BASE_URL` ; absente ou invalide, ou non `https://` hors `development`
+  (`appVariant()`) : `ApiConfigurationError`, aucune requête.
+- État : `SessionProvider` (`src/features/auth/session/`), sous `DeviceGate`. `(app)` et `(auth)`
+  redirigent selon le statut ; `/_dev/*` restent hors de ces groupes.
+- `signIn` : login, guard de la réponse (hors contrat = rien n'est stocké ; si elle porte un token
+  bien formé, il est révoqué), puis **dans cet ordre** `switchDiver`, `openDiverDatabase`
+  (`DatabaseNotEncryptedError` = refus), `writeToken`. Tout échec après le login révoque le token
+  puis purge.
+- Démarrage : pas de token → connexion ; token → `GET /api/me` ; 401 → purge ; plongeur différent
+  de l'id stocké, valeur stockée mal formée (token, id, clé), base non chiffrée ou clé qui ne la lit
+  pas → révocation du token (au mieux, 3 s) puis purge, déconnecté ; réseau ou 5xx → « Connexion
+  impossible » (token gardé, réessayer ou se déconnecter) ; autre échec local (SecureStore, SQLite)
+  → « Données illisibles » (se déconnecter seulement). Aucune identité n'est gardée hors de la base
+  chiffrée (D56).
+- Toute purge d'une session que l'API n'a pas terminée révoque d'abord son token
+  (`logout(token).catch(() => undefined)`). Jamais de token dans une erreur.
+- `signOut` : `POST /api/mobile/auth/logout` au mieux (3 s, échec ignoré), puis `purgeLocalData()`
+  **toujours** ; un échec de la purge déconnecte quand même (le token est parti en premier).
+- 401 : en M0, seul `GET /api/me` (au démarrage) déclenche `onUnauthenticated`, qui purge et ramène
+  à la connexion. Un futur appel authentifié lit le token par `readToken()` et passe
+  `session.onUnauthenticated` (état `signed-in` de `useSession()`) à `createAppApiClient` : ce
+  rappel est lié à sa session (un 401 arrivé après sa fin, ou après une nouvelle connexion, ne fait
+  rien) et plusieurs 401 simultanés ne font qu'une purge.
+
 ## Variantes (D88)
 
 `APP_VARIANT` = `development` | `preview` | `production` ; absente ou inconnue = `production`.
