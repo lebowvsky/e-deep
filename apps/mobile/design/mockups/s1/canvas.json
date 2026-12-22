@@ -1,0 +1,67 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-22T16:47:11Z"
+ },
+ "title": "E-Deep mobile · S1 fondations et composants",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "00-visual-direction-ios.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1640,
+   "h": 4829,
+   "title": "00-visual-direction-ios"
+  },
+  "00-visual-direction-android.dc.html": {
+   "x": 1720,
+   "y": 0,
+   "w": 1728,
+   "h": 3106,
+   "title": "00-visual-direction-android"
+  },
+  "01-shell-ios.dc.html": {
+   "x": 3528,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "01-shell-ios"
+  },
+  "01-shell-android.dc.html": {
+   "x": 3998,
+   "y": 0,
+   "w": 412,
+   "h": 915,
+   "title": "01-shell-android"
+  }
+ },
+ "order": [
+  "00-visual-direction-ios.dc.html",
+  "00-visual-direction-android.dc.html",
+  "01-shell-ios.dc.html",
+  "01-shell-android.dc.html"
+ ],
+ "notes": {
+  "lecture-ios": {
+   "x": 3528,
+   "y": 960,
+   "w": 390,
+   "text": "Ordre de lecture, VoiceOver\n1. Carnet, titre\n2. Nouvelle plongée, bouton\n3. 127 plongées, 84 heures 23 minutes\n4. 1 modification en attente de synchronisation\n5. Avril 2026, titre, 2 plongées, 1 heure 40\n6. Plongée 127, jeudi 9 avril, Pointe de la Revellata, Calvi, Corse, 32,4 mètres, 48 minutes, avec Lucas Bernard et Inès Moreau, bouton\n7. Plongée 126…, en attente de synchronisation, bouton\n8. Mars 2026, titre, puis ses plongées\n9. Onglets : Carnet, sélectionné, 1 sur 3 · Sites · Réglages",
+   "fill": "blue",
+   "size": "s"
+  },
+  "lecture-android": {
+   "x": 3998,
+   "y": 1030,
+   "w": 412,
+   "text": "Ordre de lecture, TalkBack\n1. Carnet, titre\n2. Nouvelle plongée, bouton (flottant, remonté avant la liste)\n3. 127 plongées, 84 heures 23 minutes\n4. 1 modification en attente de synchronisation\n5. Avril 2026, titre, 2 plongées, 1 heure 40\n6. Plongée 127, d’un seul tenant\n7. Plongée 126, en attente de synchronisation\n8. Mars 2026, titre, puis ses plongées\n9. Onglets : Carnet, sélectionné · Sites · Réglages",
+   "fill": "blue",
+   "size": "s"
+  }
+ },
+ "designSystems": []
+}
