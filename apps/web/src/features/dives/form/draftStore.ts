@@ -29,7 +29,12 @@ import {
 import { SUIT_TYPES, TANK_MATERIALS } from '@e-deep/client/dives';
 import type { DiveFormIds } from './convert';
 import { draftStorageKeys, KEY_PREFIX, readEpoch, safeLocalStorage } from './draftPurge';
-import type { DiveFormValues } from './model';
+import {
+  DIVE_FORM_FIELDS,
+  emptyDiveFormValues,
+  type DiveFormField,
+  type DiveFormValues,
+} from './model';
 import type { DiveFormMode } from './prefill';
 
 export interface DiveDraft {
@@ -133,12 +138,6 @@ function isTeamMember(value: unknown): value is DiveFormValues['team'][number] {
   );
 }
 
-function isDecoStop(value: unknown): value is DiveFormValues['decoStops'][number] {
-  return (
-    isRecord(value) && isString(value.key) && isString(value.depthM) && isString(value.durationMin)
-  );
-}
-
 const STRING_FIELDS = [
   'date',
   'entryTime',
@@ -147,7 +146,6 @@ const STRING_FIELDS = [
   'maxDepthM',
   'safetyStopDurationMin',
   'safetyStopDepthM',
-  'surfaceInterval',
   'o2Percent',
   'tankVolumeL',
   'startPressureBar',
@@ -172,7 +170,6 @@ const BOOLEAN_FIELDS = [
 /** Fields the guard checks one by one, its own way (below). */
 type OtherField =
   | 'site'
-  | 'decoStops'
   | 'team'
   | 'gas'
   | 'tankMaterial'
@@ -203,7 +200,6 @@ export function isDiveFormValues(value: unknown): value is DiveFormValues {
     STRING_FIELDS.every((field) => isString(value[field])) &&
     BOOLEAN_FIELDS.every((field) => isBoolean(value[field])) &&
     isSite(value.site) &&
-    isArrayOf(isDecoStop)(value.decoStops) &&
     isArrayOf(isTeamMember)(value.team) &&
     isOneOf(value.gas, GASES) &&
     oneOrNull(TANK_MATERIALS)(value.tankMaterial) &&
@@ -215,6 +211,25 @@ export function isDiveFormValues(value: unknown): value is DiveFormValues {
     oneOrNull(CURRENT_STRENGTHS)(value.currentStrength) &&
     isArrayOf(isString)(value.species)
   );
+}
+
+function copyField<K extends DiveFormField>(
+  target: DiveFormValues,
+  source: DiveFormValues,
+  field: K,
+): void {
+  target[field] = source[field];
+}
+
+/**
+ * The form fields alone. The guard lets extra keys through: a draft written before the detailed
+ * deco stops and the surface interval left the form (D-16, D-17) still holds `decoStops` and
+ * `surfaceInterval`, which must not come back with the restored values.
+ */
+function knownFieldsOf(values: DiveFormValues): DiveFormValues {
+  const known = emptyDiveFormValues();
+  for (const field of DIVE_FORM_FIELDS) copyField(known, values, field);
+  return known;
 }
 
 function parseJson(text: string): unknown {
@@ -231,7 +246,7 @@ function parseDraft(text: string): DiveDraft | null {
   if (!isRecord(data) || data.version !== DRAFT_VERSION) return null;
   const { savedAt, values, ids } = data;
   return isNumber(savedAt) && isDiveFormValues(values) && isDiveFormIds(ids)
-    ? { savedAt, values, ids }
+    ? { savedAt, values: knownFieldsOf(values), ids }
     : null;
 }
 

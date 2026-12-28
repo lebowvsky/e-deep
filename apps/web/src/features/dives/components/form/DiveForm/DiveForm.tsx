@@ -197,9 +197,10 @@ export function DiveForm({
       })),
     [values],
   );
-  const proposeSurfaceInterval = useCallback(
-    (current: DiveFormValues) => proposeSurfaceIntervalFor(log, current, target),
-    [log, target],
+  const surfaceIntervalProposal = useMemo(
+    () =>
+      proposeSurfaceIntervalFor(log, { date: values.date, entryTime: values.entryTime }, target),
+    [log, values.date, values.entryTime, target],
   );
   const setSectionOpen = useCallback(
     (section: DiveFormSection, open: boolean) =>
@@ -358,7 +359,7 @@ export function DiveForm({
               form={form}
               canEditEvent={canEditEvent}
               collapse={collapseOf('run')}
-              proposeSurfaceInterval={proposeSurfaceInterval}
+              surfaceIntervalProposal={surfaceIntervalProposal}
             />
             <PalanqueeSection
               form={form}

@@ -46,13 +46,6 @@ export interface TeamMemberValue {
   linkedDiverId?: string;
 }
 
-/** A decompression stop row: not in the data model yet (D-16), kept by the form only. */
-export interface DecoStopValue {
-  key: string;
-  depthM: string;
-  durationMin: string;
-}
-
 export interface DiveFormValues {
   // 1. L'essentiel
   site: SiteValue;
@@ -69,11 +62,10 @@ export interface DiveFormValues {
   safetyStopDepthM: string;
   /** « Paliers respectés » (D-11): required by the model, absent from the spec (open point). */
   stopsOk: boolean;
+  /** Detailed deco stops are not in the data model (D-16): the switch only. */
   decompression: boolean;
-  decoStops: DecoStopValue[];
+  /** The surface interval is only proposed, never stored (D-17). */
   repetitive: boolean;
-  /** `h:mm`; not stored by the model (D-17). */
-  surfaceInterval: string;
   // 3. Palanquée
   team: TeamMemberValue[];
   // 4. Équipement & gaz
@@ -118,9 +110,7 @@ export const DIVE_FORM_FIELDS = [
   'safetyStopDepthM',
   'stopsOk',
   'decompression',
-  'decoStops',
   'repetitive',
-  'surfaceInterval',
   'team',
   'gas',
   'o2Percent',
@@ -181,9 +171,7 @@ export const FIELD_SECTIONS: Record<DiveFormField, DiveFormSection> = {
   safetyStopDepthM: 'run',
   stopsOk: 'run',
   decompression: 'run',
-  decoStops: 'run',
   repetitive: 'run',
-  surfaceInterval: 'run',
   team: 'team',
   gas: 'equipment',
   o2Percent: 'equipment',
@@ -221,9 +209,7 @@ export const FIELD_LABELS: Record<DiveFormField, string> = {
   safetyStopDepthM: 'Profondeur du palier',
   stopsOk: 'Paliers respectés',
   decompression: 'Paliers de décompression',
-  decoStops: 'Paliers de décompression',
   repetitive: 'Plongée successive',
-  surfaceInterval: 'Intervalle de surface',
   team: 'Palanquée',
   gas: 'Gaz',
   o2Percent: '% O₂',
@@ -310,9 +296,7 @@ export function emptyDiveFormValues(): DiveFormValues {
     safetyStopDepthM: '',
     stopsOk: false,
     decompression: false,
-    decoStops: [],
     repetitive: false,
-    surfaceInterval: '',
     team: [],
     gas: 'AIR',
     o2Percent: '',

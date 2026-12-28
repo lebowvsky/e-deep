@@ -6,8 +6,9 @@ import type { SaveDive, SaveDiveResult } from '../../../api/saveDive';
 import { EMPTY_SECTION_SUMMARY } from '../../../form/derived';
 import type { DiveFormValues } from '../../../form/model';
 import { duplicateDiveValues, editDiveValues, editTarget } from '../../../form/prefill';
+import { deviceUtcOffsetMinutes, toLocalIso } from '../../../form/timeLink';
 import { CONTEXT, filledDive, formSourcesOf, validValues } from '../../../mocks/diveFormFixture';
-import { mockDives, mockSites } from '@e-deep/client/testing';
+import { makeDive, mockDives, mockSites } from '@e-deep/client/testing';
 import { LOCKED_EVENT_HINT } from '../fieldBinding';
 import { DiveForm, type DiveFormProps } from './DiveForm';
 
@@ -24,6 +25,7 @@ interface RenderOptions {
   draftStore?: DiveFormProps['draftStore'];
   onCreateSite?: DiveFormProps['onCreateSite'];
   sources?: DiveFormProps['sources'];
+  log?: DiveFormProps['log'];
 }
 
 /** A new dive (#128) in a data router: `/dives` is where « Annuler » leads. */
@@ -34,6 +36,7 @@ function renderNew({
   draftStore = NO_DRAFT,
   onCreateSite = vi.fn<DiveFormProps['onCreateSite']>(),
   sources = formSourcesOf(mockDives),
+  log = mockDives,
 }: RenderOptions = {}) {
   const onSaved = vi.fn<(id: string, number: number) => void>();
   const form = (
@@ -43,7 +46,7 @@ function renderNew({
       target={{ kind: 'create' }}
       context={CONTEXT}
       sources={sources}
-      log={mockDives}
+      log={log}
       self={{ firstName: 'Marine', lastName: 'Rousseau', level: 'N2' }}
       prefill={{ kind: 'none' }}
       canEditEvent={canEditEvent}
@@ -423,7 +426,7 @@ describe('DiveForm — site of a restored draft gone since', () => {
 });
 
 describe('DiveForm — removing a row', () => {
-  it('keeps the focus in the form when a member or a stop is removed', async () => {
+  it('keeps the focus in the form when a member is removed', async () => {
     const user = userEvent.setup();
     renderNew();
 
@@ -433,11 +436,51 @@ describe('DiveForm — removing a row', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('combobox', { name: 'Ajouter un plongeur' }),
     );
+  });
+});
+
+describe('DiveForm — « Déroulé » switches (D-16, D-17)', () => {
+  /** #127 ends at 06:35 on the device clock, 3 h 30 before the immersion of `validValues`. */
+  const previousDive = makeDive({
+    id: 'd127',
+    number: 127,
+    date:
+      toLocalIso('2026-04-09', '06:00', deviceUtcOffsetMinutes('2026-04-09', '06:00') ?? 0) ?? '',
+    durationMin: 35,
+  });
+
+  it('asks no detail of the decompression stops', async () => {
+    const user = userEvent.setup();
+    renderNew();
 
     await user.click(screen.getByRole('switch', { name: 'Paliers de décompression' }));
-    await user.click(screen.getByRole('button', { name: 'Ajouter un palier' }));
-    await user.click(screen.getByRole('button', { name: 'Retirer le palier 1' }));
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ajouter un palier' }));
+    expect(screen.getByRole('switch', { name: 'Paliers de décompression' })).toHaveProperty(
+      'ariaChecked',
+      'true',
+    );
+    expect(screen.queryByRole('button', { name: 'Ajouter un palier' })).toBeNull();
+    expect(screen.queryByRole('group', { name: /^Palier \d/ })).toBeNull();
+  });
+
+  it('shows the surface interval it proposes as text, with no field', async () => {
+    const user = userEvent.setup();
+    renderNew({ log: [previousDive] });
+
+    expect(screen.queryByText(/^Proposé :/)).toBeNull();
+    await user.click(screen.getByRole('switch', { name: 'Plongée successive' }));
+    const proposal = screen
+      .getAllByRole('status')
+      .find(({ textContent }) => textContent === 'Proposé : 3 h 30 après la n° 127');
+    expect(proposal).toBeDefined();
+    expect(screen.queryByRole('textbox', { name: /Intervalle de surface/ })).toBeNull();
+  });
+
+  it('proposes nothing without a previous dive under 12 h', async () => {
+    const user = userEvent.setup();
+    renderNew({ log: [] });
+
+    await user.click(screen.getByRole('switch', { name: 'Plongée successive' }));
+    expect(screen.queryByText(/^Proposé :/)).toBeNull();
   });
 });
 

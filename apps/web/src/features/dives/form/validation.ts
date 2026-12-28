@@ -6,7 +6,7 @@
 import { formatCharacterCount, formatMeasure, isSameText } from '@e-deep/client/format';
 import { parseNumberInput } from '@/shared/lib/numberInput';
 import { DIVE_FORM_FIELDS, type DiveFormField, type DiveFormValues } from './model';
-import { durationFromTimes, parseClock, parseDay, parseInterval } from './timeLink';
+import { durationFromTimes, parseClock, parseDay } from './timeLink';
 
 export interface ValidationContext {
   /** The device's today, `YYYY-MM-DD`: no dive in the future. */
@@ -45,8 +45,6 @@ export const BOUNDS = {
   maxDepthM: { min: 1, max: 100 },
   safetyStopDurationMin: { min: 1, max: 15 },
   safetyStopDepthM: { min: 3, max: 6 },
-  decoStopDepthM: { min: 1, max: 100 },
-  decoStopDurationMin: { min: 1, max: 300 },
   nitroxO2Percent: { min: 22, max: 40 },
   tankVolumeL: { min: 1, max: 30 },
   startPressureBar: { min: 1, max: 300 },
@@ -222,30 +220,6 @@ const RULES: Partial<Record<DiveFormField, Rule>> = {
       );
     }
     return null;
-  },
-
-  decoStops: ({ decompression, decoStops }) => {
-    if (!decompression) return null;
-    const isValid = (raw: string, range: Range) => {
-      const value = parseNumberInput(raw);
-      return value !== null && within(value, range);
-    };
-    const complete = decoStops.every(
-      (stop) =>
-        isValid(stop.depthM, BOUNDS.decoStopDepthM) &&
-        isValid(stop.durationMin, BOUNDS.decoStopDurationMin),
-    );
-    return complete
-      ? null
-      : error('Indique la profondeur et la durée de chaque palier, ou retire la ligne.');
-  },
-
-  surfaceInterval: ({ repetitive, surfaceInterval }) => {
-    if (!repetitive || surfaceInterval.trim() === '') return null;
-    const minutes = parseInterval(surfaceInterval);
-    return minutes === null || minutes === 0
-      ? error('Indique l’intervalle au format h:mm (par exemple 1:30), ou laisse-le vide.')
-      : null;
   },
 
   team: ({ team }) => {
@@ -439,8 +413,6 @@ export const DEPENDENT_FIELDS: Partial<Record<DiveFormField, readonly DiveFormFi
   timeOfDay: ['exitTime', 'durationMin'],
   maxDepthM: ['safetyStopDepthM'],
   safetyStop: ['safetyStopDurationMin', 'safetyStopDepthM'],
-  decompression: ['decoStops'],
-  repetitive: ['surfaceInterval'],
   gas: ['o2Percent'],
   startPressureBar: ['endPressureBar'],
   surfaceTemperatureC: ['bottomTemperatureC'],

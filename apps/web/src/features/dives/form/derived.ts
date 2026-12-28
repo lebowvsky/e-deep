@@ -1,6 +1,11 @@
 // Dive form — what the page derives from the values: bar used, state and summary of each section,
 // live preview. Computed on every render, never stored.
-import { formatMeasure, formatSpeciesCount, formatDiveLongDate } from '@e-deep/client/format';
+import {
+  formatMeasure,
+  formatSpeciesCount,
+  formatDiveLongDate,
+  splitMinutes,
+} from '@e-deep/client/format';
 import { parseNumberInput } from '@/shared/lib/numberInput';
 import { consumedBar, CURRENT_STRENGTH_LABELS, gasMixSpoken } from '@e-deep/client/dives';
 import { ENTRY_TYPE_LABELS, SEA_STATE_LABELS } from '@e-deep/client/model';
@@ -11,7 +16,7 @@ import {
   type DiveFormSection,
   type DiveFormValues,
 } from './model';
-import type { DiveFormSiteOption } from './sources';
+import type { DiveFormSiteOption, SurfaceIntervalProposal } from './sources';
 import { parseDay } from './timeLink';
 
 const num = parseNumberInput;
@@ -53,18 +58,9 @@ function expectedFields(section: DiveFormSection, values: DiveFormValues): Expec
               ['safetyStopDepthM', filled(values.safetyStopDepthM)],
             ] as const)
           : []),
-        ...(values.decompression
-          ? ([
-              [
-                'decoStops',
-                values.decoStops.length > 0 &&
-                  values.decoStops.every((stop) => filled(stop.depthM) && filled(stop.durationMin)),
-              ],
-            ] as const)
-          : []),
-        ...(values.repetitive
-          ? ([['surfaceInterval', filled(values.surfaceInterval)]] as const)
-          : []),
+        // Detail of the deco stops and surface interval are not stored (D-16, D-17).
+        ...(values.decompression ? ([['decompression', true]] as const) : []),
+        ...(values.repetitive ? ([['repetitive', true]] as const) : []),
       ];
     case 'team':
       return [['team', values.team.length > 0]];
@@ -140,9 +136,7 @@ function runSummary(values: DiveFormValues): string {
         ? 'Palier de sécurité'
         : null,
     values.decompression ? 'Paliers de déco.' : null,
-    values.repetitive
-      ? join(['Successive', filled(values.surfaceInterval) ? values.surfaceInterval.trim() : null])
-      : null,
+    values.repetitive ? 'Successive' : null,
   ]);
 }
 
@@ -262,4 +256,21 @@ export function divePreview(
 /** Section header of the dive team: « 3 plongeurs » (the diver counted). */
 export function teamCount(values: Pick<DiveFormValues, 'team'>): number {
   return values.team.length + 1;
+}
+
+// ── « Plongée successive » ────────────────────────────────────────────────────────────────────
+
+/** 210 → « 3 h 30 » · 45 → « 45 min » · 60 → « 1 h » */
+function spokenInterval(totalMinutes: number): string {
+  const { hours, minutes } = splitMinutes(totalMinutes);
+  if (hours === 0) return `${minutes} min`;
+  return minutes === 0 ? `${hours} h` : `${hours} h ${String(minutes).padStart(2, '0')}`;
+}
+
+/** « Proposé : 3 h 30 après la n° 127 »: information only, the interval is not stored (D-17). */
+export function surfaceIntervalProposalText({
+  intervalMin,
+  previousNumber,
+}: SurfaceIntervalProposal): string {
+  return `Proposé : ${spokenInterval(intervalMin)} après la n° ${previousNumber}`;
 }
