@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { iconStroke } from '@e-deep/design-tokens';
-import { APP_NAME } from '@/shared/config/app';
+import { BRAND_WORDMARK } from '@/shared/config/app';
 import { cx } from '@/shared/lib/classNames';
 import styles from './Brand.module.scss';
 
@@ -12,22 +12,48 @@ export interface LogoMarkProps {
   className?: string | undefined;
 }
 
-/** The logo alone (two waves on a tile), decorative: the product name is said next to it. */
+/**
+ * The logo symbol alone (an « e » ring whose bar is a wave), decorative: the word is said next to
+ * it. The ring is drawn last, over the ends of the wave.
+ */
 export function LogoMark({ size = 'md', className }: LogoMarkProps) {
   return (
-    <span className={cx(styles.mark, styles[size], className)} aria-hidden="true">
-      <svg
-        className={styles.glyph}
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={iconStroke.brand}
-        strokeLinecap="round"
-        focusable="false"
-      >
-        <path d="M2 6c1.5 0 1.5-1.2 3-1.2S6.5 6 8 6s1.5-1.2 3-1.2S12.5 6 14 6" />
-        <path d="M2 10c1.5 0 1.5-1.2 3-1.2S6.5 10 8 10s1.5-1.2 3-1.2S12.5 10 14 10" />
-      </svg>
+    <svg
+      className={cx(styles.mark, styles[size], className)}
+      viewBox="8 8 48 48"
+      fill="none"
+      strokeWidth={iconStroke.brand}
+      strokeLinecap="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path className={styles.wave} d="M12 32C18.7 26.5 25.3 26.5 32 32S45.3 37.5 52 32" />
+      <path className={styles.ring} d="M52 32A20 20 0 1 0 46.14 46.14" />
+    </svg>
+  );
+}
+
+export interface WordmarkProps {
+  className?: string | undefined;
+}
+
+const WORDMARK_TEXT = `${BRAND_WORDMARK.strong}${BRAND_WORDMARK.soft}`;
+
+/**
+ * The word of the logo, « edeep » strong then « -diving » soft. Screen readers get it whole, in one
+ * text node: the two coloured halves are hidden from them.
+ *
+ * Sets only the colours and weights: the parent sets the size and line height
+ * (`@include type($type-brand…)`).
+ */
+export function Wordmark({ className }: WordmarkProps) {
+  return (
+    <span className={cx(styles.wordmark, className)}>
+      <span className={styles.spoken}>{WORDMARK_TEXT}</span>
+      <span aria-hidden="true">
+        <span className={styles.strong}>{BRAND_WORDMARK.strong}</span>
+        <span className={styles.soft}>{BRAND_WORDMARK.soft}</span>
+      </span>
     </span>
   );
 }
@@ -40,7 +66,7 @@ export interface BrandProps {
   className?: string | undefined;
 }
 
-/** Logo mark (two waves) + product name, as a link home. */
+/** Logo symbol + word of the logo, as a link home. */
 export function Brand({ size = 'md', to = '/dashboard', className }: BrandProps) {
   return (
     <Link
@@ -48,7 +74,7 @@ export function Brand({ size = 'md', to = '/dashboard', className }: BrandProps)
       className={cx(styles.brand, size === 'md' ? styles.brandMd : styles.brandSm, className)}
     >
       <LogoMark size={size} />
-      <span className={styles.name}>{APP_NAME}</span>
+      <Wordmark className={styles.name} />
     </Link>
   );
 }
