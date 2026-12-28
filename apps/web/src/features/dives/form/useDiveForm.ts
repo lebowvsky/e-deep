@@ -90,9 +90,6 @@ export interface DiveFormActions {
   addMember: (member: Omit<TeamMemberValue, 'key'>) => void;
   removeMember: (key: string) => void;
   setMemberLevel: (key: string, level: string) => void;
-  addDecoStop: () => void;
-  removeDecoStop: (key: string) => void;
-  changeDecoStop: (key: string, part: 'depthM' | 'durationMin', value: string) => void;
   /** « Reprendre » of the suggestion: dive team, equipment and conditions of `source`. */
   resume: (source: DiveDetailView) => void;
   /** « Repartir de zéro »: new starting values, messages cleared. */
@@ -168,10 +165,6 @@ function createActions(
       dispatch({ type: 'addMember', member: { ...member, key: member.id ?? newId() }, context }),
     removeMember: (key) => dispatch({ type: 'removeMember', key, context }),
     setMemberLevel: (key, level) => dispatch({ type: 'setMemberLevel', key, level, context }),
-    addDecoStop: () => dispatch({ type: 'addDecoStop', key: newId(), context }),
-    removeDecoStop: (key) => dispatch({ type: 'removeDecoStop', key, context }),
-    changeDecoStop: (key, part, value) =>
-      dispatch({ type: 'changeDecoStop', key, part, value, context }),
     resume: (source) => dispatch({ type: 'merge', values: carriedValues(source), context }),
     reset: (values) => dispatch({ type: 'reset', values, ids: drawIds(newId) }),
   };

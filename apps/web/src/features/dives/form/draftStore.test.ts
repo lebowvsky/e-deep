@@ -171,6 +171,23 @@ describe('createLocalDraftStore', () => {
     expect(await store.load(key)).toBeNull();
   });
 
+  it('drops the deco stops and the surface interval of an older draft (D-16, D-17)', async () => {
+    const store = createLocalDraftStore(DIVER, localStorage, () => draft.savedAt);
+    const older = {
+      ...draft.values,
+      decompression: true,
+      decoStops: [{ key: 'k1', depthM: '6', durationMin: '2' }],
+      repetitive: true,
+      surfaceInterval: '1:30',
+    };
+    localStorage.setItem(stored, JSON.stringify({ ...draft, version: 3, values: older }));
+
+    const restored = await store.load(key);
+    expect(restored?.values).toEqual({ ...draft.values, decompression: true, repetitive: true });
+    expect(restored?.values).not.toHaveProperty('decoStops');
+    expect(restored?.values).not.toHaveProperty('surfaceInterval');
+  });
+
   it('ignores a draft of version 2, written without the ids of the dive', async () => {
     const store = createLocalDraftStore(DIVER, localStorage, () => draft.savedAt);
     const { values, savedAt } = draft;

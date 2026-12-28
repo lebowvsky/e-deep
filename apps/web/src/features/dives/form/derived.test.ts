@@ -6,6 +6,7 @@ import {
   EMPTY_SECTION_SUMMARY,
   sectionStatus,
   sectionSummary,
+  surfaceIntervalProposalText,
   teamCount,
 } from './derived';
 import { emptyDiveFormValues } from './model';
@@ -59,18 +60,16 @@ describe('sectionStatus', () => {
         validValues({ safetyStop: true, safetyStopDurationMin: '3', safetyStopDepthM: '5' }),
       ),
     ).toEqual({ status: 'complete' });
-    expect(sectionStatus('run', validValues({ repetitive: true }))).toEqual({ status: 'empty' });
+    // Switches alone (D-16, D-17): turned on, they are complete answers.
+    expect(sectionStatus('run', validValues({ repetitive: true }))).toEqual({
+      status: 'complete',
+    });
+    expect(sectionStatus('run', validValues({ decompression: true }))).toEqual({
+      status: 'complete',
+    });
     expect(
-      sectionStatus(
-        'run',
-        validValues({
-          safetyStop: true,
-          safetyStopDurationMin: '3',
-          safetyStopDepthM: '5',
-          repetitive: true,
-        }),
-      ),
-    ).toEqual({ status: 'partial', missing: 'Intervalle de surface' });
+      sectionStatus('run', validValues({ safetyStop: true, safetyStopDurationMin: '3' })),
+    ).toEqual({ status: 'partial', missing: 'Profondeur du palier' });
   });
 
   it('counts the dive team complete with one buddy', () => {
@@ -96,6 +95,9 @@ describe('sectionSummary', () => {
       bottomTemperatureC: '14',
     });
     expect(sectionSummary('run', values)).toBe('Palier de sécurité 3 min à 5 m');
+    expect(sectionSummary('run', validValues({ decompression: true, repetitive: true }))).toBe(
+      'Paliers de déco. · Successive',
+    );
     expect(sectionSummary('team', values)).toBe('Toi, Lucas Bernard, Thao Nguyen');
     expect(sectionSummary('equipment', values)).toBe('Air · 12 L · 200 bar · 7 mm');
     expect(sectionSummary('conditions', values)).toBe('Bateau · Peu agitée · Faible · 16 → 14 °C');
@@ -149,5 +151,20 @@ describe('divePreview', () => {
 
   it('counts the diver in the dive team', () => {
     expect(teamCount(validValues({ team: [lucas] }))).toBe(2);
+  });
+});
+
+describe('surfaceIntervalProposalText', () => {
+  it.each([
+    [45, '45 min'],
+    [59, '59 min'],
+    [60, '1 h'],
+    [61, '1 h 01'],
+    [210, '3 h 30'],
+    [719, '11 h 59'],
+  ])('says %i min as « %s »', (intervalMin, spoken) => {
+    expect(surfaceIntervalProposalText({ intervalMin, previousNumber: 127 })).toBe(
+      `Proposé : ${spoken} après la n° 127`,
+    );
   });
 });

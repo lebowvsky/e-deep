@@ -129,21 +129,6 @@ describe('Déroulé', () => {
       }),
     ).toBe('Le palier doit durer moins que la plongée (10 min).');
   });
-
-  it('wants every decompression stop complete', () => {
-    const stop = { key: 'k1', depthM: '6', durationMin: '' };
-    expect(errorOf('decoStops', { decompression: true, decoStops: [stop] })).not.toBeNull();
-    expect(
-      errorOf('decoStops', { decompression: true, decoStops: [{ ...stop, durationMin: '2' }] }),
-    ).toBeNull();
-    expect(errorOf('decoStops', { decompression: false, decoStops: [stop] })).toBeNull();
-  });
-
-  it('reads the surface interval as h:mm', () => {
-    expect(errorOf('surfaceInterval', { repetitive: true, surfaceInterval: '1:30' })).toBeNull();
-    expect(errorOf('surfaceInterval', { repetitive: true, surfaceInterval: '' })).toBeNull();
-    expect(errorOf('surfaceInterval', { repetitive: true, surfaceInterval: '90' })).not.toBeNull();
-  });
 });
 
 describe('Palanquée', () => {
