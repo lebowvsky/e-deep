@@ -147,7 +147,8 @@ e-deep/
 │   │   ├── CLAUDE.md             règles du design system pour les agents
 │   │   ├── design/               handoff : README (spec), screenshots/, mockups/ (lecture seule)
 │   │   ├── scripts/              generate-tokens.ts, screenshot.mjs (Playwright), check-public-bundle.mjs
-│   │   ├── public/marketing/     aperçu produit de l'accueil (WebP)
+│   │   ├── public/               favicons, apple-touch-icon, og-image (D94) ; marketing/ : aperçu
+│   │   │                         produit de l'accueil (WebP)
 │   │   └── src/
 │   │       ├── app/              App, providers, router + routes.tsx, routes/ (pages), layout/ (AppShell,
 │   │       │                     PublicLayout…), logoutRoute.ts (action /logout)
@@ -168,7 +169,8 @@ e-deep/
 │   │       ├── shared/session/   port authClient (adaptateur HTTP ; faux client des tests et de ?state=),
 │   │       │                     meApi, loaders requireSession / redirectIfAuthenticated, endSession,
 │   │       │                     authBroadcast, hooks useMe / useCurrentDiver
-│   │       ├── shared/{ui,hooks,lib,config}  config/app.ts : APP_NAME, drapeaux features / privacy ;
+│   │       ├── shared/{ui,hooks,lib,config}  config/app.ts : APP_NAME, BRAND_WORDMARK (D94),
+│   │       │                     drapeaux features / privacy ;
 │   │       │                     lib/ : browserApiClient (client de @e-deep/client branché sur le
 │   │       │                     navigateur), queryClient.ts (TanStack Query), avatarColor,
 │   │       │                     newId (UUIDv7) ;
@@ -953,6 +955,7 @@ le lot 1f.
 | D91 | **Barre d'onglets native** (validée le 2026-12-22, avec la session S1 des maquettes). Les 3 onglets (Carnet, Sites, Réglages) passent par les onglets natifs d'Expo Router (`expo-router/native-tabs`), pas par une barre faite à la main. L'app ne fixe que l'ordre, les libellés, les icônes (SF Symbols sur iOS, Material Symbols sur Android) et la teinte `accent` ; sur iOS 26, le système dessine le fond.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Comportement, accessibilité et apparence du système sans code à maintenir. Coût accepté : fond et hauteur non réglables sur iOS 26, hauteur non mesurable ; ceux des maquettes sont indicatifs (`apps/mobile/design/README.md` § 9).                                                                                                                                                                                     |
 | D92 | **Tokens natifs** (validés le 2026-12-22, après la critique des maquettes). Les valeurs propres à l'app mobile (échelle typographique iOS et Android, tailles minimales dont la cible tactile de 44 pt / 48 dp, icônes de 24 et 28, opacité pressée) forment le groupe `native` de `packages/design-tokens/src/tokens.ts`, en deux branches `ios` et `android` aux mêmes clés. `apps/mobile/src/theme/` choisit la branche selon `Platform.OS` (`theme.size`, `theme.hitTarget`, `nativeTextVariant`). Aucune couleur nouvelle : le mobile lit `color` tel quel.                                                                                                                                                                                                                                                                                                                                            | Le générateur SCSS du web ne lit que les groupes qu'il nomme : `native` n'en sort pas, sans toucher au script, alors que des entrées dans `type` ou `layout` seraient apparues dans le SCSS du web. Une seule source reste (D50). Détail des valeurs : `apps/mobile/design/critique.md` § 3.                                                                                                                             |
 | D93 | **M1 de l'app mobile démarre sur le SDK 58** (validée le 2026-12-22). La montée au SDK 59 se fait dans une PR dédiée dès sa sortie stable, entre deux lots de M1 au besoin, après vérification de MapLibre et de SQLCipher (`/_dev/db`). Amende D56 (« avant le premier écran »).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `expo@59` est encore sous le tag `next` : attendre bloquerait M1 sans date connue.                                                                                                                                                                                                                                                                                                                                       |
+| D94 | **Logo edeep-diving** (validé le 2026-12-21). Un « e » en anneau `textHigh` dont la barre est une vague `accent`, suivi du mot « edeep-diving » : « edeep » en `textHigh` graisse 600, « -diving » en `textLow` graisse 500, sans espace. Ce mot (`BRAND_WORDMARK`, `shared/config/app.ts`) est **distinct d'`APP_NAME`**, qui reste « E-Deep » (titres, textes, consentement santé). Web : `LogoMark` dessine le symbole seul, sans tuile (trait `iconStroke.brand`), `Brand` et l'en-tête de `/welcome` et `/consent` affichent le mot par `Wordmark`, lu d'un seul tenant ; favicons SVG et ICO (web, admin), `apple-touch-icon`, `og:url` et `og:image` (1200 × 630) sur `https://edeep-diving.com/`. Sources et règles d'usage dans le kit du porteur, hors dépôt ; l'app mobile suit dans une PR dédiée.                                                                                              | Le mot reprend le domaine de production. `APP_NAME` entre dans `healthConsentText`, indexé par version (D38) : le changer modifierait le texte d'une version déjà acceptée.                                                                                                                                                                                                                                              |
 
 ## 11. Points ouverts
 
@@ -1342,11 +1345,12 @@ Issus de l'authentification (lots 0 à 8, PR #22 à #31, 2026-11-20 → 2026-11-
   nouveau mot de passe (« 128 caractères maximum. ») au lieu d'un refus neutre.
 - **Profil incomplet possible en base** (`divers` sans niveau) : borné par `onboarding-required` et
   le type `CompleteDiver` ; le `down()` d'`AllowIncompleteDiverProfile` échoue tant qu'il en existe.
-- **Accueil** (D45) : pas de pré-rendu de `/` (SEO limité au `<title>` et aux méta) ; `og:image` et
-  `og:url` à ajouter quand un domaine existera ; aperçu produit tiré des captures de maquette, à
-  remplacer par de vraies captures. Rolldown découpe l'accueil en 6 chunks. La liste autorisée de
-  `check:public-bundle` accepte encore tout `shared/session/(api|lib|hooks)` : à resserrer par nom
-  de module.
+- **Accueil** (D45) : pas de pré-rendu de `/` (SEO limité au `<title>` et aux méta) ; ~~`og:image`
+  et `og:url` à ajouter quand un domaine existera~~ : soldé par D94 ; aperçu produit tiré des
+  captures de maquette, à remplacer par de vraies captures : celles de `apps/web/public/marketing/`
+  montrent encore l'ancien logo (deux vagues sur une tuile, « E-Deep »). Rolldown découpe
+  l'accueil en 6 chunks. La liste autorisée de `check:public-bundle` accepte encore tout
+  `shared/session/(api|lib|hooks)` : à resserrer par nom de module.
 - **Admin** : le shell (layout, titres) reste en partie en anglais. Code dupliqué entre web et admin
   (réaction au 401, `promiseCache`, `ErrorBoundary`…) : factorisation dans `@e-deep/client` (§6) ;
   le client API, les guards, `safeNext` et `formatRetryDelay` y sont déjà (lots 1a et 1b),

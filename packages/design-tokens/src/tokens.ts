@@ -283,9 +283,6 @@ export const layout = {
   drawerWidth: 296,
   brandMark: 28,
   brandMarkSm: 24,
-  brandGlyph: 16,
-  brandGlyphSm: 13,
-  brandRadius: 8,
   blurGlass: 12,
   blurScrim: 6,
   hairline: 2, // map scale bar, empty chart bar
@@ -412,7 +409,6 @@ export const layout = {
   checkbox: 18,
   strengthBarHeight: 4, // segments of the password gauge
   brandMarkLg: 40, // logo of the auth screens
-  brandGlyphLg: 22,
   // Landing (welcome.jsx)
   heroPadTop: 56,
   heroPadBottom: 72,
@@ -456,8 +452,9 @@ export const layout = {
 // Icon sizes (px) — TS only: used as SVG width/height attributes.
 export const iconSize = { xs: 12, sm: 14, md: 16, lg: 18, xl: 20, xxl: 22 } as const;
 
-// Icon stroke widths — TS only (SVG attribute). `bold` = FAB plus.
-export const iconStroke = { regular: 1.5, bold: 2.2, brand: 1.6 } as const;
+// Icon stroke widths — TS only (SVG attribute). `bold` = FAB plus; `brand` = logo symbol, in the
+// units of its 48-wide viewBox (D94).
+export const iconStroke = { regular: 1.5, bold: 2.2, brand: 6.5 } as const;
 
 // Buddy avatar backgrounds (dives-list.jsx · BUDDY) — TS only: picked per buddy at runtime, from
 // the buddy id, since the colour is not stored. Muted navy-family tones under white initials.
