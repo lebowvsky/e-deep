@@ -21,10 +21,12 @@ jest.mock('react-native-safe-area-context', () => {
   );
   return mock;
 });
+const mockRouter = { navigate: jest.fn() };
 // The header is the navigator's: only its visibility is asked for.
 jest.mock('expo-router', () => ({
   Stack: { Screen: jest.fn(() => null) },
   useIsFocused: jest.fn(() => true),
+  useRouter: () => mockRouter,
 }));
 jest.mock('@/features/auth/session/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/sync/SyncProvider', () => ({ useSync: jest.fn() }));
@@ -67,9 +69,10 @@ const DIVES: LocalDive[] = [
     participation: syncParticipation('p3', 'e3', { maxDepthM: 32.4, durationMin: 48 }),
     site: revellata,
     buddies: [
-      syncBuddy('b1', { firstName: 'Lucas', lastName: 'Bernard' }),
-      syncBuddy('b2', { firstName: 'Inès', lastName: 'Moreau' }),
+      { ...syncBuddy('b1', { firstName: 'Lucas', lastName: 'Bernard' }), level: null },
+      { ...syncBuddy('b2', { firstName: 'Inès', lastName: 'Moreau' }), level: null },
     ],
+    diverLevel: null,
   },
   {
     number: 2,
@@ -77,6 +80,7 @@ const DIVES: LocalDive[] = [
     participation: syncParticipation('p2', 'e2', { maxDepthM: 18.6, durationMin: 52 }),
     site: syncSite('s2', { name: 'La Bibliothèque', region: 'Corse' }),
     buddies: [],
+    diverLevel: null,
   },
   {
     number: 1,
@@ -84,6 +88,7 @@ const DIVES: LocalDive[] = [
     participation: syncParticipation('p1', 'e1', { maxDepthM: 30.8, durationMin: 41 }),
     site: syncSite('s3', { name: 'Épave du Donator' }),
     buddies: [],
+    diverLevel: null,
   },
 ];
 
@@ -142,11 +147,15 @@ describe('the log (screen 10)', () => {
     expect(screen.getByText('Calvi · Corse')).toBeOnTheScreen();
   });
 
-  it('offers nothing that does not work yet', async () => {
+  it('opens a dive, and offers nothing that does not work yet', async () => {
     await render(page());
-    await screen.findByText('La Bibliothèque');
+    await userEvent.setup().press(await screen.findByRole('button', { name: /^Plongée 2,/ }));
 
-    expect(screen.queryByRole('button', { name: /plongée/i })).not.toBeOnTheScreen();
+    expect(mockRouter.navigate).toHaveBeenCalledWith({
+      pathname: '/dives/[id]',
+      params: { id: 'e2' },
+    });
+    expect(screen.queryByRole('button', { name: /nouvelle plongée/i })).not.toBeOnTheScreen();
   });
 
   it('keeps the dives on screen when a sync fails, and offers to try again', async () => {

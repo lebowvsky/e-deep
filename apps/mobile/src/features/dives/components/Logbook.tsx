@@ -7,7 +7,7 @@ import {
   type DivesQuery,
   type LoggedDive,
 } from '@e-deep/client/dives';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, RefreshControl } from 'react-native';
 
@@ -15,7 +15,6 @@ import type { SignedInSession } from '@/features/auth/session/SessionProvider';
 import { SyncLine } from '@/features/sync/components/SyncLine';
 import type { Sync } from '@/features/sync/SyncProvider';
 import { useRequestedSync } from '@/features/sync/useRequestedSync';
-import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { theme } from '@/theme/theme';
 
@@ -32,6 +31,7 @@ import { NoResults } from './NoResults';
 import { Page, pageStyles } from './Page';
 import { ResultsLine } from './ResultsLine';
 import { SearchBar, SearchField } from './SearchBar';
+import { UnreadableLog } from './UnreadableLog';
 
 const NO_DIVES: LoggedDive[] = [];
 const WITH_HEADER = { headerShown: true };
@@ -57,6 +57,12 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
   const [sheet, setSheet] = useState<{ section?: SheetSection | undefined } | null>(null);
   useCountAnnouncement(selection.query, foundDives(selection.summary.count));
 
+  const router = useRouter();
+  // `navigate`, not `push`: two quick taps open the dive once.
+  const open = useCallback(
+    (id: string) => router.navigate({ pathname: '/dives/[id]', params: { id } }),
+    [router],
+  );
   const { q, sort } = selection.query;
   const withYear = !isGroupedByMonth(sort);
   const renderRow = useCallback(
@@ -64,22 +70,22 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
       item.kind === 'month' ? (
         <MonthHeader month={item.month} total={item.total} />
       ) : (
-        <DiveCard dive={item.dive} isDeepest={item.isDeepest} search={q} withYear={withYear} />
+        <DiveCard
+          dive={item.dive}
+          isDeepest={item.isDeepest}
+          search={q}
+          withYear={withYear}
+          onOpen={open}
+        />
       ),
-    [q, withYear],
+    [q, withYear, open],
   );
 
   if (isError) {
     return (
       <Page>
         <Stack.Screen options={WITH_HEADER} />
-        <EmptyState
-          icon="warning"
-          title="Données illisibles"
-          message="Les données de l’app sur cet appareil n’ont pas pu être lues. Réessaie, ou déconnecte-toi pour repartir de zéro."
-        >
-          <Button label="Réessayer" onPress={() => void refetch()} />
-        </EmptyState>
+        <UnreadableLog onRetry={() => void refetch()} />
       </Page>
     );
   }

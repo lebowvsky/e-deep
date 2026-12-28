@@ -1,7 +1,7 @@
 # Plan : app mobile, des fondations à la publication sur les stores
 
 Statut : **validé le 2026-12-12, en cours** (fondations F1 à F4 et M0 terminés le 2026-12-22 ;
-phase D terminée le 2026-12-22 ; M1 en cours, sur le SDK 58, D93).
+phase D terminée le 2026-12-22 ; M1 terminé avec le lot 5 le 2026-12-29, sur le SDK 58, D93).
 Feuille de route et phases validées ; décisions validées : **D89 et D90**, **D85 et D-54**
 (2026-12-15, au début de F3), **D87 et D88** (2026-12-15, M0), **D86** (2026-12-22, avant la
 phase D), **D91** (2026-12-22, session S1 de la phase D), **D92** (2026-12-22, tokens natifs), **D93** (2026-12-22, M1 sur le SDK 58). Ce plan reprend le plan fondations
@@ -376,10 +376,22 @@ Règles communes à toutes les phases :
   12 (lot 4), l'ouverture d'une plongée avec le détail (lot 5).
 - **Lot 4** (2026-12-29) : recherche, filtres et tri calculés en mémoire par `@e-deep/client/dives`, comme
   sur le web ; aucune dépendance ajoutée (curseur de profondeur écrit dans l'app). Écarts : design § 9.
+- **Lot 5** (2026-12-29) : détail en lecture seule, dans l'onglet Carnet (`(app)/(tabs)/dives/[id]`) et non
+  au-dessus des onglets : les maquettes 20 à 22 gardent la barre. Écarts : design § 9.
+- **Revue de sécurité** (2026-12-29, lecture du code) : aucun point critique, élevé ou moyen. Un point
+  faible corrigé dans le lot 5 : une purge qui échouait tôt (lecture de l'id, fermeture de la base)
+  laissait le carnet en mémoire. À vérifier sur appareil : sélecteur d'apps avec la feuille ouverte,
+  aucun corps de `sync/pull` dans le cache HTTP d'iOS (`Library/Caches`).
+- **Mesure à 1 000 plongées** (2026-12-29, build de release Android, émulateur API 35 avec le GPU du
+  poste ; 127 plongées entre parenthèses) : image médiane 20 ms (20), 99e centile 44 à 48 ms (34),
+  images en retard 5 à 6 % (1 à 2 %) ; lecture de la base 70 à 150 ms (15 à 35), conversion 60 à 85 ms
+  (7 à 15), recherche 30 à 50 ms (3 à 8), ouverture d'un détail moins de 1 ms ; aucune zone vide en
+  défilement rapide. Pas de pagination ni de requête par plongée à ajouter. À confirmer sur un
+  téléphone réel d'entrée de gamme (M6).
 - **Prérequis** : F3b (pull et `applyPage`), M0, maquettes D du carnet et du détail.
 - **Périmètre** : `apps/mobile/src/shared/lib/localStore/` (adaptateur expo-sqlite du port
   `LocalStore`, migrations par `PRAGMA user_version`), `apps/mobile/src/features/{dives,sync}/`,
-  routes `(app)/(tabs)/dives`, `(app)/dives/[id]`.
+  routes `(app)/(tabs)/dives` et `(app)/(tabs)/dives/[id]`.
 - **Agent** : `react-native-developer`. Skills : `developing-react-native` (données et hors ligne,
   listes et performance, accessibilité), `offline-sync`, `implement-native-screen`,
   `designing-ui-ux`.

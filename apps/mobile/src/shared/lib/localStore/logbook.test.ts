@@ -1,5 +1,11 @@
 import type { LocalStore } from '@e-deep/client/sync';
-import { syncBuddy, syncEvent, syncParticipation, syncSite } from '@e-deep/client/testing';
+import {
+  syncBuddy,
+  syncEvent,
+  syncLevel,
+  syncParticipation,
+  syncSite,
+} from '@e-deep/client/testing';
 
 import { migrateDatabase } from '../db/migrations';
 import { createLogbook } from './logbook';
@@ -75,6 +81,28 @@ describe('createLogbook', () => {
 
     expect(dive?.site.id).toBe('site');
     expect(dive?.buddies.map(({ id }) => id)).toEqual(['buddy-1', 'buddy-2']);
+  });
+
+  it('gives their level to the diver and the buddies, `null` for one the device does not hold', async () => {
+    await store.transaction(async (tx) => {
+      await tx.replaceLevels([syncLevel('n2'), syncLevel('n3')]);
+      await tx.upsert('buddies', syncBuddy('buddy-1', { certificationLevelId: 'N3' }));
+      await tx.upsert('buddies', syncBuddy('buddy-2', { certificationLevelId: 'gone' }));
+      await tx.upsert('buddies', syncBuddy('buddy-3', { certificationLevelId: null }));
+      await tx.upsert('events', syncEvent('dive', 'site'));
+      await tx.upsert(
+        'participations',
+        syncParticipation('p', 'dive', {
+          certificationLevelId: 'n2',
+          buddyIds: ['buddy-1', 'buddy-2', 'buddy-3'],
+        }),
+      );
+    });
+
+    const [dive] = await createLogbook(connection).read();
+
+    expect(dive?.diverLevel?.id).toBe('n2');
+    expect(dive?.buddies.map(({ level }) => level?.id ?? null)).toEqual(['n3', null, null]);
   });
 
   it('refuses a dive without its site rather than leaving it out silently', async () => {

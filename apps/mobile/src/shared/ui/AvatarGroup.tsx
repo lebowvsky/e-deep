@@ -3,6 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { nativeTextVariant, theme } from '@/theme/theme';
 
+import { Icon } from './Icon';
+
 /** Above it, the last avatar gives the number of the others: « +3 ». */
 const MAX_AVATARS = 4;
 
@@ -50,16 +52,25 @@ export function AvatarGroup({ members }: { members: readonly AvatarMember[] }) {
 }
 
 /** One avatar, without the ring that separates those of a group. Decorative too. */
-export function Avatar({ member }: { member: AvatarMember }) {
+export function Avatar({ member, isLarge = false }: { member: AvatarMember; isLarge?: boolean }) {
   return (
     <View
-      style={[styles.avatar, styles.single, avatarColorOf(member.id)]}
+      style={[styles.avatar, isLarge ? styles.large : styles.single, avatarColorOf(member.id)]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Text style={styles.initials} allowFontScaling={false}>
+      <Text style={isLarge ? styles.largeInitials : styles.initials} allowFontScaling={false}>
         {member.initials}
       </Text>
+    </View>
+  );
+}
+
+/** The diver in their own team: a neutral icon rather than initials (design, S1). */
+export function SelfAvatar() {
+  return (
+    <View style={[styles.avatar, styles.large, styles.self]}>
+      <Icon name="diver" size={theme.iconSize.xl} color={theme.color.textHigh} />
     </View>
   );
 }
@@ -84,11 +95,23 @@ const styles = StyleSheet.create({
     height: theme.size.avatarSm,
     borderWidth: 0,
   },
+  large: {
+    width: theme.size.avatarLg,
+    height: theme.size.avatarLg,
+    borderWidth: 0,
+  },
+  self: {
+    backgroundColor: theme.color.surface3,
+  },
   overlapping: {
     marginLeft: -theme.size.avatarOverlap,
   },
   others: {
     backgroundColor: theme.color.surface3,
+  },
+  largeInitials: {
+    ...nativeTextVariant('initialsLg'),
+    color: theme.color.textHigh,
   },
   initials: {
     ...nativeTextVariant('initialsSm'),
