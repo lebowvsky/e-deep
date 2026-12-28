@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { filledDive } from '../mocks/diveFormFixture';
-import { makeDive } from '@e-deep/client/testing';
+import { filledDive } from '../testing';
+import { makeDive } from '../testing';
 import { emptyDiveFormValues } from './model';
 import {
   carriedValues,

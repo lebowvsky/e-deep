@@ -11,7 +11,7 @@ import { FormField } from '@/shared/ui/FormField';
 import { Icon } from '@/shared/ui/Icon';
 import { Sheet } from '@/shared/ui/Sheet';
 import { TextInput } from '@/shared/ui/TextInput';
-import type { DiveFormSiteOption } from '../../../form/sources';
+import type { DiveFormSiteOption } from '@e-deep/client/dive-form';
 import styles from './QuickCreateSitePanel.module.scss';
 
 export interface QuickCreateSitePanelProps {

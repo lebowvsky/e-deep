@@ -5,11 +5,11 @@ import { formatNumberInputValue } from '@e-deep/client/format';
 import { toGeoPoint } from '@e-deep/client/model';
 import { findMatchingSite, type MatchableSite } from '@e-deep/client/sites';
 import {
-  emptyDiveFormValues,
   type DiveFormValues,
+  emptyDiveFormValues,
   type SiteValue,
   type TeamMemberValue,
-} from './model';
+} from '@e-deep/client/dive-form';
 
 /** A site of the diver, as the matching rule reads it. */
 export interface ShareSiteOption extends MatchableSite {

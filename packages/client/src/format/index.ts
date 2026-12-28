@@ -49,5 +49,6 @@ export {
   splitMinutes,
 } from './format';
 export { hashOf } from './hash';
+export { normalizeNumberInput, parseNumberInput, type NumberInputFormat } from './numberInput';
 export { formatRetryDelay } from './retryDelay';
 export { findTextMatch, foldText, isSameText, matchesText, type TextMatch } from './textMatch';

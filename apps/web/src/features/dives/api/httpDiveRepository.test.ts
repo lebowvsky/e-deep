@@ -3,8 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, type ApiClient } from '@e-deep/client/http';
 import { createFakeApiClient } from '@e-deep/client/testing';
-import { toSaveDiveInput } from '../form/convert';
-import { editTarget } from '../form/prefill';
+import { editTarget, type SaveDiveInput, toSaveDiveInput } from '@e-deep/client/dive-form';
 import { filledDive, validValues } from '../mocks/diveFormFixture';
 import {
   createHttpDiveRepository,
@@ -14,7 +13,6 @@ import {
   toDiveWriteRequest,
 } from './httpDiveRepository';
 import { divesKeys } from '@e-deep/client/contracts';
-import type { SaveDiveInput } from './saveDive';
 
 const IDS = { eventId: 'new-event', newSiteId: 'new-site' };
 /** Every chosen site is in the log on the API. */

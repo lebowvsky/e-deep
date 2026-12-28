@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { DiveFormPreview } from '../../../form/derived';
+import type { DiveFormPreview } from '@e-deep/client/dive-form';
 import { DivePreviewCard } from '../DivePreviewCard';
 import { SectionNav, type SectionNavItem } from '../SectionNav';
 import styles from './FormAside.module.scss';

@@ -11,7 +11,7 @@ import type {
   DiveWriteParticipation,
   DiveWriteSite,
 } from '@e-deep/shared';
-import type { DiveFormField } from '../form/model';
+import type { DiveFormField } from './model';
 
 export interface SaveDiveInput {
   /** `create` for a new or duplicated dive, `update` when editing `event.id`. */

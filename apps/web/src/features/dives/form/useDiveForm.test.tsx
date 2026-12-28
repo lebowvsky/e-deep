@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SaveDive, SaveDiveResult } from '../api/saveDive';
+import type { SaveDive, SaveDiveResult } from '@e-deep/client/dive-form';
 import { CONTEXT, validValues } from '../mocks/diveFormFixture';
 import { createLocalDraftStore, storageKeyOf, type DiveDraft, type DraftStore } from './draftStore';
 import { purgeAllDrafts } from './draftPurge';

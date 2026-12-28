@@ -1,8 +1,12 @@
 import { useScrollSpy } from '@/shared/hooks/useScrollSpy';
 import { cx } from '@/shared/lib/classNames';
 import { Card } from '@/shared/ui/Card';
-import type { SectionStatus } from '../../../form/derived';
-import { DIVE_FORM_SECTIONS, SECTION_TITLES, type DiveFormSection } from '../../../form/model';
+import {
+  DIVE_FORM_SECTIONS,
+  type DiveFormSection,
+  SECTION_TITLES,
+  type SectionStatus,
+} from '@e-deep/client/dive-form';
 import { sectionId } from '../fieldBinding';
 import { SectionStatusIcon, sectionStatusText } from '../SectionStatusIcon';
 import styles from './SectionNav.module.scss';

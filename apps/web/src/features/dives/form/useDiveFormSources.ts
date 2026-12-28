@@ -6,7 +6,7 @@ import { useApiClient } from '@/shared/hooks/useApiClient';
 import { useSites } from '@/shared/sites/hooks/useSites';
 import { toDiveLog, type DiveLogOwner } from '../api/divesApi';
 import type { LoggedDive } from '@e-deep/client/dives';
-import { buildDiveFormSources, type DiveFormSources } from './sources';
+import { buildDiveFormSources, type DiveFormSources } from '@e-deep/client/dive-form';
 
 export type DiveFormSourcesState =
   | { status: 'loading' }

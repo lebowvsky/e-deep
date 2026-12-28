@@ -2,11 +2,17 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SaveDive, SaveDiveResult } from '../../../api/saveDive';
-import { EMPTY_SECTION_SUMMARY } from '../../../form/derived';
-import type { DiveFormValues } from '../../../form/model';
-import { duplicateDiveValues, editDiveValues, editTarget } from '../../../form/prefill';
-import { deviceUtcOffsetMinutes, toLocalIso } from '../../../form/timeLink';
+import {
+  deviceUtcOffsetMinutes,
+  type DiveFormValues,
+  duplicateDiveValues,
+  editDiveValues,
+  editTarget,
+  EMPTY_SECTION_SUMMARY,
+  type SaveDive,
+  type SaveDiveResult,
+  toLocalIso,
+} from '@e-deep/client/dive-form';
 import { CONTEXT, filledDive, formSourcesOf, validValues } from '../../../mocks/diveFormFixture';
 import { makeDive, mockDives, mockSites } from '@e-deep/client/testing';
 import { LOCKED_EVENT_HINT } from '../fieldBinding';

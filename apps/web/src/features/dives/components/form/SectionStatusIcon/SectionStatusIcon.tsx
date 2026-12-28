@@ -1,5 +1,5 @@
 import { Icon } from '@/shared/ui/Icon';
-import type { SectionStatus } from '../../../form/derived';
+import type { SectionStatus } from '@e-deep/client/dive-form';
 import styles from './SectionStatusIcon.module.scss';
 
 export interface SectionStatusIconProps {

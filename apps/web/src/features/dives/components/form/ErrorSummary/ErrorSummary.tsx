@@ -1,5 +1,5 @@
 import { Icon } from '@/shared/ui/Icon';
-import { FIELD_LABELS, type DiveFormField } from '../../../form/model';
+import { type DiveFormField, FIELD_LABELS } from '@e-deep/client/dive-form';
 import { fieldId } from '../fieldBinding';
 import styles from './ErrorSummary.module.scss';
 

@@ -1,4 +1,4 @@
-import type { SectionStatus } from '../../../form/derived';
+import type { SectionStatus } from '@e-deep/client/dive-form';
 
 /** Spoken state: « complète », « partielle, il manque Pression fin », « vide ». */
 export function sectionStatusText(status: SectionStatus): string {
