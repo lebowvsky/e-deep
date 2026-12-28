@@ -96,6 +96,18 @@ describe('toSaveDiveInput', () => {
     expect(on?.participation).toMatchObject({ safetyStopDurationMin: 3, safetyStopDepthM: 5 });
   });
 
+  it('sends the decompression and repetitive switches alone (D-16, D-17)', () => {
+    const input = toSaveDiveInput(
+      validValues({ decompression: true, repetitive: true }),
+      { kind: 'create' },
+      IDS,
+      ALL_SITES_SAVED,
+    );
+    expect(input?.participation).toMatchObject({ hasDecompression: true, isRepetitive: true });
+    expect(input?.participation).not.toHaveProperty('decoStops');
+    expect(input?.participation).not.toHaveProperty('surfaceInterval');
+  });
+
   it('sends the same ids on a retry: a save that timed out is not written twice', () => {
     const values = validValues({ site: { id: null, name: 'Le Sec' } });
     expect(toSaveDiveInput(values, { kind: 'create' }, IDS, ALL_SITES_SAVED)).toEqual(

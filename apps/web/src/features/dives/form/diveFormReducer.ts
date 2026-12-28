@@ -6,7 +6,6 @@ import {
   DIVE_FORM_FIELDS,
   isDirtyValues,
   SAFETY_STOP_DEFAULTS,
-  type DecoStopValue,
   type DiveFormField,
   type DiveFormValues,
   type TeamMemberValue,
@@ -78,15 +77,6 @@ export type DiveFormAction =
   | { type: 'addMember'; member: TeamMemberValue; context: ValidationContext }
   | { type: 'removeMember'; key: string; context: ValidationContext }
   | { type: 'setMemberLevel'; key: string; level: string; context: ValidationContext }
-  | { type: 'addDecoStop'; key: string; context: ValidationContext }
-  | { type: 'removeDecoStop'; key: string; context: ValidationContext }
-  | {
-      type: 'changeDecoStop';
-      key: string;
-      part: 'depthM' | 'durationMin';
-      value: string;
-      context: ValidationContext;
-    }
   /** « Reprendre »: some values replaced by the user, the form stays dirty. */
   | { type: 'merge'; values: Partial<DiveFormValues>; context: ValidationContext }
   /** « Repartir de zéro »: new starting point and another dive (`ids`), messages cleared. */
@@ -269,12 +259,6 @@ const mapTeam = (
   update: (member: TeamMemberValue) => TeamMemberValue,
 ) => team.map((member) => (member.key === key ? update(member) : member));
 
-const mapStops = (
-  stops: readonly DecoStopValue[],
-  key: string,
-  update: (stop: DecoStopValue) => DecoStopValue,
-) => stops.map((stop) => (stop.key === key ? update(stop) : stop));
-
 // ── Reducer ───────────────────────────────────────────────────────────────────────────────────
 
 export function diveFormReducer(state: DiveFormState, action: DiveFormAction): DiveFormState {
@@ -316,36 +300,6 @@ export function diveFormReducer(state: DiveFormState, action: DiveFormAction): D
           team: mapTeam(state.values.team, action.key, (member) => ({
             ...member,
             level: action.level,
-          })),
-        },
-        action.context,
-      );
-    case 'addDecoStop':
-      return updateValues(
-        state,
-        {
-          ...state.values,
-          decoStops: [...state.values.decoStops, { key: action.key, depthM: '', durationMin: '' }],
-        },
-        action.context,
-      );
-    case 'removeDecoStop':
-      return updateValues(
-        state,
-        {
-          ...state.values,
-          decoStops: state.values.decoStops.filter(({ key }) => key !== action.key),
-        },
-        action.context,
-      );
-    case 'changeDecoStop':
-      return updateValues(
-        state,
-        {
-          ...state.values,
-          decoStops: mapStops(state.values.decoStops, action.key, (stop) => ({
-            ...stop,
-            [action.part]: action.value,
           })),
         },
         action.context,

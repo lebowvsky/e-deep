@@ -103,10 +103,3 @@ export function exitFromDuration(
   if (end >= MINUTES_PER_DAY && !isNight) return null;
   return formatClockValue(end % MINUTES_PER_DAY);
 }
-
-/** `h:mm` of the surface interval → minutes, `null` when empty or malformed. */
-export function parseInterval(value: string): number | null {
-  const match = /^(\d{1,2}):([0-5]\d)$/.exec(value.trim());
-  if (!match) return null;
-  return Number(match[1]) * 60 + Number(match[2]);
-}

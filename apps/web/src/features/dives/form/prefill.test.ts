@@ -75,7 +75,6 @@ describe('Dupliquer', () => {
       safetyStopDepthM: '',
       stopsOk: false,
       decompression: false,
-      decoStops: [],
       repetitive: false,
       endPressureBar: '',
       notes: '',

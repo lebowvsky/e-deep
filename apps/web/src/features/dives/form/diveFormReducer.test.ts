@@ -121,7 +121,7 @@ describe('validation display', () => {
   });
 });
 
-describe('dive team and decompression rows', () => {
+describe('dive team rows', () => {
   const lucas = { key: 'b1', id: 'b1', firstName: 'Lucas', lastName: 'Bernard', level: '' };
 
   it('adds a member once, sets a level and removes them', () => {
@@ -144,17 +144,6 @@ describe('dive team and decompression rows', () => {
       { type: 'setMemberLevel', key: 'b1', level: 'N3', context },
     );
     expect(state.submit).toEqual({ status: 'idle' });
-  });
-
-  it('adds, edits and removes decompression rows', () => {
-    let state = run(
-      start(),
-      { type: 'addDecoStop', key: 'k1', context },
-      { type: 'changeDecoStop', key: 'k1', part: 'depthM', value: '6', context },
-    );
-    expect(state.values.decoStops).toEqual([{ key: 'k1', depthM: '6', durationMin: '' }]);
-    state = run(state, { type: 'removeDecoStop', key: 'k1', context });
-    expect(state.values.decoStops).toEqual([]);
   });
 });
 

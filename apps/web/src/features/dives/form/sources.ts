@@ -119,27 +119,41 @@ export function diveNumberFor(
 const MS_PER_MINUTE = 60_000;
 const REPETITIVE_WINDOW_MIN = 12 * 60;
 
+/** What « Plongée successive » proposes (D-17): shown as text, never stored. */
+export interface SurfaceIntervalProposal {
+  /** Minutes between the end of the previous dive and the start of this one. */
+  intervalMin: number;
+  /** Logbook number of that previous dive. */
+  previousNumber: number;
+}
+
 /**
  * Surface interval since the dive that ended last before `startedAt` (ISO with offset), when it is
  * under 12 h: the form proposes « Plongée successive » with it (D-17, the diver confirms). The
- * edited dive itself is skipped. `null` without such a dive.
+ * edited dive itself is skipped. `null` without such a dive, and when a dive of the log is still
+ * under way at `startedAt` (started before, ended after): the log contradicts the entry.
  */
 export function proposeSurfaceInterval(
   log: readonly LoggedDive[],
   startedAt: string,
   editedId: string | null,
-): number | null {
+): SurfaceIntervalProposal | null {
   const start = Date.parse(startedAt);
   if (Number.isNaN(start)) return null;
-  let latestEnd: number | null = null;
+  let latest: { end: number; number: number } | null = null;
   for (const dive of log) {
     if (dive.id === editedId) continue;
-    const end = Date.parse(dive.date) + dive.durationMin * MS_PER_MINUTE;
-    if (end <= start && (latestEnd === null || end > latestEnd)) latestEnd = end;
+    const begin = Date.parse(dive.date);
+    const end = begin + dive.durationMin * MS_PER_MINUTE;
+    if (begin < start && end > start) return null;
+    if (end <= start && (latest === null || end > latest.end))
+      latest = { end, number: dive.number };
   }
-  if (latestEnd === null) return null;
-  const interval = Math.round((start - latestEnd) / MS_PER_MINUTE);
-  return interval > 0 && interval < REPETITIVE_WINDOW_MIN ? interval : null;
+  if (latest === null) return null;
+  const intervalMin = Math.round((start - latest.end) / MS_PER_MINUTE);
+  return intervalMin > 0 && intervalMin < REPETITIVE_WINDOW_MIN
+    ? { intervalMin, previousNumber: latest.number }
+    : null;
 }
 
 /**
@@ -150,7 +164,7 @@ export function proposeSurfaceIntervalFor(
   log: readonly LoggedDive[],
   values: Pick<DiveFormValues, 'date' | 'entryTime'>,
   target: DiveFormTarget,
-): number | null {
+): SurfaceIntervalProposal | null {
   const start = startedAtOf(values, target);
   if (start === null) return null;
   return proposeSurfaceInterval(

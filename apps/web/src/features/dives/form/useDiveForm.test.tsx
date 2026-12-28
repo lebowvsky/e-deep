@@ -318,11 +318,10 @@ describe('submit', () => {
 });
 
 describe('editing helpers', () => {
-  it('gives new rows and new members a key', async () => {
+  it('gives new members a key', async () => {
     const { hook } = setup();
     await flush();
     act(() => {
-      hook.result.current.actions.addDecoStop();
       hook.result.current.actions.addMember({
         id: null,
         firstName: 'Léa',
@@ -331,8 +330,7 @@ describe('editing helpers', () => {
       });
     });
     // id-1 and id-2 are the dive's and a new site's, drawn when the form opens.
-    expect(hook.result.current.values.decoStops[0]?.key).toBe('id-3');
-    expect(hook.result.current.values.team[0]?.key).toBe('id-4');
+    expect(hook.result.current.values.team[0]?.key).toBe('id-3');
   });
 
   it('keeps the same actions from one render to the next (memoised sections)', async () => {

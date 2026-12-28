@@ -4,7 +4,6 @@ import {
   exitFromDuration,
   parseClock,
   parseDay,
-  parseInterval,
   splitLocalIso,
   toDayValue,
   toLocalIso,
@@ -35,13 +34,6 @@ describe('clock and day values', () => {
       day: '2026-04-09',
       clock: '10:05',
     });
-  });
-
-  it('reads the surface interval as h:mm', () => {
-    expect(parseInterval('1:30')).toBe(90);
-    expect(parseInterval('12:05')).toBe(725);
-    expect(parseInterval('1h30')).toBeNull();
-    expect(parseInterval('1:75')).toBeNull();
   });
 });
 

@@ -106,13 +106,30 @@ describe('diveNumberFor', () => {
 describe('proposeSurfaceInterval', () => {
   it('measures from the end of the previous dive, under 12 h', () => {
     // #2 ends at 14:50.
-    expect(proposeSurfaceInterval(log, '2026-04-08T16:20:00+02:00', null)).toBe(90);
+    expect(proposeSurfaceInterval(log, '2026-04-08T16:20:00+02:00', null)).toEqual({
+      intervalMin: 90,
+      previousNumber: 2,
+    });
     expect(proposeSurfaceInterval(log, '2026-04-09T02:50:00+02:00', null)).toBeNull();
     expect(proposeSurfaceInterval(log, '2026-04-08T08:00:00+02:00', null)).toBeNull();
   });
 
+  it('proposes nothing while a dive of the log is under way at the immersion', () => {
+    // #2 runs from 14:00 to 14:50.
+    expect(proposeSurfaceInterval(log, '2026-04-08T14:30:00+02:00', null)).toBeNull();
+    // Ending exactly at the immersion is no overlap: the interval is 0, not proposed.
+    expect(proposeSurfaceInterval(log, '2026-04-08T14:50:00+02:00', null)).toBeNull();
+    expect(proposeSurfaceInterval(log, '2026-04-08T14:51:00+02:00', null)).toEqual({
+      intervalMin: 1,
+      previousNumber: 2,
+    });
+  });
+
   it('skips the edited dive itself', () => {
-    expect(proposeSurfaceInterval(log, '2026-04-08T14:00:00+02:00', 'd2')).toBe(255);
+    expect(proposeSurfaceInterval(log, '2026-04-08T14:00:00+02:00', 'd2')).toEqual({
+      intervalMin: 255,
+      previousNumber: 1,
+    });
   });
 
   it('reads the start of the edited dive in its own offset, and waits for valid values', () => {
@@ -125,7 +142,10 @@ describe('proposeSurfaceInterval', () => {
       baseUpdatedAt: '2026-04-09T07:30:00.000Z',
     } as const;
     const entry = { date: '2026-04-08', entryTime: '14:00' };
-    expect(proposeSurfaceIntervalFor(log, entry, update)).toBe(255);
+    expect(proposeSurfaceIntervalFor(log, entry, update)).toEqual({
+      intervalMin: 255,
+      previousNumber: 1,
+    });
     expect(proposeSurfaceIntervalFor(log, { ...entry, entryTime: '' }, update)).toBeNull();
     expect(proposeSurfaceIntervalFor(log, { ...entry, date: '' }, { kind: 'create' })).toBeNull();
   });

@@ -9,9 +9,6 @@ const actions: DiveFormActions = {
   addMember: vi.fn(),
   removeMember: vi.fn(),
   setMemberLevel: vi.fn(),
-  addDecoStop: vi.fn(),
-  removeDecoStop: vi.fn(),
-  changeDecoStop: vi.fn(),
   resume: vi.fn(),
   reset: vi.fn(),
 };
