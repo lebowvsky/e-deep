@@ -9,14 +9,16 @@ interface EmptyStateProps {
   icon: IconName;
   title: string;
   message: string;
+  /** Under other content, not alone on the screen: closer to it. */
+  isInList?: boolean;
   /** Its action, when there is one. */
   children?: ReactNode;
 }
 
 /** A screen with nothing to list: empty, failed. */
-export function EmptyState({ icon, title, message, children }: EmptyStateProps) {
+export function EmptyState({ icon, title, message, isInList = false, children }: EmptyStateProps) {
   return (
-    <View style={styles.block}>
+    <View style={[styles.block, !isInList && styles.alone]}>
       <View style={styles.badge}>
         <Icon name={icon} size={theme.icon.empty} />
       </View>
@@ -33,9 +35,11 @@ const styles = StyleSheet.create({
   block: {
     alignItems: 'center',
     gap: theme.space[2],
-    marginTop: theme.space[10],
     paddingVertical: theme.space[7],
     paddingHorizontal: theme.space[5],
+  },
+  alone: {
+    marginTop: theme.space[10],
   },
   badge: {
     width: theme.size.emptyBadge,

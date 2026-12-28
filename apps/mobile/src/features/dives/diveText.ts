@@ -11,6 +11,13 @@ import {
 } from '@e-deep/client/format';
 import { othersInTeam } from '@e-deep/client/model';
 
+/** « 8 plongées trouvées », for a search */
+export function foundDives(count: number): string {
+  return count === 0
+    ? formatDiveCount(0)
+    : `${formatDiveCount(count)} trouvée${count > 1 ? 's' : ''}`;
+}
+
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
 
 /** 5063 → « 84 heures 23 minutes » · 48 → « 48 minutes » · 120 → « 2 heures » */
@@ -40,15 +47,15 @@ function spokenList(names: readonly string[]): string {
 
 /**
  * « Plongée 127, jeudi 9 avril, Pointe de la Revellata, Calvi, Corse, 32,4 mètres, plongée la plus
- * profonde, 48 minutes, avec Lucas Bernard et Inès Moreau »
+ * profonde, 48 minutes, avec Lucas Bernard et Inès Moreau ». `withYear`: outside the months.
  */
-export function spokenDive(dive: LoggedDive, isDeepest: boolean): string {
+export function spokenDive(dive: LoggedDive, isDeepest: boolean, withYear = false): string {
   const others = othersInTeam(dive.team).map((member) =>
     formatFullName(member.firstName, member.lastName),
   );
   return [
     `Plongée ${dive.number}`,
-    spokenDiveDay(dive.date),
+    withYear ? `${spokenDiveDay(dive.date)} ${dive.date.slice(0, 4)}` : spokenDiveDay(dive.date),
     dive.site.name,
     dive.site.place?.replaceAll(' · ', ', '),
     `${formatOneDecimal(dive.depthMaxM)} mètres`,

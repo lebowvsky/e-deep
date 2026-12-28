@@ -2,7 +2,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
 import { nativeTextVariant, theme } from '@/theme/theme';
 
-export type ButtonVariant = 'primary' | 'secondary';
+export type ButtonVariant = 'primary' | 'secondary' | 'plain';
 
 interface ButtonProps {
   label: string;
@@ -21,7 +21,6 @@ export function Button({
   disabled = false,
   busy = false,
 }: ButtonProps) {
-  const isPrimary = variant === 'primary';
   const isDisabled = disabled || busy;
   return (
     <Pressable
@@ -31,16 +30,16 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        isPrimary ? styles.primary : styles.secondary,
+        styles[variant],
         (pressed || isDisabled) && styles.dimmed,
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={isPrimary ? theme.color.accentInk : theme.color.textHigh} />
+        <ActivityIndicator
+          color={variant === 'primary' ? theme.color.accentInk : theme.color.textHigh}
+        />
       ) : null}
-      <Text style={[styles.label, isPrimary ? styles.primaryLabel : styles.secondaryLabel]}>
-        {label}
-      </Text>
+      <Text style={[styles.label, styles[`${variant}Label`]]}>{label}</Text>
     </Pressable>
   );
 }
@@ -64,16 +63,23 @@ const styles = StyleSheet.create({
     borderColor: theme.color.lineField,
     backgroundColor: theme.color.controlFill,
   },
+  /** Text alone, for the lesser of two actions. */
+  plain: {},
   dimmed: {
     opacity: theme.opacity.busy,
   },
   label: {
     ...nativeTextVariant('bodyStrong'),
+    flexShrink: 1,
+    textAlign: 'center',
   },
   primaryLabel: {
     color: theme.color.accentInk,
   },
   secondaryLabel: {
     color: theme.color.textHigh,
+  },
+  plainLabel: {
+    color: theme.color.textMed,
   },
 });

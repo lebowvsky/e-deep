@@ -1,7 +1,8 @@
 import { syncBuddy, syncEvent, syncParticipation, syncSite } from '@e-deep/client/testing';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, userEvent } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { act, fireEvent, render, screen, userEvent, within } from '@testing-library/react-native';
+import { Stack, useIsFocused } from 'expo-router';
+import { AccessibilityInfo, BackHandler } from 'react-native';
 
 import { useSession, type Session } from '@/features/auth/session/SessionProvider';
 import { DIVER_ID, meResponse } from '@/features/auth/testing/sessionFixtures';
@@ -10,8 +11,21 @@ import type { LocalDive } from '@/shared/lib/localStore/logbook';
 import { MalformedLocalRowError } from '@/shared/lib/localStore/rows';
 import { queryClient } from '@/shared/lib/query/queryClient';
 
+import { ANNOUNCEMENT_DELAY_MS } from '../hooks/useCountAnnouncement';
 import { LogbookScreen } from './LogbookScreen';
 
+// No native side gives the insets of the sheet, which waits for them.
+jest.mock('react-native-safe-area-context', () => {
+  const { default: mock }: { default: object } = jest.requireActual(
+    'react-native-safe-area-context/jest/mock',
+  );
+  return mock;
+});
+// The header is the navigator's: only its visibility is asked for.
+jest.mock('expo-router', () => ({
+  Stack: { Screen: jest.fn(() => null) },
+  useIsFocused: jest.fn(() => true),
+}));
 jest.mock('@/features/auth/session/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/sync/SyncProvider', () => ({ useSync: jest.fn() }));
 
@@ -132,7 +146,7 @@ describe('the log (screen 10)', () => {
     await render(page());
     await screen.findByText('La Bibliothèque');
 
-    expect(screen.queryByRole('button')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /plongée/i })).not.toBeOnTheScreen();
   });
 
   it('keeps the dives on screen when a sync fails, and offers to try again', async () => {
@@ -186,6 +200,187 @@ describe('the log (screen 10)', () => {
     await userEvent.setup().press(screen.getByRole('button', { name: 'Réessayer' }));
 
     expect(await screen.findByText('La Bibliothèque')).toBeOnTheScreen();
+  });
+});
+
+describe('the search (screen 11)', () => {
+  const searchFor = async (text: string) => {
+    const user = userEvent.setup();
+    await user.press(await screen.findByLabelText('Rechercher : site, plongeur, note'));
+    await user.type(screen.getByLabelText('Rechercher'), text);
+    return user;
+  };
+
+  it('finds the dives by site, place, diver or note, whatever the accents', async () => {
+    await render(page());
+    const user = await searchFor('epave');
+
+    expect(screen.getByText('1 plongée trouvée')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Plongée 1,/)).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Plongée 3,/)).not.toBeOnTheScreen();
+
+    await user.clear(screen.getByLabelText('Rechercher'));
+    await user.type(screen.getByLabelText('Rechercher'), 'moreau');
+    expect(screen.getByLabelText(/^Plongée 3,/)).toBeOnTheScreen();
+  });
+
+  it('takes the place of the header, and gives everything back when closed', async () => {
+    await render(page());
+    const user = await searchFor('epave');
+    expect(jest.mocked(Stack.Screen).mock.lastCall?.[0]).toEqual({
+      options: { headerShown: false },
+    });
+
+    await user.press(screen.getByRole('button', { name: 'Fermer la recherche' }));
+
+    expect(jest.mocked(Stack.Screen).mock.lastCall?.[0]).toEqual({
+      options: { headerShown: true },
+    });
+    expect(screen.getByLabelText('3 plongées, 2 heures 21 minutes')).toBeOnTheScreen();
+  });
+
+  it('is left by the back button of Android, not the app', async () => {
+    const listen = jest.spyOn(BackHandler, 'addEventListener');
+    await render(page());
+    await searchFor('epave');
+    const onBack = listen.mock.lastCall?.[1] ?? (() => false);
+
+    let isHandled: unknown;
+    await act(() => {
+      isHandled = Reflect.apply(onBack, undefined, []);
+    });
+
+    expect(isHandled).toBe(true);
+    expect(screen.queryByLabelText('Rechercher')).not.toBeOnTheScreen();
+    listen.mockRestore();
+  });
+
+  it('leaves the back button to the other tab while this one is hidden', async () => {
+    jest.mocked(useIsFocused).mockReturnValue(false);
+    const listen = jest.spyOn(BackHandler, 'addEventListener');
+    await render(page());
+    await searchFor('epave');
+
+    expect(listen).not.toHaveBeenCalled();
+    listen.mockRestore();
+    jest.mocked(useIsFocused).mockReturnValue(true);
+  });
+
+  it('says how many dives it found once the typing pauses', async () => {
+    jest.useFakeTimers();
+    await render(page());
+    await searchFor('pointe');
+    announce.mockClear();
+
+    await act(() => jest.advanceTimersByTime(ANNOUNCEMENT_DELAY_MS));
+
+    expect(announce.mock.calls).toEqual([['1 plongée trouvée']]);
+    jest.useRealTimers();
+  });
+
+  it('offers to drop the search that finds nothing', async () => {
+    await render(page());
+    const user = await searchFor('zzz');
+    expect(screen.getByRole('header', { name: 'Aucune plongée trouvée' })).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Retirer la recherche · 3 plongées' }));
+
+    expect(screen.getByText('La Bibliothèque')).toBeOnTheScreen();
+  });
+});
+
+describe('the filters (screens 12 and 13)', () => {
+  const openSheet = async (name = 'Filtres') => {
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole('button', { name }));
+    return user;
+  };
+
+  it('applies the draft of the sheet only with its button', async () => {
+    await render(page());
+    const user = await openSheet('Région');
+    await user.press(screen.getByRole('button', { name: 'Corse, 2 plongées' }));
+    expect(screen.getByRole('button', { name: 'Corse, 2 plongées' })).toBeSelected();
+    expect(screen.getByLabelText(/^Plongée 1,/)).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Afficher 2 plongées' }));
+
+    expect(screen.queryByText('Filtres et tri')).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Plongée 1,/)).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Filtres, 1 actif' })).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Retirer le filtre Région : Corse' }));
+    expect(screen.getByLabelText(/^Plongée 1,/)).toBeOnTheScreen();
+  });
+
+  it('drops the draft of a closed sheet', async () => {
+    await render(page());
+    const user = await openSheet();
+    await user.press(screen.getByRole('button', { name: 'Corse, 2 plongées' }));
+    await user.press(screen.getByRole('button', { name: 'Fermer' }));
+
+    expect(screen.getByRole('button', { name: 'Filtres' })).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Plongée 1,/)).toBeOnTheScreen();
+  });
+
+  it('clears the draft with « Réinitialiser »', async () => {
+    await render(page());
+    const user = await openSheet();
+    await user.press(screen.getByRole('button', { name: 'Lucas Bernard, 1 plongée' }));
+    expect(screen.getByRole('button', { name: 'Afficher 1 plongée' })).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Réinitialiser' }));
+
+    expect(screen.getByRole('button', { name: 'Afficher 3 plongées' })).toBeOnTheScreen();
+  });
+
+  it('suggests removing the filter that hides the most dives', async () => {
+    await render(page());
+    const user = await openSheet();
+    await user.press(screen.getByRole('button', { name: 'Corse, 2 plongées' }));
+    await user.press(screen.getByRole('button', { name: 'Nitrox' }));
+    await user.press(screen.getByRole('button', { name: 'Afficher 0 plongée' }));
+
+    expect(
+      screen.getByText('Sans le filtre « Gaz : Nitrox », tu en retrouves 2.'),
+    ).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Tout réinitialiser' }));
+
+    expect(screen.getByLabelText('3 plongées, 2 heures 21 minutes')).toBeOnTheScreen();
+  });
+
+  it('sorts by depth: no months, the year in each date', async () => {
+    await render(page());
+    const user = await openSheet('Trier : plus récentes');
+    await user.press(screen.getByRole('button', { name: 'Plus profondes' }));
+    await user.press(screen.getByRole('button', { name: 'Afficher 3 plongées' }));
+
+    const list = within(screen.getByTestId('logbook'));
+    const cards = list.getAllByLabelText(/^Plongée \d/);
+    expect(cards).toHaveLength(3);
+    expect(cards[0]).toHaveAccessibleName(/^Plongée 3, jeudi 9 avril 2026,/);
+    expect(cards[1]).toHaveAccessibleName(/^Plongée 1, dimanche 22 mars 2026,/);
+    expect(cards[2]).toHaveAccessibleName(/^Plongée 2, mercredi 8 avril 2026,/);
+    expect(list.queryByRole('header')).not.toBeOnTheScreen();
+    expect(list.getByText('n° 3 · 09 avr. 2026')).toBeOnTheScreen();
+  });
+
+  it('keeps « la plus profonde » for the record of the log, not of the selection', async () => {
+    await render(page());
+    const user = await openSheet();
+    // The record, 32.4 m, goes out of a selection of 30 m at most.
+    for (let bound = 60; bound > 30; bound -= 5) {
+      await fireEvent(screen.getByLabelText('Profondeur max, maximum'), 'accessibilityAction', {
+        nativeEvent: { actionName: 'decrement' },
+      });
+    }
+    await user.press(screen.getByRole('button', { name: 'Afficher 1 plongée' }));
+
+    expect(
+      screen.getByRole('button', { name: 'Retirer le filtre Profondeur : ≤ 30 m' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Plongée 2,/)).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/la plus profonde/)).not.toBeOnTheScreen();
   });
 });
 

@@ -374,6 +374,8 @@ Règles communes à toutes les phases :
   ligne de sync M3, la mini-carte du détail M4. **Écart provisoire à D91** : deux onglets, Carnet et
   Réglages (réduits à la déconnexion), jusqu'à l'arrivée de Sites en M4. Le tri vient avec la feuille
   12 (lot 4), l'ouverture d'une plongée avec le détail (lot 5).
+- **Lot 4** (2026-12-29) : recherche, filtres et tri calculés en mémoire par `@e-deep/client/dives`, comme
+  sur le web ; aucune dépendance ajoutée (curseur de profondeur écrit dans l'app). Écarts : design § 9.
 - **Prérequis** : F3b (pull et `applyPage`), M0, maquettes D du carnet et du détail.
 - **Périmètre** : `apps/mobile/src/shared/lib/localStore/` (adaptateur expo-sqlite du port
   `LocalStore`, migrations par `PRAGMA user_version`), `apps/mobile/src/features/{dives,sync}/`,

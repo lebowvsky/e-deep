@@ -182,10 +182,15 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   chaque onglet a sa pile et l'en-tête système de `shared/ui/tabStackOptions.ts`. Sur iOS l'écran doit
   défiler avec `contentInsetAdjustmentBehavior="automatic"`, et l'en-tête reste **sans fond** (iOS 26
   cache sinon le grand titre). Le thème sombre des barres vient du `ThemeProvider` du layout racine.
+- Sheet : `Modal` de React Native (`pageSheet` sur iOS), avec son propre `SafeAreaProvider`. En test,
+  mocker `react-native-safe-area-context` par son `jest/mock`, sinon elle reste vide.
 - Icônes : `shared/ui/Icon.tsx` (`expo-symbols`), noms de la critique § 3.4 ; toujours décoratives, le
   texte voisin dit la même chose.
 - `features/dives/` : `useLogbook` (base locale → `LoggedDive` de `@e-deep/client/dives`), `diveText.ts`
-  (textes des lecteurs d'écran). Une action pas encore livrée n'est pas affichée (plan de l'app, M1).
+  (textes des lecteurs d'écran). Recherche, filtres et tri : `useLogbookSelection`, avec les règles du
+  web (`@e-deep/client/dives`), en mémoire tant que le plongeur est connecté ; aucun SQL. La barre de
+  recherche est de l'app, pas du système (design, § 9). Une action pas encore livrée n'est pas
+  affichée (plan de l'app, M1).
 
 ## Variantes (D88)
 

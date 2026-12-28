@@ -8,7 +8,8 @@
 // Not converted, because React Native has no use for them or no matching style yet:
 // - `font`: CSS stacks of Geist; V1 uses the system fonts (D50), so no `fontFamily` is set.
 // - `gradient`: multi-layer CSS radial gradients, not checked against `backgroundImage` on device.
-// - `breakpoint`, `zIndex`, `iconStroke`, `layout`: web layout or SVG attributes.
+// - `breakpoint`, `zIndex`, `iconStroke`, `layout`: web layout or SVG attributes, but for the two
+//   lengths of `layout` that the native mockups reuse (design, critique § 3.2).
 //
 // The `native` group (D92) holds the values of the native mockups, per platform: `theme.size` and
 // `nativeTextVariant` give those of the running platform, `nativeTokensFor` picks them for any.
@@ -71,7 +72,8 @@ export function nativeTextVariant(variant: NativeTextVariant): TextVariantStyle 
   return toTextStyle(platformNative.type[variant]);
 }
 
-const { avatarPalette, color, motion, opacity, radius, shadow, space, iconSize, native } = tokens;
+const { avatarPalette, color, layout, motion, opacity, radius, shadow, space, iconSize, native } =
+  tokens;
 
 export const theme = {
   /** Hex and `rgba()` strings, both understood by React Native as they are. */
@@ -88,6 +90,10 @@ export const theme = {
   icon: native.icon,
   /** Minimum sizes of the running platform (`minHeight`, never `height`). */
   size: platformNative.size,
+  /** Inner margin of the chips. */
+  tilePad: layout.tilePad,
+  /** Width of the grabber of a sheet. */
+  sheetHandle: layout.sheetHandle,
   /** Minimum touch target, 44 pt on iOS and 48 dp on Android, for `minHeight` / `minWidth`. */
   hitTarget: platformNative.size.hitTarget,
   /** Opacity of a pressed primary button on iOS. */
