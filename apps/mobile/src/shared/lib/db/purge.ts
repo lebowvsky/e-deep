@@ -96,18 +96,21 @@ export function purgeLocalData(): Promise<void> {
 
 async function runPurge(): Promise<void> {
   await clearToken();
+  // Closed before anything else that may fail: a sync still running must not write any more.
+  const open = openDiverId();
+  try {
+    await closeDiverDatabase();
+  } finally {
+    // What the screens read of the database, in memory only: no failure, here or below, may keep the
+    // log in memory. Once the database is closed nothing can fill the cache again.
+    queryClient.clear();
+  }
   // The open database and the stored diver's (they differ only on /_dev/db or after a bug). A
   // malformed stored id names no file: `openDiverDatabase` refuses such an id.
   const stored = await storedDiverId();
   const diverIds = new Set<string>();
-  const open = openDiverId();
   if (open !== null) diverIds.add(open);
   if (typeof stored === 'string') diverIds.add(stored);
-
-  await closeDiverDatabase();
-  // What the screens read of the database, in memory only. Once it is closed nothing can fill the
-  // cache again; before the deletion, whose failure must not keep the log in memory.
-  queryClient.clear();
   for (const diverId of diverIds) await deleteDiverDatabase(diverId);
   // The map tile cache is cleared here once it exists (M4): after the database, before the diver id
   // and the key.

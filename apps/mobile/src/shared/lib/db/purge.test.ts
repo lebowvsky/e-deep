@@ -75,6 +75,28 @@ describe('purgeLocalData', () => {
     expect(callOrder(closeDiverDatabase)).toBeLessThan(clear.mock.invocationCallOrder[0] ?? 0);
   });
 
+  it('closes the database and empties the cache even when the stored diver cannot be read', async () => {
+    queryClient.setQueryData([LOCAL_DATA, 'logbook'], ['a dive']);
+    const failure = new SecureStoreError('read', 'diverId');
+    jest.mocked(readDiverId).mockRejectedValueOnce(failure);
+
+    await expect(purgeLocalData()).rejects.toBe(failure);
+
+    expect(closeDiverDatabase).toHaveBeenCalledTimes(1);
+    expect(queryClient.getQueryData([LOCAL_DATA, 'logbook'])).toBeUndefined();
+  });
+
+  it('empties the cache even when the database does not close', async () => {
+    queryClient.setQueryData([LOCAL_DATA, 'logbook'], ['a dive']);
+    const failure = new Error('database is busy');
+    jest.mocked(closeDiverDatabase).mockRejectedValueOnce(failure);
+
+    await expect(purgeLocalData()).rejects.toBe(failure);
+
+    expect(queryClient.getQueryData([LOCAL_DATA, 'logbook'])).toBeUndefined();
+    expect(SQLite.deleteDatabaseAsync).not.toHaveBeenCalled();
+  });
+
   it('refuses the openings of the database from the start', async () => {
     await purgeLocalData();
 
