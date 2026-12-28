@@ -27,15 +27,15 @@ import {
   WEATHERS,
 } from '@e-deep/client/model';
 import { SUIT_TYPES, TANK_MATERIALS } from '@e-deep/client/dives';
-import type { DiveFormIds } from './convert';
-import { draftStorageKeys, KEY_PREFIX, readEpoch, safeLocalStorage } from './draftPurge';
 import {
   DIVE_FORM_FIELDS,
-  emptyDiveFormValues,
   type DiveFormField,
+  type DiveFormIds,
+  type DiveFormMode,
   type DiveFormValues,
-} from './model';
-import type { DiveFormMode } from './prefill';
+  emptyDiveFormValues,
+} from '@e-deep/client/dive-form';
+import { draftStorageKeys, KEY_PREFIX, readEpoch, safeLocalStorage } from './draftPurge';
 
 export interface DiveDraft {
   values: DiveFormValues;

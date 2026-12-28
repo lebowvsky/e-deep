@@ -6,12 +6,14 @@ import type { QueryClient } from '@tanstack/react-query';
 import { ApiError, isApiHttpError, type ApiClient } from '@e-deep/client/http';
 import { isDateString, isNumber, isRecord, isString } from '@e-deep/client/guards';
 import {
-  DOMAIN_CODE_ERRORS,
-  toDiveFormFieldErrors,
   type DiveFormFieldErrors,
-} from './fieldErrorMapping';
+  DOMAIN_CODE_ERRORS,
+  type SaveDive,
+  type SaveDiveInput,
+  type SaveDiveResult,
+  toDiveFormFieldErrors,
+} from '@e-deep/client/dive-form';
 import { divesKeys } from '@e-deep/client/contracts';
-import type { SaveDive, SaveDiveInput, SaveDiveResult } from './saveDive';
 
 export interface HttpDiveRepositoryDeps {
   apiClient: ApiClient;

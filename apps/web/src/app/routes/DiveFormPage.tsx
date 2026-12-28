@@ -11,20 +11,20 @@ import {
   type DiveFormProps,
 } from '@/features/dives/components/form/DiveForm';
 import { DiveFormSkeleton } from '@/features/dives/components/form/DiveFormSkeleton';
-import type { DiveFormTarget } from '@/features/dives/form/convert';
-import { createLocalDraftStore, draftKey } from '@/features/dives/form/draftStore';
-import type { DiveFormValues } from '@/features/dives/form/model';
 import {
+  type DiveFormMode,
+  type DiveFormSources,
+  type DiveFormTarget,
+  type DiveFormValues,
   duplicateDiveValues,
   editDiveValues,
   editTarget,
   findResumeSuggestion,
   newDiveValues,
-  type DiveFormMode,
-} from '@/features/dives/form/prefill';
+  toDayValue,
+} from '@e-deep/client/dive-form';
+import { createLocalDraftStore, draftKey } from '@/features/dives/form/draftStore';
 import { shareDiveValues, type ShareSiteOption } from '@/features/dives/form/sharePrefill';
-import type { DiveFormSources } from '@/features/dives/form/sources';
-import { toDayValue } from '@/features/dives/form/timeLink';
 import { useDiveFormSources } from '@/features/dives/form/useDiveFormSources';
 import { useDive } from '@/features/dives/hooks/useDive';
 import { useSaveDive } from '@/features/dives/hooks/useSaveDive';

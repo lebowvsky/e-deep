@@ -8,9 +8,11 @@ import { FormField } from '@/shared/ui/FormField';
 import { Icon } from '@/shared/ui/Icon';
 import { IconButton } from '@/shared/ui/IconButton';
 import { Select, type SelectOption } from '@/shared/ui/Select';
-import { teamCount } from '../../../form/derived';
-import type { TeamMemberValue } from '../../../form/model';
-import type { DiveFormDiverOption } from '../../../form/sources';
+import {
+  type DiveFormDiverOption,
+  teamCount,
+  type TeamMemberValue,
+} from '@e-deep/client/dive-form';
 import { avatarColorOf } from '@/shared/lib/avatarColor';
 import { teamSizeLabel, TEAM_LEVELS } from '@e-deep/client/dives';
 import { fieldBinder, sameSectionProps, sectionReads, type SectionForm } from '../fieldBinding';

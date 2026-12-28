@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTEXT, validValues } from '../mocks/diveFormFixture';
+import { CONTEXT, validValues } from '../testing';
 import {
   diveFormReducer,
   initDiveFormState,

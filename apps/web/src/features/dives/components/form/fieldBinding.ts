@@ -6,15 +6,15 @@ import { capitalize } from '@e-deep/client/format';
 import type { DiveForm } from '../../form/useDiveForm';
 import {
   DIVE_FORM_FIELDS,
+  type DiveFormField,
+  type DiveFormSection,
+  type DiveFormValues,
   FIELD_LABELS,
   FIELD_SECTIONS,
   isFieldEditable,
   isSameValue,
   REQUIRED_FIELDS,
-  type DiveFormField,
-  type DiveFormSection,
-  type DiveFormValues,
-} from '../../form/model';
+} from '@e-deep/client/dive-form';
 
 /** Help of an event field the diver cannot edit (`canEditEvent` false). */
 export const LOCKED_EVENT_HINT =

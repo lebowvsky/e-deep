@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useApiClient } from '@/shared/hooks/useApiClient';
 import { createHttpDiveRepository } from '../api/httpDiveRepository';
-import type { SaveDive } from '../api/saveDive';
+import type { SaveDive } from '@e-deep/client/dive-form';
 
 /**
  * The `saveDive` of the form: the HTTP adapter of the port, which refreshes the cached log and

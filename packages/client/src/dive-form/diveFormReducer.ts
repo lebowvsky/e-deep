@@ -1,6 +1,6 @@
 // Dive form — state machine of the form. Pure: the hook supplies the validation context and the
 // keys of new rows in the actions, so that the reducer stays testable alone.
-import { parseNumberInput } from '@/shared/lib/numberInput';
+import { parseNumberInput } from '../format';
 import type { DiveFormIds } from './convert';
 import {
   DIVE_FORM_FIELDS,

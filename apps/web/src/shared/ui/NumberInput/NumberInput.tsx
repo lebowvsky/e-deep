@@ -1,4 +1,4 @@
-import { normalizeNumberInput } from '@/shared/lib/numberInput';
+import { normalizeNumberInput } from '@e-deep/client/format';
 import { TextInput, type TextInputProps } from '@/shared/ui/TextInput';
 
 export interface NumberInputProps extends Omit<

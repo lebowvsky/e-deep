@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DIVE_FORM_FIELDS } from '../form/model';
-import { ONE_DECIMAL_MESSAGE } from '../form/validation';
+import { DIVE_FORM_FIELDS } from './model';
+import { ONE_DECIMAL_MESSAGE } from './validation';
 import { toDiveFormFieldErrors } from './fieldErrorMapping';
 
 const fieldOf = (path: string, codes: string[] = ['min']) =>

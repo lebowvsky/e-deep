@@ -5,10 +5,10 @@ import {
   formatSpeciesCount,
   formatDiveLongDate,
   splitMinutes,
-} from '@e-deep/client/format';
-import { parseNumberInput } from '@/shared/lib/numberInput';
-import { consumedBar, CURRENT_STRENGTH_LABELS, gasMixSpoken } from '@e-deep/client/dives';
-import { ENTRY_TYPE_LABELS, SEA_STATE_LABELS } from '@e-deep/client/model';
+  parseNumberInput,
+} from '../format';
+import { consumedBar, CURRENT_STRENGTH_LABELS, gasMixSpoken } from '../dives';
+import { ENTRY_TYPE_LABELS, SEA_STATE_LABELS } from '../model';
 import { toGasMix } from './convert';
 import {
   FIELD_LABELS,

@@ -16,25 +16,25 @@ import { useSubmitShortcut } from '@/shared/hooks/useSubmitShortcut';
 import { scrollToAndFocus } from '@/shared/lib/focus';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { Icon } from '@/shared/ui/Icon';
-import type { SaveDive } from '../../../api/saveDive';
-import type { DiveFormTarget } from '../../../form/convert';
-import { divePreview, sectionStatus, sectionSummary } from '../../../form/derived';
-import type { DraftStore } from '../../../form/draftStore';
 import {
   DIVE_FORM_SECTIONS,
-  FIELD_SECTIONS,
   type DiveFormField,
+  type DiveFormMode,
   type DiveFormSection,
-  type DiveFormValues,
-} from '../../../form/model';
-import type { DiveFormMode } from '../../../form/prefill';
-import {
-  diveNumberFor,
-  proposeSurfaceIntervalFor,
   type DiveFormSources,
-} from '../../../form/sources';
+  type DiveFormTarget,
+  type DiveFormValues,
+  diveNumberFor,
+  divePreview,
+  FIELD_SECTIONS,
+  proposeSurfaceIntervalFor,
+  type SaveDive,
+  sectionStatus,
+  sectionSummary,
+  type ValidationContext,
+} from '@e-deep/client/dive-form';
+import type { DraftStore } from '../../../form/draftStore';
 import { useDiveForm } from '../../../form/useDiveForm';
-import type { ValidationContext } from '../../../form/validation';
 import type { DiveDetailView, LoggedDive } from '@e-deep/client/dives';
 import { ConditionsSection } from '../ConditionsSection';
 import { DiveFormActions } from '../DiveFormActions';

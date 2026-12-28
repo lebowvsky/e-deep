@@ -3,7 +3,7 @@ import { formatMeasure } from '@e-deep/client/format';
 import { Card } from '@/shared/ui/Card';
 import { Measure } from '@/shared/ui/Measure';
 import { Overline } from '@/shared/ui/Overline';
-import type { DiveFormPreview } from '../../../form/derived';
+import type { DiveFormPreview } from '@e-deep/client/dive-form';
 import styles from './DivePreviewCard.module.scss';
 
 export interface DivePreviewCardProps {

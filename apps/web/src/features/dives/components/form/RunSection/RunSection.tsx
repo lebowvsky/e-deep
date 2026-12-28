@@ -2,8 +2,10 @@ import { memo } from 'react';
 import { FormField } from '@/shared/ui/FormField';
 import { NumberInput } from '@/shared/ui/NumberInput';
 import { Switch } from '@/shared/ui/Switch';
-import { surfaceIntervalProposalText } from '../../../form/derived';
-import type { SurfaceIntervalProposal } from '../../../form/sources';
+import {
+  type SurfaceIntervalProposal,
+  surfaceIntervalProposalText,
+} from '@e-deep/client/dive-form';
 import {
   fieldBinder,
   fieldId,

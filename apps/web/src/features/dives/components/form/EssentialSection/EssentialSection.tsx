@@ -8,7 +8,7 @@ import { DateInput } from '@/shared/ui/DateInput';
 import { FormField } from '@/shared/ui/FormField';
 import { NumberInput } from '@/shared/ui/NumberInput';
 import { TimeInput } from '@/shared/ui/TimeInput';
-import type { DiveFormSiteOption } from '../../../form/sources';
+import type { DiveFormSiteOption } from '@e-deep/client/dive-form';
 import {
   fieldBinder,
   fieldId,

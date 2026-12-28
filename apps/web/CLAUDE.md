@@ -58,7 +58,9 @@ CSS-in-JS, pas de lib de composants UI.
   dans `@e-deep/client/model`, types de vue du carnet dans `@e-deep/client/dives`, des autres
   domaines dans `features/<domaine>/types.ts` ; mocks pour `?state=` (dev) et les tests
   uniquement (fixtures du carnet et des sites dans `@e-deep/client/testing`), jamais importés par le
-  code des dives hors tests ; formatage via `@e-deep/client/format` (jamais de formatage inline).
+  code des dives hors tests ; règles du formulaire de plongée (valeurs, validation, conversion,
+  pré-remplissage, état) dans `@e-deep/client/dive-form`, partagées avec le mobile : le web ne garde
+  que les hooks, les brouillons et l'envoi (D89) ; formatage via `@e-deep/client/format` (jamais de formatage inline).
 - Un seul composant par écran pour desktop et mobile : le responsive passe par le SCSS, pas par
   des composants `Mobile*` ni par `window.innerWidth`. Deux exceptions, via le hook
   `useMediaQuery` de `src/shared/hooks/`, là où le DOM diffère vraiment : le passage sidebar ↔

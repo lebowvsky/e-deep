@@ -1,7 +1,8 @@
 # Plan : app mobile, des fondations à la publication sur les stores
 
 Statut : **validé le 2026-12-12, en cours** (fondations F1 à F4 et M0 terminés le 2026-12-22 ;
-phase D terminée le 2026-12-22 ; M1 terminé avec le lot 5 le 2026-12-29, sur le SDK 58, D93).
+phase D terminée le 2026-12-22 ; M1 terminé avec le lot 5 le 2026-12-29, sur le SDK 58, D93 ;
+lot 1f, formulaire pur dans le paquet, le 2026-12-29, D89).
 Feuille de route et phases validées ; décisions validées : **D89 et D90**, **D85 et D-54**
 (2026-12-15, au début de F3), **D87 et D88** (2026-12-15, M0), **D86** (2026-12-22, avant la
 phase D), **D91** (2026-12-22, session S1 de la phase D), **D92** (2026-12-22, tokens natifs), **D93** (2026-12-22, M1 sur le SDK 58). Ce plan reprend le plan fondations
@@ -216,7 +217,9 @@ Règles communes à toutes les phases :
   `writing-clean-code`, `developing-react`.
 - **Ajout à ce plan** (D89, validée) : un lot **1f** déplace les modules purs du formulaire de
   plongée dans `@e-deep/client/dive-form` (même règle : on déplace sans réécrire). Il peut aussi
-  attendre le début de M2.
+  attendre le début de M2. Livré le 2026-12-29, avant M2 : tests déplacés avec les modules, sauf
+  l'aller-retour formulaire → API → formulaire, qui passe par les adaptateurs du web et y reste
+  (`form/diveFormRoundTrip.test.ts`).
 - **Critères et tests** : ceux du lot 1 ; en plus, pour 1f, tests du formulaire déplacés et verts
   en `environment: 'node'`, aucun test web modifié hors imports.
 - **Revue** : §6.1. Pas de revue sécurité dédiée.

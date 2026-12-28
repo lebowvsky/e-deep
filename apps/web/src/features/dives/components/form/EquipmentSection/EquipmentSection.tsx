@@ -3,8 +3,7 @@ import { formatMeasure } from '@e-deep/client/format';
 import { FormField } from '@/shared/ui/FormField';
 import { NumberInput } from '@/shared/ui/NumberInput';
 import { SegmentedControl, type SegmentedOption } from '@/shared/ui/SegmentedControl';
-import { consumedBarOf } from '../../../form/derived';
-import { AIR_O2_PERCENT, type GasChoice } from '../../../form/model';
+import { AIR_O2_PERCENT, consumedBarOf, type GasChoice } from '@e-deep/client/dive-form';
 import {
   SUIT_TYPE_LABELS,
   TANK_MATERIAL_LABELS,

@@ -7,28 +7,32 @@ import {
   type ActionDispatch,
   type RefObject,
 } from 'react';
-import type { SaveDive, SaveDiveResult } from '../api/saveDive';
-import type { DiveDetailView } from '@e-deep/client/dives';
-import { newId as drawNewId } from '@/shared/lib/newId';
-import { toSaveDiveInput, type DiveFormIds, type DiveFormTarget } from './convert';
 import {
+  carriedValues,
   changeAction,
+  type DiveFormAction,
+  type DiveFormField,
+  type DiveFormIds,
+  type DiveFormMode,
   diveFormReducer,
+  type DiveFormTarget,
+  type DiveFormValues,
+  type FieldMessages,
   initDiveFormState,
   invalidFields,
-  type DiveFormAction,
-  type FieldMessages,
-  type SubmitStatus,
-} from './diveFormReducer';
-import { draftKey, type DiveDraft, type DraftStore } from './draftStore';
-import {
   isDirtyValues,
-  type DiveFormField,
-  type DiveFormValues,
+  issueFields,
+  type SaveDive,
+  type SaveDiveResult,
+  type SubmitStatus,
   type TeamMemberValue,
-} from './model';
-import { carriedValues, type DiveFormMode } from './prefill';
-import { issueFields, validateDiveForm, type ValidationContext } from './validation';
+  toSaveDiveInput,
+  validateDiveForm,
+  type ValidationContext,
+} from '@e-deep/client/dive-form';
+import type { DiveDetailView } from '@e-deep/client/dives';
+import { newId as drawNewId } from '@/shared/lib/newId';
+import { draftKey, type DiveDraft, type DraftStore } from './draftStore';
 
 /** Delay without typing before the draft is written on the device (spec). */
 export const DRAFT_DEBOUNCE_MS = 1000;

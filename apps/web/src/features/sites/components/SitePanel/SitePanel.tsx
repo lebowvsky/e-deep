@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from 'react';
 import { useLeaveConfirmation } from '@/shared/hooks/useLeaveConfirmation';
-import { parseNumberInput } from '@/shared/lib/numberInput';
+import { parseNumberInput } from '@e-deep/client/format';
 import type { GeoPoint } from '@e-deep/client/model';
 import { SITE_TYPES, type Site, type SiteDraft, type SiteType } from '@e-deep/client/model';
 import { SITE_TYPE_LABELS, suggestRegion } from '@e-deep/client/sites';
