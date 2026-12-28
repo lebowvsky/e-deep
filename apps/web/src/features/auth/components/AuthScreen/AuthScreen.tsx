@@ -1,8 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { APP_NAME } from '@/shared/config/app';
 import { cx } from '@/shared/lib/classNames';
-import { LogoMark } from '@/shared/ui/Brand';
+import { LogoMark, Wordmark } from '@/shared/ui/Brand';
 import { Icon } from '@/shared/ui/Icon';
 import styles from './AuthScreen.module.scss';
 
@@ -49,7 +48,7 @@ export function AuthScreen({
         {isOnboarding ? (
           <span className={styles.brand}>
             <LogoMark size="md" />
-            {APP_NAME}
+            <Wordmark />
           </span>
         ) : (
           <Link to="/" className={styles.back}>

@@ -9,54 +9,56 @@
   border-radius: $radius-sm;
 }
 
+// The symbol alone, no tile (D94): the SVG is the box.
 .mark {
-  display: inline-flex;
+  display: block;
   flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  color: $color-accent;
-  background: $color-surface-2;
-  box-shadow: inset 0 0 0 1px $color-accent-line;
 }
 
-.name {
-  color: $color-text-high;
+.wave {
+  stroke: $color-accent;
 }
 
-// Mobile top bar: 24px mark, radius 6.
+.ring {
+  stroke: $color-text-high;
+}
+
+// Mobile top bar.
 .sm {
   width: $layout-brand-mark-sm;
   height: $layout-brand-mark-sm;
-  border-radius: $radius-sm;
-
-  .glyph {
-    width: $layout-brand-glyph-sm;
-    height: $layout-brand-glyph-sm;
-  }
 }
 
-// Sidebar / drawer: 28px mark, radius 8.
+// Sidebar / drawer, onboarding header.
 .md {
   width: $layout-brand-mark;
   height: $layout-brand-mark;
-  border-radius: $layout-brand-radius;
-
-  .glyph {
-    width: $layout-brand-glyph;
-    height: $layout-brand-glyph;
-  }
 }
 
-// Auth screens (welcome.jsx · LoginMobile): 40px mark, radius 10 (40 × 0.28, rounded).
+// Auth screens (welcome.jsx · LoginMobile).
 .lg {
   width: $layout-brand-mark-lg;
   height: $layout-brand-mark-lg;
-  border-radius: $radius-md;
+}
 
-  .glyph {
-    width: $layout-brand-glyph-lg;
-    height: $layout-brand-glyph-lg;
-  }
+// The parent sets the size and line height (`type($type-brand…)`); the word sets only its colours
+// and weights.
+.wordmark {
+  position: relative; // keeps the spoken copy inside the word
+}
+
+.spoken {
+  @include visually-hidden;
+}
+
+.strong {
+  font-weight: 600;
+  color: $color-text-high;
+}
+
+.soft {
+  font-weight: 500;
+  color: $color-text-low;
 }
 
 // Sidebar / drawer: 15px name.

@@ -64,7 +64,10 @@ CSS-in-JS, pas de lib de composants UI.
   `useMediaQuery` de `src/shared/hooks/`, là où le DOM diffère vraiment : le passage sidebar ↔
   drawer, et l'entrée publique (`HomePage` : carte d'authentification dans l'accueil ≥ 1024 px,
   écrans dédiés `/login` et `/signup` en dessous ; validé par le porteur le 2026-11-24).
-- Nom du produit : toujours `APP_NAME` (`@/shared/config/app`), jamais « DiveLog » en dur.
+- Nom du produit : toujours `APP_NAME` (`@/shared/config/app`, « E-Deep »), jamais « DiveLog » en
+  dur. Seul le mot du logo diffère : « edeep-diving », `BRAND_WORDMARK`, affiché uniquement par
+  `Wordmark` (`@/shared/ui/Brand`, D94) ; jamais à la place d'`APP_NAME` dans un titre, un texte
+  ou le consentement.
 - Routing : table dans `src/app/routes.tsx` (React Router, mode data). Une action sans écran pointe
   vers une route placeholder : aucun lien ni bouton mort. Catalogue des primitives : `/_dev/ui` (dev).
 - Actions qui naviguent : `ButtonLink` / `IconLink` ; actions locales : `Button` / `IconButton`.

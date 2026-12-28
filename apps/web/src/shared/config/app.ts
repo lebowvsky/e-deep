@@ -1,6 +1,12 @@
 /** Product name shown in the UI. The mockups still say « DiveLog »: always use this constant. */
 export const APP_NAME = 'E-Deep';
 
+/**
+ * Word of the logo, drawn next to the symbol (D94): « edeep » strong, « -diving » soft. Not the
+ * product name: titles, texts and the health consent keep `APP_NAME`.
+ */
+export const BRAND_WORDMARK = { strong: 'edeep', soft: '-diving' } as const;
+
 /** Document title of a page: « Tableau de bord · E-Deep » (WCAG 2.4.2). */
 export function pageTitle(title: string): string {
   return `${title} · ${APP_NAME}`;
