@@ -1,0 +1,77 @@
+import { hashOf } from '@e-deep/client/format';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { nativeTextVariant, theme } from '@/theme/theme';
+
+/** Above it, the last avatar gives the number of the others: « +3 ». */
+const MAX_AVATARS = 4;
+
+// One style per colour of the palette; the colour of a member comes from their id, as on the web.
+const palette = theme.avatarPalette.map(
+  (backgroundColor) => StyleSheet.create({ avatar: { backgroundColor } }).avatar,
+);
+const colorStyleOf = (id: string) => palette[hashOf(id) % palette.length];
+
+export interface AvatarMember {
+  id: string;
+  initials: string;
+}
+
+/**
+ * The avatars of a team, overlapping, on a `surface1` card. Decorative: the card names the members.
+ * They keep their size when the text is enlarged (design, critique § 3).
+ */
+export function AvatarGroup({ members }: { members: readonly AvatarMember[] }) {
+  const shown = members.length > MAX_AVATARS ? members.slice(0, MAX_AVATARS - 1) : members;
+  const others = members.length - shown.length;
+  return (
+    <View
+      style={styles.group}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {shown.map((member, index) => (
+        <View
+          key={member.id}
+          style={[styles.avatar, index > 0 && styles.overlapping, colorStyleOf(member.id)]}
+        >
+          <Text style={styles.initials} allowFontScaling={false}>
+            {member.initials}
+          </Text>
+        </View>
+      ))}
+      {others > 0 ? (
+        <View style={[styles.avatar, styles.overlapping, styles.others]}>
+          <Text style={styles.initials} allowFontScaling={false}>{`+${others}`}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const DIAMETER = theme.size.avatarSm + 2 * theme.size.avatarRing;
+
+const styles = StyleSheet.create({
+  group: {
+    flexDirection: 'row',
+  },
+  avatar: {
+    width: DIAMETER,
+    height: DIAMETER,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.radius.pill,
+    borderWidth: theme.size.avatarRing,
+    borderColor: theme.color.surface1,
+  },
+  overlapping: {
+    marginLeft: -theme.size.avatarOverlap,
+  },
+  others: {
+    backgroundColor: theme.color.surface3,
+  },
+  initials: {
+    ...nativeTextVariant('initialsSm'),
+    color: theme.color.textHigh,
+  },
+});

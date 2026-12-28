@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 
 import { assertDiverId } from '@/shared/lib/diverId';
+import { queryClient } from '@/shared/lib/query/queryClient';
 import {
   clearSecureStore,
   clearToken,
@@ -104,9 +105,12 @@ async function runPurge(): Promise<void> {
   if (typeof stored === 'string') diverIds.add(stored);
 
   await closeDiverDatabase();
+  // What the screens read of the database, in memory only. Once it is closed nothing can fill the
+  // cache again; before the deletion, whose failure must not keep the log in memory.
+  queryClient.clear();
   for (const diverId of diverIds) await deleteDiverDatabase(diverId);
-  // The query cache (TanStack) and the map tile cache are cleared here once they exist (M1, M4):
-  // after the database, before the diver id and the key.
+  // The map tile cache is cleared here once it exists (M4): after the database, before the diver id
+  // and the key.
   await clearSecureStore();
 }
 

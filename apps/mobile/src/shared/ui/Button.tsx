@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
-import { textVariant, theme } from '@/theme/theme';
+import { nativeTextVariant, theme } from '@/theme/theme';
 
 export type ButtonVariant = 'primary' | 'secondary';
 
@@ -13,7 +13,7 @@ interface ButtonProps {
   busy?: boolean;
 }
 
-/** A full-width button of at least `theme.hitTarget`, its label as its accessible name. */
+/** A full-width button of at least `theme.size.button`, its label as its accessible name. */
 export function Button({
   label,
   onPress,
@@ -47,13 +47,14 @@ export function Button({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: theme.hitTarget,
+    minHeight: theme.size.button,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: theme.space[2],
-    paddingHorizontal: theme.space[5],
-    borderRadius: theme.radius.md,
+    paddingVertical: theme.space[3],
+    paddingHorizontal: theme.space[6],
+    borderRadius: theme.radius.pill,
   },
   primary: {
     backgroundColor: theme.color.accent,
@@ -67,7 +68,7 @@ const styles = StyleSheet.create({
     opacity: theme.opacity.busy,
   },
   label: {
-    ...textVariant('buttonXl'),
+    ...nativeTextVariant('bodyStrong'),
   },
   primaryLabel: {
     color: theme.color.accentInk,

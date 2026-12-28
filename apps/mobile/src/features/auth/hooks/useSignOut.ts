@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import { announce } from '../announce';
+import { announce } from '@/shared/lib/announce';
 
 export const SIGN_OUT_FAILED = 'La déconnexion n’a pas abouti. Réessaie.';
 

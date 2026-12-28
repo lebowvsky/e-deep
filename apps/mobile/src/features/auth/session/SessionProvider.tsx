@@ -13,6 +13,7 @@ import {
 import type { SqlConnection } from '@/shared/lib/db/connection';
 import { isClosing } from '@/shared/lib/db/transaction';
 import { createDownloadMark, type DownloadMark } from '@/shared/lib/localStore/downloadMark';
+import { createLogbook, type Logbook } from '@/shared/lib/localStore/logbook';
 import { createSqliteLocalStore } from '@/shared/lib/localStore/sqliteLocalStore';
 
 import type { SessionMe } from '../api/sessionMe';
@@ -33,6 +34,8 @@ export interface SignedInSession {
   me: SessionMe;
   /** The diver's encrypted database; refuses every transaction once the session is purged. */
   store: LocalStore;
+  /** The dives of that database, as the screens read them. */
+  logbook: Logbook;
   /** Whether this device once held the whole log. */
   downloadMark: DownloadMark;
   /**
@@ -142,6 +145,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         status: 'signed-in',
         me,
         store: createSqliteLocalStore(connection),
+        logbook: createLogbook(connection),
         downloadMark: createDownloadMark(connection),
         check,
         onUnauthenticated,

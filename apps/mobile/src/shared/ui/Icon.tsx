@@ -1,0 +1,35 @@
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import type { ColorValue } from 'react-native';
+
+import { theme } from '@/theme/theme';
+
+// The system icons of each platform (D91): table of `apps/mobile/design/critique.md` § 3.4.
+const SYMBOLS = {
+  logbook: { ios: 'book.closed', android: 'menu_book' },
+  syncDone: { ios: 'checkmark.icloud', android: 'cloud_done' },
+  syncFailed: { ios: 'exclamationmark.icloud', android: 'sync_problem' },
+  sync: { ios: 'arrow.triangle.2.circlepath', android: 'sync' },
+  warning: { ios: 'exclamationmark.triangle', android: 'warning' },
+  signOut: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
+} as const satisfies Record<string, Exclude<SymbolViewProps['name'], string>>;
+
+export type IconName = keyof typeof SYMBOLS;
+
+interface IconProps {
+  name: IconName;
+  size?: number;
+  color?: ColorValue;
+}
+
+/** A decorative icon: the text beside it says the same, so the screen readers skip it. */
+export function Icon({ name, size = theme.iconSize.md, color = theme.color.textMed }: IconProps) {
+  return (
+    <SymbolView
+      name={SYMBOLS[name]}
+      size={size}
+      tintColor={color}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    />
+  );
+}

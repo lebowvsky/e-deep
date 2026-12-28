@@ -1,10 +1,23 @@
-import { Stack } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SessionProvider } from '@/features/auth/session/SessionProvider';
 import { DeviceGate } from '@/features/startup/components/DeviceGate';
 import { theme } from '@/theme/theme';
+
+// Read by the native bars (header, tabs): without it they follow the light style of the navigation.
+const navigationTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    primary: theme.color.accent,
+    background: theme.color.abyss,
+    card: theme.color.surface0,
+    text: theme.color.textHigh,
+    border: theme.color.lineStrong,
+  },
+};
 
 const styles = StyleSheet.create({
   header: { backgroundColor: theme.color.surface0 },
@@ -34,12 +47,14 @@ export default function RootLayout() {
       <DeviceGate>
         <SessionProvider>
           {/* (app) and (auth) redirect on the session; /_dev/* stay reachable whatever it is. */}
-          <Stack screenOptions={screenOptions}>
-            <Stack.Screen name="(app)" options={appOptions} />
-            <Stack.Screen name="(auth)" options={authOptions} />
-            <Stack.Screen name="_dev/intl" options={devIntlOptions} />
-            <Stack.Screen name="_dev/db" options={devDbOptions} />
-          </Stack>
+          <ThemeProvider value={navigationTheme}>
+            <Stack screenOptions={screenOptions}>
+              <Stack.Screen name="(app)" options={appOptions} />
+              <Stack.Screen name="(auth)" options={authOptions} />
+              <Stack.Screen name="_dev/intl" options={devIntlOptions} />
+              <Stack.Screen name="_dev/db" options={devDbOptions} />
+            </Stack>
+          </ThemeProvider>
         </SessionProvider>
       </DeviceGate>
     </SafeAreaProvider>

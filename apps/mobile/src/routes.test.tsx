@@ -114,8 +114,18 @@ describe('routes', () => {
     signedIn();
     await renderRouter(APP_ROOT, { initialUrl: '/login' });
 
-    expect(await screen.findByRole('header', { name: 'Bonjour Léa' })).toBeOnTheScreen();
-    expect(screen).toHavePathname('/');
+    expect(
+      await screen.findByRole('header', { name: 'Le téléchargement n’a pas abouti' }),
+    ).toBeOnTheScreen();
+    expect(screen).toHavePathname('/dives');
+  });
+
+  it('opens the settings tab', async () => {
+    signedIn();
+    await renderRouter(APP_ROOT, { initialUrl: '/settings' });
+
+    expect(await screen.findByRole('button', { name: 'Se déconnecter' })).toBeOnTheScreen();
+    expect(screen).toHavePathname('/settings');
   });
 
   it('keeps an unknown path on the not-found screen', async () => {

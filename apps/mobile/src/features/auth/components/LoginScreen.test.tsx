@@ -116,14 +116,14 @@ describe('LoginScreen', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('signs in: diver id, database, then token, and shows the first name', async () => {
+  it('signs in: diver id, database, then token, and opens the log', async () => {
     answer({ 'POST mobile/auth/login': respond(200, loginResponse()) });
     await openSignIn();
 
     await signIn();
 
-    expect(await screen.findByRole('header', { name: 'Bonjour Léa' })).toBeOnTheScreen();
-    expect(screen).toHavePathname('/');
+    expect(await screen.findByRole('header', { name: 'Session' })).toBeOnTheScreen();
+    expect(screen).toHavePathname('/dives');
     expect(switchDiver).toHaveBeenCalledWith(DIVER_ID);
     expect(openDiverDatabase).toHaveBeenCalledWith(DIVER_ID);
     expect(callOrder(switchDiver)).toBeLessThan(callOrder(openDiverDatabase));

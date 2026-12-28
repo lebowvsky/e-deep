@@ -42,8 +42,10 @@ export {
   formatTimeAgo,
   formatUnderwaterTime,
   formatUtcOffset,
+  formatDiveWeekday,
   formatWeekdayShort,
   placeLabel,
+  spokenDiveDay,
   splitMinutes,
 } from './format';
 export { hashOf } from './hash';

@@ -8,6 +8,7 @@ import { hasLeftoverData, purgeLocalData, switchDiver } from '@/shared/lib/db/pu
 import { endTransactions } from '@/shared/lib/db/transaction';
 import { writeStoredProfile } from '@/shared/lib/localStore/storedProfile';
 import { openNodeConnection } from '@/shared/lib/localStore/testing/nodeConnection';
+import { queryClient } from '@/shared/lib/query/queryClient';
 import { readDiverId, readToken, writeToken } from '@/shared/lib/secureStore/secureStore';
 
 export interface FakeDevice {
@@ -33,7 +34,10 @@ export function installFakeDevice(initial: Partial<FakeDevice> = {}, profile?: o
   const device: FakeDevice = { token: null, diverId: null, dbKey: false, ...initial };
   let opened: Promise<SqlConnection> | null = null;
   let stored = profile;
+  // The cache outlives a test of the file: this device starts without it.
+  queryClient.clear();
   const purge = () => {
+    queryClient.clear();
     void opened?.then(endTransactions);
     opened = null;
     stored = undefined;
