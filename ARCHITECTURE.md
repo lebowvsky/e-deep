@@ -1425,9 +1425,10 @@ Issus du cadrage de l'app mobile (2026-11-27) :
   - **Tuiles CARTO** (conflit 9 du plan fondations) : les conditions CARTO (clé obligatoire, cache
     de 30 jours au plus) concernent déjà le web ; tranchées avec le point « Tuiles » ci-dessus,
     avant la carte du mobile (M4) ; options dans `docs/plans/mobile-app.md` §8 point 5.
-  - **Exploitation** : le timer de purge (`deploy/purge/`) à installer sur le VPS.
-    ~~`statement_timeout` et `idle_in_transaction_session_timeout`~~ : 15 s et 30 s dans les
-    options de connexion du serveur HTTP, pas sur le rôle (migrations, purge et commandes CLI).
+  - **Exploitation** : ~~le timer de purge (`deploy/purge/`) à installer sur le VPS~~ : installé
+    le 2026-12-28 (§12). ~~`statement_timeout` et `idle_in_transaction_session_timeout`~~ : 15 s
+    et 30 s dans les options de connexion du serveur HTTP, pas sur le rôle (migrations, purge et
+    commandes CLI).
 
 Issus de la mise en ligne (2026-11-28) :
 
@@ -1622,6 +1623,7 @@ jetable (`docker compose run --rm -T`, image déployée et environnement de l'ap
 arrêt de l'api), chaque jour à 04:30 UTC par `edeep-purge.timer`, après la sauvegarde de 03:30 (la
 sauvegarde contient encore ce que la purge supprime). Bornée à 15 minutes (`TimeoutStartSec`) :
 une purge bloquée sur un verrou ne bloque pas les jours suivants. Elle n'affiche que des compteurs.
+**Installée le 2026-12-28** : premier passage manuel après une sauvegarde fraîche, réussi.
 
 ```bash
 # Installation (une fois, sur le serveur, après le merge du lot 3a)
