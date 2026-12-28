@@ -5,8 +5,10 @@ import type { DatabaseEnvironment } from '../config/environment';
 export type PostgresDataSourceOptions = Extract<DataSourceOptions, { type: 'postgres' }>;
 
 /**
- * Single source of truth for the connection options used by both the Nest app (`DatabaseModule`)
- * and the TypeORM CLI (`data-source.ts`), so they can never drift apart.
+ * Single source of truth for the connection options, so they can never drift apart: the TypeORM
+ * CLI (`data-source.ts`), the operator commands (`openCliDataSource`) and the seed use them as is;
+ * the Nest app (`DatabaseModule`) through `buildServerDataSourceOptions`, which only adds its
+ * session timeouts.
  */
 export function buildDataSourceOptions(
   environment: DatabaseEnvironment,

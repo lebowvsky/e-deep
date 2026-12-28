@@ -3,17 +3,15 @@ import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule, type TypeOrmModuleOptions } from '@nestjs/typeorm';
 import type { AppConfigService } from '../config/app-config.service';
 import type { DatabaseEnvironment } from '../config/environment';
-import { buildDataSourceOptions } from './database.options';
+import { buildServerDataSourceOptions } from './server-data-source.options';
 
 @Module({
   imports: [
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: AppConfigService): TypeOrmModuleOptions => ({
-        ...buildDataSourceOptions(readDatabaseEnvironment(config)),
-        // Entities registered through `TypeOrmModule.forFeature()` are picked up automatically.
-        autoLoadEntities: true,
-      }),
+      // The HTTP server only: its session timeouts never reach the CLIs nor the migrations.
+      useFactory: (config: AppConfigService): TypeOrmModuleOptions =>
+        buildServerDataSourceOptions(readDatabaseEnvironment(config)),
     }),
   ],
 })

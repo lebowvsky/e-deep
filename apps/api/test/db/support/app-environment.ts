@@ -10,8 +10,8 @@ import { ENTITIES, resetDatabase, testDatabaseEnvironment } from './test-databas
 // puts the previous values back anyway.
 
 // Read before the overrides: `testDatabaseEnvironment()` derives the `_test` name from the
-// environment, which then already holds it.
-const TEST_DATABASE = testDatabaseEnvironment();
+// environment, which then already holds it: a suite that boots `AppModule` uses this one.
+export const TEST_DATABASE = testDatabaseEnvironment();
 
 const OVERRIDES = {
   NODE_ENV: 'test',
