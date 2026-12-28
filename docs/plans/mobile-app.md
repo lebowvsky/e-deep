@@ -368,6 +368,12 @@ Règles communes à toutes les phases :
   le carnet s'ouvre aussitôt et `GET /api/me` est vérifié en arrière-plan ; un 401 purge tout pendant
   M1 (masquage : M2) ; sur un 403 (consentement, onboarding), la sync s'arrête avec un message vers
   le web et le carnet déjà téléchargé reste lisible.
+- **Interface du lot 3** (validé le 2026-12-28) : dépendances `@tanstack/react-query` (lecture de la
+  base locale) et `expo-symbols` (icônes, build natif). Rien d'affiché qui ne marche pas encore :
+  « + », Modifier, Supprimer, Compléter et le bouton du carnet vide attendent M2, le chevron de la
+  ligne de sync M3, la mini-carte du détail M4. **Écart provisoire à D91** : deux onglets, Carnet et
+  Réglages (réduits à la déconnexion), jusqu'à l'arrivée de Sites en M4. Le tri vient avec la feuille
+  12 (lot 4), l'ouverture d'une plongée avec le détail (lot 5).
 - **Prérequis** : F3b (pull et `applyPage`), M0, maquettes D du carnet et du détail.
 - **Périmètre** : `apps/mobile/src/shared/lib/localStore/` (adaptateur expo-sqlite du port
   `LocalStore`, migrations par `PRAGMA user_version`), `apps/mobile/src/features/{dives,sync}/`,

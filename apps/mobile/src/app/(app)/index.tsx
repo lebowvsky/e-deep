@@ -1,5 +1,6 @@
-import { HomeScreen } from '@/features/home/components/HomeScreen';
+import { Redirect } from 'expo-router';
 
+/** `/`, where the sign-in leads: the first tab. */
 export default function HomeRoute() {
-  return <HomeScreen />;
+  return <Redirect href="/dives" />;
 }

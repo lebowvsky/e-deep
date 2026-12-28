@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   use,
@@ -13,10 +14,12 @@ import { AppState } from 'react-native';
 
 import { useSession, type SignedInSession } from '@/features/auth/session/SessionProvider';
 
-import { createSyncController, type SyncSnapshot } from './syncController';
+import { LOCAL_DATA } from '@/shared/lib/query/queryClient';
+
+import { createSyncController, type SyncSnapshot, type SyncTrigger } from './syncController';
 
 export interface Sync extends SyncSnapshot {
-  /** Runs a cycle now (pull to refresh, « Réessayer »); settles with it, never rejects. */
+  /** Runs a cycle now (pull to refresh, « Réessayer »); settles once read back, never rejects. */
   refresh: () => Promise<void>;
 }
 
@@ -38,8 +41,19 @@ function SessionSync({ session, children }: { session: SignedInSession; children
   const [controller] = useState(() => createSyncController());
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
 
+  const queryClient = useQueryClient();
+
+  // The screens read the local base again after each cycle, even one cut short: some pages may be in.
+  const runCycle = useCallback(
+    async (trigger: SyncTrigger) => {
+      await controller.run(session, trigger);
+      await queryClient.invalidateQueries({ queryKey: [LOCAL_DATA] });
+    },
+    [controller, queryClient, session],
+  );
+
   const syncNow = useEffectEvent(() => {
-    void controller.run(session, 'automatic');
+    void runCycle('automatic');
   });
 
   useEffect(() => {
@@ -57,7 +71,7 @@ function SessionSync({ session, children }: { session: SignedInSession; children
     };
   }, []);
 
-  const refresh = useCallback(() => controller.run(session, 'manual'), [controller, session]);
+  const refresh = useCallback(() => runCycle('manual'), [runCycle]);
   const sync = useMemo<Sync>(() => ({ ...snapshot, refresh }), [snapshot, refresh]);
   return <SyncContext value={sync}>{children}</SyncContext>;
 }

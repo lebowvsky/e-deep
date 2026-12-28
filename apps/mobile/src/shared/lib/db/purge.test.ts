@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 
 import { InvalidDiverIdError } from '@/shared/lib/diverId';
+import { LOCAL_DATA, queryClient } from '@/shared/lib/query/queryClient';
 import {
   clearSecureStore,
   clearToken,
@@ -61,6 +62,17 @@ describe('purgeLocalData', () => {
     expect(callOrder(clearToken)).toBeLessThan(callOrder(closeDiverDatabase));
     expect(callOrder(closeDiverDatabase)).toBeLessThan(callOrder(SQLite.deleteDatabaseAsync));
     expect(callOrder(SQLite.deleteDatabaseAsync)).toBeLessThan(callOrder(clearSecureStore));
+  });
+
+  it('empties the query cache once the database is closed, even when its file stays', async () => {
+    queryClient.setQueryData([LOCAL_DATA, 'logbook'], ['a dive']);
+    const clear = jest.spyOn(queryClient, 'clear');
+    jest.mocked(SQLite.deleteDatabaseAsync).mockRejectedValueOnce(new Error('disk I/O error'));
+
+    await expect(purgeLocalData()).rejects.toThrow(DatabasePurgeError);
+
+    expect(queryClient.getQueryData([LOCAL_DATA, 'logbook'])).toBeUndefined();
+    expect(callOrder(closeDiverDatabase)).toBeLessThan(clear.mock.invocationCallOrder[0] ?? 0);
   });
 
   it('refuses the openings of the database from the start', async () => {

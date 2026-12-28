@@ -339,3 +339,16 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   et `38-dive-form-discard-ios` ; groupe « Appareil » derrière les alertes `72` et `73-sign-out-all-ios` ; « 3 en attente »
   sans les bloquées derrière la sheet `61` et sur `72-sign-out-pending-ios` ; icône « Refusée » en `danger`
   sur `61`.
+- **M1, lot 3 : éléments masqués** (2026-12-28) : « + », bouton du carnet vide (14), chevron de la ligne de
+  sync, onglet Sites, tri et recherche ; Réglages (70) réduits à « Se déconnecter ». Chacun arrive avec
+  sa fonction (plan de l'app, M1). Les cartes ne sont pas encore des boutons (détail : lot 5).
+- **M1, lot 3 : textes** : le carnet vide (14) renvoie au web, faute de saisie dans l'app avant M2
+  (« Ajoute ta première plongée sur edeep-diving.com : elle s'affichera ici. »). Une durée est lue avec
+  ses unités (« 1 heure 40 minutes »). Carnet local illisible : pas de maquette, textes de l'écran
+  « Données illisibles » avec « Réessayer ».
+- **M1, lot 3 : palanquée d'une carte** : 4 avatars au plus, comme sur le web ; au-delà, 3 puis « +N ».
+- **M1, lot 3 : grand titre iOS** : dessiné par le système, sans fond (iOS 26 le masque sinon) ; il ne
+  grandit pas avec le texte.
+- **M1, lot 3 : Android** : les couleurs de la barre d'onglets sont fixées par l'app (sinon Material prend
+  celles de l'appareil, claires). Ouvert : l'alerte de déconnexion s'affiche en clair sur l'émulateur
+  API 35, malgré le thème sombre.

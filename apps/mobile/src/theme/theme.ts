@@ -8,8 +8,7 @@
 // Not converted, because React Native has no use for them or no matching style yet:
 // - `font`: CSS stacks of Geist; V1 uses the system fonts (D50), so no `fontFamily` is set.
 // - `gradient`: multi-layer CSS radial gradients, not checked against `backgroundImage` on device.
-// - `breakpoint`, `zIndex`, `iconStroke`, `avatarPalette`, `layout`: web layout, SVG attributes or
-//   runtime data, taken when a screen needs them.
+// - `breakpoint`, `zIndex`, `iconStroke`, `layout`: web layout or SVG attributes.
 //
 // The `native` group (D92) holds the values of the native mockups, per platform: `theme.size` and
 // `nativeTextVariant` give those of the running platform, `nativeTokensFor` picks them for any.
@@ -72,11 +71,13 @@ export function nativeTextVariant(variant: NativeTextVariant): TextVariantStyle 
   return toTextStyle(platformNative.type[variant]);
 }
 
-const { color, motion, opacity, radius, shadow, space, iconSize, native } = tokens;
+const { avatarPalette, color, motion, opacity, radius, shadow, space, iconSize, native } = tokens;
 
 export const theme = {
   /** Hex and `rgba()` strings, both understood by React Native as they are. */
   color,
+  /** Backgrounds of the buddies' avatars, one per buddy (`hashOf` of the id, as on the web). */
+  avatarPalette,
   space,
   radius,
   /** CSS `box-shadow` strings (inset and several layers included), for the `boxShadow` style. */

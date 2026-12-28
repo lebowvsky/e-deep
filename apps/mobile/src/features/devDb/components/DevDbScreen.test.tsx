@@ -127,6 +127,7 @@ describe('DevDbScreen', () => {
           onboarding: 'complete',
         },
         store: createMemoryLocalStore(),
+        logbook: { read: jest.fn() },
         downloadMark: { read: jest.fn(), write: jest.fn() },
         check: jest.fn(),
         onUnauthenticated: jest.fn(),

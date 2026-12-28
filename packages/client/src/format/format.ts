@@ -186,6 +186,29 @@ export function formatWeekdayShort(iso: string): string {
   return weekdayShort.format(calendarDay(iso));
 }
 
+const diveWeekday = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+const diveSpokenDay = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+});
+
+/** "2026-04-09T10:30:00+02:00" → "jeu. 9 avr." (the dive's own calendar day) */
+export function formatDiveWeekday(iso: string): string {
+  return diveWeekday.format(calendarDay(iso));
+}
+
+/** "2026-04-09T10:30:00+02:00" → "jeudi 9 avril", for the screen readers */
+export function spokenDiveDay(iso: string): string {
+  return diveSpokenDay.format(calendarDay(iso));
+}
+
 /** "2026-04" → "avril 2026" */
 export function formatMonthYear(yearMonth: string): string {
   return monthYear.format(calendarDay(`${yearMonth}-15`));
