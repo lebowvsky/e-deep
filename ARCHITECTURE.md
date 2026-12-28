@@ -487,7 +487,10 @@ documentées dans `apps/api/.env.example`. Une erreur ne cite que le **nom** de 
   migrations, et `migrationsRun: false` : on les lance explicitement.
 - `src/database/database.options.ts` est la **seule** source des options de connexion. L'app
   (`TypeOrmModule.forRootAsync`) et la CLI (`src/database/data-source.ts`) l'utilisent toutes les
-  deux, ce qui évite toute dérive entre elles.
+  deux, ce qui évite toute dérive entre elles. Seul le serveur HTTP y ajoute ses délais de session
+  (`src/database/server-data-source.options.ts`) : `statement_timeout` 15 s,
+  `idle_in_transaction_session_timeout` 30 s ; migrations, purge, seed et commandes CLI n'en ont
+  aucun (même rôle en base).
 - La CLI TypeORM tourne sur le **code compilé** (`dist/database/data-source.js`) : les scripts
   `migration:*` font `nest build` d'abord. On évite ainsi ts-node, et les décorateurs sont
   correctement compilés. L'env est chargé avec `process.loadEnvFile()` (natif Node, pas de dotenv).
@@ -1230,8 +1233,13 @@ Issus de l'API d'écriture des plongées (PR #17, 2026-11-18) :
 too-many-attempts`, `Retry-After: 1`), après le seau et avant la lecture du corps, et le libère
   quoi qu'il arrive. En mémoire, une seule instance, remis à zéro au redémarrage, comme la
   limitation de débit (D35). Un corps imbriqué au-delà de 16 niveaux est refusé (`400`,
-  `_body: too-deep`) avant toute lecture récursive. Reste à l'exploitation : `statement_timeout` et
-  `idle_in_transaction_session_timeout` sur le rôle de l'API en base.
+  `_body: too-deep`) avant toute lecture récursive. ~~`statement_timeout` et
+  `idle_in_transaction_session_timeout`~~ : posés dans les options de connexion du serveur HTTP
+  (15 s et 30 s). Aucune requête seule n'a besoin de 15 s sur ce schéma, et au-delà des délais des
+  clients (10 s par défaut, 30 s pour une requête de sync, qui enchaîne plusieurs requêtes bornées
+  chacune) personne n'attend plus la réponse : une requête emballée ou une attente de verrou est
+  annulée au lieu de garder une connexion du pool. Pas sur le rôle en base : le même rôle joue les
+  migrations, la purge et les commandes `account:*`, qui gardent leurs requêtes sans limite (§7).
 - ~~**Suppression** d'une plongée~~ (question #19, fermée par D-43) : `DELETE /api/dives/:id` livrée
   au lot 3a du plan fondations mobile ; aucune interface web ne l'appelle encore.
   ~~**Client périmé**~~ (#20, fermée par D-44) : `409 client-outdated` sur le pull (lot 3b) et le
@@ -1420,8 +1428,10 @@ Issus du cadrage de l'app mobile (2026-11-27) :
   - **Tuiles CARTO** (conflit 9 du plan fondations) : les conditions CARTO (clé obligatoire, cache
     de 30 jours au plus) concernent déjà le web ; tranchées avec le point « Tuiles » ci-dessus,
     avant la carte du mobile (M4) ; options dans `docs/plans/mobile-app.md` §8 point 5.
-  - **Exploitation** : `statement_timeout` et `idle_in_transaction_session_timeout` sur le rôle de
-    l'API, et le timer de purge (`deploy/purge/`) à installer sur le VPS.
+  - **Exploitation** : ~~le timer de purge (`deploy/purge/`) à installer sur le VPS~~ : installé
+    le 2026-12-28 (§12). ~~`statement_timeout` et `idle_in_transaction_session_timeout`~~ : 15 s
+    et 30 s dans les options de connexion du serveur HTTP, pas sur le rôle (migrations, purge et
+    commandes CLI).
 
 Issus de la mise en ligne (2026-11-28) :
 
@@ -1616,6 +1626,7 @@ jetable (`docker compose run --rm -T`, image déployée et environnement de l'ap
 arrêt de l'api), chaque jour à 04:30 UTC par `edeep-purge.timer`, après la sauvegarde de 03:30 (la
 sauvegarde contient encore ce que la purge supprime). Bornée à 15 minutes (`TimeoutStartSec`) :
 une purge bloquée sur un verrou ne bloque pas les jours suivants. Elle n'affiche que des compteurs.
+**Installée le 2026-12-28** : premier passage manuel après une sauvegarde fraîche, réussi.
 
 ```bash
 # Installation (une fois, sur le serveur, après le merge du lot 3a)
