@@ -12,6 +12,7 @@ import {
   formatDiveDayMonth,
   formatDiveDayMonthYear,
   formatDiveLongDate,
+  formatDiveWeekday,
   formatExitTime,
   formatImmersionTime,
   formatMeasure,
@@ -22,6 +23,7 @@ import {
   formatWeekdayShort,
   isSameText,
   matchesText,
+  spokenDiveDay,
 } from '@e-deep/client/format';
 import { passwordLength, safeNext } from '@e-deep/client/session';
 
@@ -294,6 +296,18 @@ export const INTL_CASES: readonly IntlCase[] = [
     label: "formatWeekdayShort('2026-04-08T10:30:00+02:00')",
     run: () => formatWeekdayShort('2026-04-08T10:30:00+02:00'),
     expected: 'mer.',
+  },
+  {
+    id: 'format-dive-weekday',
+    label: "formatDiveWeekday('2026-04-09T10:30:00+02:00')",
+    run: () => formatDiveWeekday('2026-04-09T10:30:00+02:00'),
+    expected: 'jeu. 9 avr.',
+  },
+  {
+    id: 'spoken-dive-day',
+    label: "spokenDiveDay('2026-04-09T10:30:00+02:00')",
+    run: () => spokenDiveDay('2026-04-09T10:30:00+02:00'),
+    expected: 'jeudi 9 avril',
   },
   {
     id: 'format-month-year',

@@ -85,14 +85,19 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 - `localStore/storedProfile.ts` : le profil minimal (`toStoredProfile` : id, prénom, consentement,
   onboarding ; ni email ni nom), dans la base chiffrée seulement. Illisible = absent, redemandé à
   l'API.
+- `localStore/logbook.ts` : lecture du carnet (plongée, site, binômes) et **numéro de plongée**, calculé
+  en SQL dans l'ordre de l'API (instant, puis id, D26) ; exposé par `session.logbook`. Une feature
+  n'écrit jamais de SQL.
+- `query/queryClient.ts` : cache TanStack en mémoire seulement. Toute requête qui lit la base locale a
+  une clé qui commence par `LOCAL_DATA`, avec l'id du plongeur : relue après chaque cycle de sync.
 - **Verrou de purge** : pendant `purgeLocalData()`, `openDiverDatabase` est refusé
   (`DatabasePurgingError`) ; la base se ferme après la transaction en cours, et toute transaction
   demandée ensuite est refusée (`ConnectionClosingError`) : une sync en cours n'écrit plus rien. Une
   feature n'ouvre jamais la base : elle reçoit `session.store`.
 - `db/purge.ts` : `purgeLocalData()`, une seule à la fois (un appel pendant une purge reçoit
-  celle-ci), **dans cet ordre** : token (`clearToken()`), base, puis id du plongeur et clé (en
-  dernier : une purge interrompue retrouve la base). Les futurs caches TanStack et tuiles se
-  branchent après la base. `switchDiver()` (purge si un autre plongeur se connecte, ou si une clé
+  celle-ci), **dans cet ordre** : token (`clearToken()`), base fermée, cache TanStack
+  vidé, base supprimée, puis id du plongeur et clé (en dernier : une purge interrompue retrouve la
+  base). Le futur cache de tuiles se branche après la base. `switchDiver()` (purge si un autre plongeur se connecte, ou si une clé
   est stockée sans id de plongeur), à appeler avant d'écrire le nouveau token. `hasLeftoverData()` :
   id du plongeur ou clé stockés (mal formés compris).
 - `devicePrivacy/` : `prepareDevice()` au démarrage, derrière `DeviceGate` dans le layout racine :
@@ -167,6 +172,20 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 - `hasLog` : `false` = carnet jamais téléchargé en entier, **ne pas l'afficher** (écran 15) ;
   `undefined` = pas encore lu. Gardé à part (`localStore/downloadMark.ts`) : `lastPulledAt`
   repasse à `null` pendant une resynchronisation complète, qui ne doit pas masquer le carnet. `receivedDives` : plongées reçues pendant le cycle.
+- `syncStatus.ts` : l'état de la sync en mots (ligne du carnet) ; « À jour » jamais après un échec.
+  `useRequestedSync` : la sync demandée par le plongeur, et ses annonces (début et succès seulement
+  si elle a été demandée, échec toujours).
+
+## Navigation et écrans
+
+- `(app)/(tabs)/` : onglets natifs (`expo-router/native-tabs`, D91), Carnet et Réglages jusqu'à M4 ;
+  chaque onglet a sa pile et l'en-tête système de `shared/ui/tabStackOptions.ts`. Sur iOS l'écran doit
+  défiler avec `contentInsetAdjustmentBehavior="automatic"`, et l'en-tête reste **sans fond** (iOS 26
+  cache sinon le grand titre). Le thème sombre des barres vient du `ThemeProvider` du layout racine.
+- Icônes : `shared/ui/Icon.tsx` (`expo-symbols`), noms de la critique § 3.4 ; toujours décoratives, le
+  texte voisin dit la même chose.
+- `features/dives/` : `useLogbook` (base locale → `LoggedDive` de `@e-deep/client/dives`), `diveText.ts`
+  (textes des lecteurs d'écran). Une action pas encore livrée n'est pas affichée (plan de l'app, M1).
 
 ## Variantes (D88)
 

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 
 import { currentPasswordError, emailError, serverFieldError } from '@e-deep/client/session';
 
-import { announce } from '../announce';
+import { announce } from '@/shared/lib/announce';
 import { useSession } from '../session/SessionProvider';
 import { signInMessage, toSignInFailure, type SignInFailure } from '../signInFailure';
 import { useCountdown } from './useCountdown';
