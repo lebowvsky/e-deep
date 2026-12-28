@@ -349,6 +349,18 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
 - **M1, lot 3 : palanquée d'une carte** : 4 avatars au plus, comme sur le web ; au-delà, 3 puis « +N ».
 - **M1, lot 3 : grand titre iOS** : dessiné par le système, sans fond (iOS 26 le masque sinon) ; il ne
   grandit pas avec le texte.
+- **M1, lot 4 : recherche (11)** : la barre est dessinée par l'app sur les deux plateformes, selon les
+  captures. Celle du système a été essayée : sur Android elle se rouvre seule et n'a pas de flèche de
+  retour, sur iOS elle replie le grand titre et passe avant la ligne de sync. Les onglets restent
+  sous le clavier. Les puces de raccourci disparaissent pendant la recherche ; les filtres actifs
+  restent affichés.
+- **M1, lot 4 : filtres et tri (12)** : brouillon appliqué par « Afficher N plongées » seulement, comme
+  sur le web ; fermer l'abandonne. « Réinitialiser » garde le tri et la recherche. Profondeur par pas de
+  5 m (visée au doigt), bornes séparées d'un pas au moins ; poignée iOS de 40 × 24 (échelle
+  d'espacement) au lieu de 38 × 24. Pas de poignée de sheet sur Android : elle ne se tire pas.
+- **M1, lot 4 : liste** : triée par profondeur ou par durée, elle n'a plus de mois et chaque date porte son
+  année. Le turquoise reste sur la plongée la plus profonde du carnet, jamais de la sélection.
+  Aucun résultat (13) : icône de recherche simple, sans croix (absente de la table des icônes).
 - **M1, lot 3 : Android** : les couleurs de la barre d'onglets sont fixées par l'app (sinon Material prend
   celles de l'appareil, claires). Ouvert : l'alerte de déconnexion s'affiche en clair sur l'émulateur
   API 35, malgré le thème sombre.

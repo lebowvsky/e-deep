@@ -10,7 +10,7 @@ const MAX_AVATARS = 4;
 const palette = theme.avatarPalette.map(
   (backgroundColor) => StyleSheet.create({ avatar: { backgroundColor } }).avatar,
 );
-const colorStyleOf = (id: string) => palette[hashOf(id) % palette.length];
+const avatarColorOf = (id: string) => palette[hashOf(id) % palette.length];
 
 export interface AvatarMember {
   id: string;
@@ -33,7 +33,7 @@ export function AvatarGroup({ members }: { members: readonly AvatarMember[] }) {
       {shown.map((member, index) => (
         <View
           key={member.id}
-          style={[styles.avatar, index > 0 && styles.overlapping, colorStyleOf(member.id)]}
+          style={[styles.avatar, index > 0 && styles.overlapping, avatarColorOf(member.id)]}
         >
           <Text style={styles.initials} allowFontScaling={false}>
             {member.initials}
@@ -45,6 +45,21 @@ export function AvatarGroup({ members }: { members: readonly AvatarMember[] }) {
           <Text style={styles.initials} allowFontScaling={false}>{`+${others}`}</Text>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** One avatar, without the ring that separates those of a group. Decorative too. */
+export function Avatar({ member }: { member: AvatarMember }) {
+  return (
+    <View
+      style={[styles.avatar, styles.single, avatarColorOf(member.id)]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Text style={styles.initials} allowFontScaling={false}>
+        {member.initials}
+      </Text>
     </View>
   );
 }
@@ -63,6 +78,11 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.pill,
     borderWidth: theme.size.avatarRing,
     borderColor: theme.color.surface1,
+  },
+  single: {
+    width: theme.size.avatarSm,
+    height: theme.size.avatarSm,
+    borderWidth: 0,
   },
   overlapping: {
     marginLeft: -theme.size.avatarOverlap,

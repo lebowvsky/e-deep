@@ -1,10 +1,11 @@
 import type { LoggedDive } from '@e-deep/client/dives';
-import { formatDiveWeekday, formatOneDecimal } from '@e-deep/client/format';
+import { formatDiveDayMonthYear, formatDiveWeekday, formatOneDecimal } from '@e-deep/client/format';
 import { othersInTeam } from '@e-deep/client/model';
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AvatarGroup } from '@/shared/ui/AvatarGroup';
+import { HighlightedText } from '@/shared/ui/HighlightedText';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
 import { spokenDive } from '../diveText';
@@ -13,18 +14,30 @@ interface DiveCardProps {
   dive: LoggedDive;
   /** The deepest dive of the log: the only depth in the accent colour. */
   isDeepest: boolean;
+  /** The searched words, to stand out in the site and the place. */
+  search?: string;
+  /** Outside the months (sorted by depth, by duration), the date needs its year. */
+  withYear?: boolean;
 }
 
 /** A dive of the log, read as one element. It opens nothing until the detail exists (M1, lot 5). */
-export const DiveCard = memo(function DiveCard({ dive, isDeepest }: DiveCardProps) {
+export const DiveCard = memo(function DiveCard({
+  dive,
+  isDeepest,
+  search = '',
+  withYear = false,
+}: DiveCardProps) {
   const others = othersInTeam(dive.team);
+  const day = withYear ? formatDiveDayMonthYear(dive.date) : formatDiveWeekday(dive.date);
   return (
-    <View style={styles.card} accessible accessibilityLabel={spokenDive(dive, isDeepest)}>
+    <View style={styles.card} accessible accessibilityLabel={spokenDive(dive, isDeepest, withYear)}>
       <View style={styles.head}>
         <View style={styles.titles}>
-          <Text style={styles.number}>{`n° ${dive.number} · ${formatDiveWeekday(dive.date)}`}</Text>
-          <Text style={styles.site}>{dive.site.name}</Text>
-          {dive.site.place !== null ? <Text style={styles.place}>{dive.site.place}</Text> : null}
+          <Text style={styles.number}>{`n° ${dive.number} · ${day}`}</Text>
+          <HighlightedText style={styles.site} text={dive.site.name} query={search} />
+          {dive.site.place !== null ? (
+            <HighlightedText style={styles.place} text={dive.site.place} query={search} />
+          ) : null}
         </View>
         {others.length > 0 ? <AvatarGroup members={others} /> : null}
       </View>

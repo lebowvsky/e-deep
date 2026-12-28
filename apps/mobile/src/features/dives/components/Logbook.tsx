@@ -1,0 +1,187 @@
+import {
+  filterDives,
+  isGroupedByMonth,
+  withoutFilter,
+  withoutFilters,
+  type DivesFilterKey,
+  type DivesQuery,
+  type LoggedDive,
+} from '@e-deep/client/dives';
+import { Stack } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { FlatList, RefreshControl } from 'react-native';
+
+import type { SignedInSession } from '@/features/auth/session/SessionProvider';
+import { SyncLine } from '@/features/sync/components/SyncLine';
+import type { Sync } from '@/features/sync/SyncProvider';
+import { useRequestedSync } from '@/features/sync/useRequestedSync';
+import { Button } from '@/shared/ui/Button';
+import { EmptyState } from '@/shared/ui/EmptyState';
+import { theme } from '@/theme/theme';
+
+import { foundDives } from '../diveText';
+import { useCountAnnouncement } from '../hooks/useCountAnnouncement';
+import { useLogbook } from '../hooks/useLogbook';
+import { useLogbookSelection } from '../hooks/useLogbookSelection';
+import type { LogbookRow } from '../logbookRows';
+import { DiveCard } from './DiveCard';
+import { FilterBar } from './FilterBar';
+import { FiltersSheet, type SheetSection } from './FiltersSheet';
+import { MonthHeader } from './MonthHeader';
+import { NoResults } from './NoResults';
+import { Page, pageStyles } from './Page';
+import { ResultsLine } from './ResultsLine';
+import { SearchBar, SearchField } from './SearchBar';
+
+const NO_DIVES: LoggedDive[] = [];
+const WITH_HEADER = { headerShown: true };
+const WITHOUT_HEADER = { headerShown: false };
+const keyOf = (row: LogbookRow) => row.key;
+
+/** The downloaded log: its search, its filters, its dives. */
+export function Logbook({ session, sync }: { session: SignedInSession; sync: Sync }) {
+  const { data, isError, refetch } = useLogbook(session);
+  const dives = data ?? NO_DIVES;
+  const { isRequested, requestSync } = useRequestedSync(sync);
+  const { query, setQuery, updateQuery, facets, selection } = useLogbookSelection(dives);
+  const onSearch = useCallback(
+    (q: string) => setQuery((current) => ({ ...current, q })),
+    [setQuery],
+  );
+  const [isSearching, setIsSearching] = useState(false);
+  const closeSearch = useCallback(() => {
+    setIsSearching(false);
+    onSearch('');
+  }, [onSearch]);
+  /** The open sheet, and the section it opens on. */
+  const [sheet, setSheet] = useState<{ section?: SheetSection | undefined } | null>(null);
+  useCountAnnouncement(selection.query, foundDives(selection.summary.count));
+
+  const { q, sort } = selection.query;
+  const withYear = !isGroupedByMonth(sort);
+  const renderRow = useCallback(
+    ({ item }: { item: LogbookRow }) =>
+      item.kind === 'month' ? (
+        <MonthHeader month={item.month} total={item.total} />
+      ) : (
+        <DiveCard dive={item.dive} isDeepest={item.isDeepest} search={q} withYear={withYear} />
+      ),
+    [q, withYear],
+  );
+
+  if (isError) {
+    return (
+      <Page>
+        <Stack.Screen options={WITH_HEADER} />
+        <EmptyState
+          icon="warning"
+          title="Données illisibles"
+          message="Les données de l’app sur cet appareil n’ont pas pu être lues. Réessaie, ou déconnecte-toi pour repartir de zéro."
+        >
+          <Button label="Réessayer" onPress={() => void refetch()} />
+        </EmptyState>
+      </Page>
+    );
+  }
+
+  const removeFilter = (filter: DivesFilterKey) => {
+    if (filter === 'q') closeSearch();
+    else updateQuery(withoutFilter(query, filter));
+  };
+  const reset = () => {
+    closeSearch();
+    setQuery(withoutFilters);
+  };
+  const apply = (draft: DivesQuery) => {
+    // The search may have changed since the draft was opened: it is not of the sheet.
+    updateQuery({ ...draft, q: query.q });
+    setSheet(null);
+  };
+  const hasDives = dives.length > 0;
+
+  return (
+    <>
+      <Stack.Screen options={isSearching ? WITHOUT_HEADER : WITH_HEADER} />
+      {isSearching ? <SearchBar value={query.q} onChange={onSearch} onClose={closeSearch} /> : null}
+      <FlatList
+        testID="logbook"
+        style={pageStyles.screen}
+        contentContainerStyle={pageStyles.content}
+        contentInsetAdjustmentBehavior="automatic"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        data={selection.rows}
+        keyExtractor={keyOf}
+        renderItem={renderRow}
+        ListHeaderComponent={
+          <>
+            {isSearching ? null : <SyncLine sync={sync} onRetry={requestSync} />}
+            {hasDives ? (
+              <>
+                {isSearching ? null : <SearchField onPress={() => setIsSearching(true)} />}
+                <FilterBar
+                  query={query}
+                  facets={facets}
+                  hasShortcuts={!isSearching}
+                  onOpen={(section) => setSheet({ section })}
+                  onRemove={removeFilter}
+                />
+                <ResultsLine
+                  summary={selection.summary}
+                  isSearch={q.trim() !== ''}
+                  sort={sort}
+                  onSort={() => setSheet({ section: 'sort' })}
+                />
+              </>
+            ) : null}
+          </>
+        }
+        ListEmptyComponent={
+          hasDives ? (
+            <NoResults
+              query={selection.query}
+              facets={facets}
+              relaxation={selection.relaxation}
+              onRemove={removeFilter}
+              onReset={reset}
+            />
+          ) : // Nothing is said to be empty before the first read.
+          data === undefined ? undefined : (
+            <EmptyLog />
+          )
+        }
+        refreshControl={
+          <RefreshControl
+            refreshing={isRequested}
+            onRefresh={requestSync}
+            tintColor={theme.color.textMed}
+            colors={[theme.color.accent]}
+            progressBackgroundColor={theme.color.surface2}
+          />
+        }
+      />
+      {sheet !== null ? (
+        <FiltersSheet
+          query={query}
+          facets={facets}
+          countOf={(draft) => filterDives(dives, draft, new Date()).length}
+          initialSection={sheet.section}
+          onApply={apply}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** Screen 14, without its button until a dive can be entered in the app (M2). */
+function EmptyLog() {
+  return (
+    <EmptyState
+      icon="logbook"
+      title="Ton carnet est vide"
+      message="Ajoute ta première plongée sur edeep-diving.com : elle s’affichera ici."
+    />
+  );
+}
