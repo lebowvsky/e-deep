@@ -186,8 +186,10 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   mocker `react-native-safe-area-context` par son `jest/mock`, sinon elle reste vide.
 - Icônes : `shared/ui/Icon.tsx` (`expo-symbols`), noms de la critique § 3.4 ; toujours décoratives, le
   texte voisin dit la même chose.
-- `features/dives/` : `useLogbook` (base locale → `LoggedDive` de `@e-deep/client/dives`), `diveText.ts`
-  (textes des lecteurs d'écran). Recherche, filtres et tri : `useLogbookSelection`, avec les règles du
+- `features/dives/` : `useLogbook` (base locale → `LogbookDive`, la plongée entière), seule lecture du carnet :
+  le détail (`components/detail/`) y prend la sienne, sans autre requête. `LogGate` : rien du carnet
+  avant le premier téléchargement complet. `diveText.ts` et `detailText.ts` : textes affichés et lus.
+  Recherche, filtres et tri : `useLogbookSelection`, avec les règles du
   web (`@e-deep/client/dives`), en mémoire tant que le plongeur est connecté ; aucun SQL. La barre de
   recherche est de l'app, pas du système (design, § 9). Une action pas encore livrée n'est pas
   affichée (plan de l'app, M1).

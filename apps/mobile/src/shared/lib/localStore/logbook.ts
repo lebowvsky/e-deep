@@ -2,14 +2,18 @@
 import type {
   SyncBuddyRecord,
   SyncEventRecord,
+  SyncLevel,
   SyncParticipationRecord,
   SyncSiteRecord,
 } from '@e-deep/shared';
-import { syncIdKey as key } from '@e-deep/client/sync';
+import { isSyncLevel, syncIdKey as key } from '@e-deep/client/sync';
 
 import type { SqlConnection } from '../db/connection';
 import { inTransaction } from '../db/transaction';
 import { integerOf, jsonOf, RECORD_GUARDS } from './rows';
+
+/** `level`: as their contact card declares it (D-21), `null` when unknown. */
+export type LocalBuddy = SyncBuddyRecord & { level: SyncLevel | null };
 
 /** A dive of the local base, in the records the sync wrote. */
 export interface LocalDive {
@@ -19,7 +23,9 @@ export interface LocalDive {
   participation: SyncParticipationRecord;
   site: SyncSiteRecord;
   /** By id, as the API orders them. */
-  buddies: SyncBuddyRecord[];
+  buddies: LocalBuddy[];
+  /** The diver's at the time of the dive (D-09), `null` when the device does not hold it. */
+  diverLevel: SyncLevel | null;
 }
 
 export interface Logbook {
@@ -44,11 +50,22 @@ export function createLogbook(connection: SqlConnection): Logbook {
   return {
     read: () =>
       inTransaction(connection, async () => {
+        const levelRows = await connection.getAllAsync('SELECT record FROM levels', []);
+        const levels = new Map(
+          levelRows.map((row) => {
+            const level = jsonOf(row, 'record', isSyncLevel);
+            return [key(level.id), level];
+          }),
+        );
+        const levelOf = (id: string | null) => (id === null ? null : (levels.get(key(id)) ?? null));
         const buddyRows = await connection.getAllAsync(
           'SELECT record FROM buddies ORDER BY id_key',
           [],
         );
-        const buddies = buddyRows.map((row) => jsonOf(row, 'record', RECORD_GUARDS.buddies));
+        const buddies = buddyRows.map((row): LocalBuddy => {
+          const buddy = jsonOf(row, 'record', RECORD_GUARDS.buddies);
+          return { ...buddy, level: levelOf(buddy.certificationLevelId) };
+        });
         const rankOf = new Map(buddies.map((buddy, rank) => [key(buddy.id), rank]));
         const rows = await connection.getAllAsync(NUMBERED_DIVES, []);
         return rows.map((row) => {
@@ -63,6 +80,7 @@ export function createLogbook(connection: SqlConnection): Logbook {
               .filter((rank) => rank !== undefined)
               .sort((a, b) => a - b)
               .flatMap((rank) => buddies[rank] ?? []),
+            diverLevel: levelOf(participation.certificationLevelId),
           };
         });
       }),

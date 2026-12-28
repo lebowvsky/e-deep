@@ -361,6 +361,13 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
 - **M1, lot 4 : liste** : triée par profondeur ou par durée, elle n'a plus de mois et chaque date porte son
   année. Le turquoise reste sur la plongée la plus profonde du carnet, jamais de la sélection.
   Aucun résultat (13) : icône de recherche simple, sans croix (absente de la table des icônes).
+- **M1, lot 5 : détail (20, 21)** : lecture seule. Sans menu « … », « Compléter », mini-carte ni accès à la
+  fiche du site (chevrons) : M2 et M4. L'heure d'immersion est toujours connue, donc le déroulé garde ses
+  trois heures et sa barre même sur une plongée partielle. « Paliers à vérifier » en `warning` quand les
+  paliers n'ont pas été respectés, comme sur le web. À partir de 150 % de texte, mesures et plongées
+  voisines passent sur une colonne. Le numéro est lu avec le titre, après la date (ordre visuel).
+- **M1, lot 5 : plongée voisine** : elle remplace la plongée affichée ; « Retour » mène toujours au carnet.
+- **M1, lot 5 : introuvable (22)** : icône de recherche simple, comme en 13.
 - **M1, lot 3 : Android** : les couleurs de la barre d'onglets sont fixées par l'app (sinon Material prend
   celles de l'appareil, claires). Ouvert : l'alerte de déconnexion s'affiche en clair sur l'émulateur
   API 35, malgré le thème sombre.

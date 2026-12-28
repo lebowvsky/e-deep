@@ -202,7 +202,7 @@ e-deep/
 │           ├── shared/lib/localStore/ adaptateur du port LocalStore de la sync (SQL brut), lecture du carnet
 │           │                 et numéro de plongée (D26), profil stocké
 │           ├── features/sync/    quand la sync part, son état (SyncProvider, useSync)
-│           ├── features/dives/   carnet lu dans la base locale (M1)
+│           ├── features/dives/   carnet et détail lus dans la base locale (M1)
 │           └── shared/, features/ même découpage que le web
 ├── packages/
 │   ├── shared/                   @e-deep/shared : types des contrats d'API

@@ -2,7 +2,7 @@ import type { LoggedDive } from '@e-deep/client/dives';
 import { formatDiveDayMonthYear, formatDiveWeekday, formatOneDecimal } from '@e-deep/client/format';
 import { othersInTeam } from '@e-deep/client/model';
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AvatarGroup } from '@/shared/ui/AvatarGroup';
 import { HighlightedText } from '@/shared/ui/HighlightedText';
@@ -18,19 +18,27 @@ interface DiveCardProps {
   search?: string;
   /** Outside the months (sorted by depth, by duration), the date needs its year. */
   withYear?: boolean;
+  onOpen: (id: string) => void;
 }
 
-/** A dive of the log, read as one element. It opens nothing until the detail exists (M1, lot 5). */
+/** A dive of the log, read as one element: it opens the detail. */
 export const DiveCard = memo(function DiveCard({
   dive,
   isDeepest,
   search = '',
   withYear = false,
+  onOpen,
 }: DiveCardProps) {
   const others = othersInTeam(dive.team);
   const day = withYear ? formatDiveDayMonthYear(dive.date) : formatDiveWeekday(dive.date);
   return (
-    <View style={styles.card} accessible accessibilityLabel={spokenDive(dive, isDeepest, withYear)}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={spokenDive(dive, isDeepest, withYear)}
+      android_ripple={RIPPLE}
+      onPress={() => onOpen(dive.id)}
+      style={({ pressed }) => [styles.card, pressed && Platform.OS === 'ios' && styles.pressed]}
+    >
       <View style={styles.head}>
         <View style={styles.titles}>
           <Text style={styles.number}>{`n° ${dive.number} · ${day}`}</Text>
@@ -51,16 +59,23 @@ export const DiveCard = memo(function DiveCard({
           <Text style={styles.unit}>{'\u00A0min'}</Text>
         </Text>
       </View>
-    </View>
+    </Pressable>
   );
 });
 
+const RIPPLE = { color: theme.ripple };
+
 const styles = StyleSheet.create({
   card: {
+    // The ripple follows the corners.
+    overflow: 'hidden',
     gap: theme.space[3],
     padding: theme.space[4],
     borderRadius: theme.radius.lg,
     backgroundColor: theme.color.surface1,
+  },
+  pressed: {
+    backgroundColor: theme.color.surface2,
   },
   head: {
     flexDirection: 'row',
