@@ -40,8 +40,8 @@ Les sections suivent l'ordre des cartes du détail. Le modèle sépare **l'évé
 ### 2. Déroulé (facultatif)
 
 - **Palier de sécurité** (P) : interrupteur. Activé, il affiche Durée (1–15 min, défaut 3) et Profondeur (3–6 m, défaut 5).
-- **Paliers de décompression** (P) : interrupteur. Activé, il affiche une liste de lignes « profondeur · durée » avec « Ajouter un palier ».
-- **Plongée successive** (P) : interrupteur. Activé, il affiche l'intervalle de surface (h:mm). Peut se déduire de la plongée précédente si elle date de moins de 12 h.
+- **Paliers de décompression** (P) : interrupteur seul. Le détail des paliers n'est pas enregistré (D-16, `docs/data-model/decisions.md`) : ni liste « profondeur · durée », ni « Ajouter un palier ».
+- **Plongée successive** (P) : interrupteur seul. L'intervalle de surface n'est pas enregistré (D-17) : aucun champ. Activé, si la plongée précédente du carnet s'est terminée moins de 12 h avant l'immersion, le formulaire affiche l'intervalle en texte, sous l'interrupteur : « Proposé : 3 h 30 après la n° 127 » (« 45 min », « 1 h »). Rien sinon.
 
 ### 3. Palanquée (facultatif) — événement partagé
 
@@ -92,7 +92,7 @@ Les sections suivent l'ordre des cartes du détail. Le modèle sépare **l'évé
 | Mode | Différences |
 |---|---|
 | Nouvelle (`/dives/new`) | Champs vides, sauf n° (max + 1) et date (aujourd'hui). S'il existe une plongée de moins de 48 h, bandeau de **suggestion** : « Reprendre la palanquée, l'équipement et les conditions de #127 ? [Reprendre] ». |
-| Dupliquer (`?from=:id`) | Prérempli : site, structure, mise à l'eau, moment, palanquée, équipement, conditions. **Jamais** les heures, la profondeur, la durée, les paliers ni les notes. Bandeau accent « Prérempli depuis #127 · … — palanquée, équipement et conditions repris. [Repartir de zéro] » (capture 30). |
+| Dupliquer (`?from=:id`) | Prérempli : site, structure, mise à l'eau, moment, palanquée, équipement, conditions. **Jamais** les heures, la profondeur, la durée, rien du déroulé (palier de sécurité, paliers respectés, paliers de décompression, plongée successive) ni les notes. Bandeau accent « Prérempli depuis #127 · … — palanquée, équipement et conditions repris. [Repartir de zéro] » (capture 30). |
 | Modifier (`/dives/:id/edit`) | Titre « Modifier la plongée #127 », valeurs existantes, bouton « Enregistrer les modifications », sans bandeau. En V1, tous les champs sont modifiables. Prévoir néanmoins un drapeau `canEditEvent` : quand il est faux (usage club futur), les champs (É) sont en lecture seule avec l'aide « Partagé avec la palanquée — modifiable par la personne qui a créé la plongée ». |
 
 ## Validation et erreurs
