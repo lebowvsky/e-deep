@@ -337,6 +337,7 @@ describe('/settings', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
     expect(router.state.location.search).toBe('?next=%2Fsettings');
     expect(queryClient.getQueryData(sessionKeys.me())).toBeUndefined();
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    // The router's state changes just before React renders the login page.
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
 });
