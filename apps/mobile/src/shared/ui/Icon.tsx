@@ -40,6 +40,7 @@ const SYMBOLS = {
   // Not in the table of the critique (`user-x` in the mockups).
   missingDiver: { ios: 'person.slash', android: 'person_off' },
   edit: { ios: 'pencil', android: 'edit' },
+  allDevices: { ios: 'laptopcomputer.and.iphone', android: 'devices' },
   signOut: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
 } as const satisfies Record<string, Exclude<SymbolViewProps['name'], string>>;
 

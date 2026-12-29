@@ -32,5 +32,10 @@ export function useSignOut(signOut: () => Promise<void>, failedText: string = SI
       });
   };
 
-  return { isSigningOut, failure: hasFailed ? failedText : null, signOut: start };
+  return {
+    isSigningOut,
+    failure: hasFailed ? failedText : null,
+    signOut: start,
+    forgetFailure: () => setHasFailed(false),
+  };
 }

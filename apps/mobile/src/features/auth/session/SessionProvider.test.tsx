@@ -1,5 +1,6 @@
 // The session at launch and at sign-out, rendered by Expo Router; the API is a fake `fetch`, the
 // device storage the mocked phase 5 modules (fakeDevice).
+import { ApiError } from '@e-deep/client/http';
 import { syncEvent, syncParticipation, syncSite } from '@e-deep/client/testing';
 import type { SyncPullResponse } from '@e-deep/shared';
 import { act, render, userEvent, waitFor } from '@testing-library/react-native';
@@ -28,7 +29,7 @@ import {
   TOKEN,
   type FakeRoutes,
 } from '../testing/sessionFixtures';
-import { SessionProvider, useSession, type Session } from './SessionProvider';
+import { SessionProvider, useSession, WritesPausedError, type Session } from './SessionProvider';
 import { SignOutError } from './sessionService';
 
 jest.mock('@/shared/config/variant', () => ({ appVariant: () => 'production' }));
@@ -95,9 +96,13 @@ const answer = (routes: FakeRoutes) => fetchSpy.mockImplementation(fakeFetch(rou
 const respond = (status: number, body?: unknown) => () =>
   Promise.resolve(jsonResponse(status, body));
 
+// The line of the log: the settings, mounted under their own tab, say « À jour » too.
+const LOG_UP_TO_DATE = /^À jour, .*, voir le détail de la synchronisation$/;
+const findLogUpToDate = () => screen.findByRole('button', { name: LOG_UP_TO_DATE });
+
 /** Presses « Se déconnecter » in the settings, then in the system alert it opens. */
-async function signOutFromSettings(): Promise<void> {
-  await userEvent.setup().press(await screen.findByRole('button', { name: 'Se déconnecter' }));
+async function signOutFromSettings(name = 'Se déconnecter'): Promise<void> {
+  await userEvent.setup().press(await screen.findByRole('button', { name }));
   const buttons = alertSpy.mock.lastCall?.[2];
   await act(() => {
     buttons?.find(({ style }) => style === 'destructive')?.onPress?.();
@@ -329,6 +334,17 @@ describe('session at launch', () => {
 });
 
 describe('launch with a stored profile', () => {
+  it('says on the sign-in that every device is signed out, until the diver types', async () => {
+    answer({ 'GET me': respond(200, meResponse()), 'POST auth/logout-all': respond(204) });
+    await renderRouter(APP_ROOT, { initialUrl: '/settings' });
+    await signOutFromSettings('Déconnecter tous les appareils');
+
+    expect(await screen.findByText('Tous tes appareils sont déconnectés')).toBeOnTheScreen();
+    expect(screen.queryByText('Ta session a expiré')).toBeNull();
+    await userEvent.setup().type(screen.getByLabelText('E-mail'), 'l');
+    expect(screen.queryByText('Tous tes appareils sont déconnectés')).toBeNull();
+  });
+
   const EMPTY_PAGE: SyncPullResponse = {
     sites: [],
     buddies: [],
@@ -364,7 +380,7 @@ describe('launch with a stored profile', () => {
     answer({ 'GET me': respond(200, meResponse()), ...pulls });
     await userEvent.setup().press(screen.getByRole('button', { name: 'Réessayer' }));
 
-    expect(await screen.findByText('À jour')).toBeOnTheScreen();
+    expect(await findLogUpToDate()).toBeOnTheScreen();
   });
 
   it('shows the pulled dives, and reads them again after each sync', async () => {
@@ -399,7 +415,7 @@ describe('launch with a stored profile', () => {
   it('syncs again back from the background only', async () => {
     answer({ 'GET me': respond(200, meResponse()), ...pulls });
     await renderRouter(APP_ROOT, { initialUrl: '/' });
-    await screen.findByText('À jour');
+    await findLogUpToDate();
     expect(pulled()).toHaveLength(2);
 
     await act(() => {
@@ -412,7 +428,7 @@ describe('launch with a stored profile', () => {
       changeAppState('background');
       changeAppState('active');
     });
-    expect(await screen.findByText('À jour')).toBeOnTheScreen();
+    expect(await findLogUpToDate()).toBeOnTheScreen();
     expect(pulled()).toHaveLength(3);
   });
 
@@ -460,7 +476,7 @@ describe('launch with a stored profile', () => {
   it('blocks on « Déconnexion inachevée » when a sign-out fails with the database closed', async () => {
     answer({ 'GET me': respond(200, meResponse()), ...pulls });
     await renderRouter(APP_ROOT, { initialUrl: '/settings' });
-    await screen.findByText('À jour');
+    await findLogUpToDate();
     const connection = await openDiverDatabase(DIVER_ID);
     jest.mocked(purgeLocalData).mockImplementationOnce(async () => {
       await endTransactions(connection);
@@ -504,7 +520,7 @@ describe('launch with a stored profile', () => {
       ...pulls,
     });
     await renderRouter(APP_ROOT, { initialUrl: '/settings' });
-    await screen.findByText('À jour');
+    await findLogUpToDate();
     jest.mocked(purgeLocalData).mockRejectedValueOnce(new DatabasePurgeError());
     await signOutFromSettings();
     await screen.findByRole('alert');
@@ -514,7 +530,7 @@ describe('launch with a stored profile', () => {
       changeAppState('active');
     });
 
-    expect(await screen.findByText('À jour')).toBeOnTheScreen();
+    expect(await findLogUpToDate()).toBeOnTheScreen();
     expect(pulled()).toHaveLength(3);
   });
 });
@@ -653,6 +669,119 @@ describe('401 of an authenticated call', () => {
       await signingOut;
     });
     expect(screen.getByText('signed-out')).toBeOnTheScreen();
+  });
+
+  describe('signing out everywhere', () => {
+    const everywhere = (reply: () => Promise<Response>) =>
+      answer({ 'POST auth/logout-all': reply });
+
+    it('ends every session on the API first, then erases the device and says so', async () => {
+      everywhere(respond(204));
+      await act(() => signedIn().signOutEverywhere());
+
+      expect(current).toMatchObject({ status: 'signed-out', done: 'signed-out-everywhere' });
+      expect(device).toEqual({ token: null, diverId: null, dbKey: false, isLocked: false });
+      // The session is over already: not told twice.
+      expect(fetchedPaths()).toContain(`${API_BASE_URL}/auth/logout-all`);
+      expect(fetchedPaths()).not.toContain(`${API_BASE_URL}/mobile/auth/logout`);
+    });
+
+    it.each([
+      ['there is no network', () => Promise.reject(new TypeError('Network request failed'))],
+      ['the API fails', respond(500)],
+    ])('changes nothing when %s', async (_case, reply) => {
+      everywhere(reply);
+      const { signOutEverywhere, localWrites } = signedIn();
+      await act(() => expect(signOutEverywhere()).rejects.toBeInstanceOf(ApiError));
+
+      expect(screen.getByText('signed-in')).toBeOnTheScreen();
+      expect(device.token).toBe(TOKEN);
+      expect(purgeLocalData).not.toHaveBeenCalled();
+      await expect(
+        localWrites.transaction((tx) => tx.upsert('sites', syncSite('after'))),
+      ).resolves.toBeUndefined();
+    });
+
+    it('keeps the data when this session was already over', async () => {
+      everywhere(respond(401, { code: 'unauthenticated' }));
+      await act(() => signedIn().signOutEverywhere());
+
+      expect(await screen.findByText('signed-out')).toBeOnTheScreen();
+      expect(current).toMatchObject({ lock: { unsyncedCount: 0 } });
+      expect(current).not.toHaveProperty('done');
+      expect(purgeLocalData).not.toHaveBeenCalled();
+    });
+
+    it('refuses what is written meanwhile, which could never be sent', async () => {
+      let reply: () => void = () => undefined;
+      everywhere(() => new Promise((resolve) => (reply = () => resolve(jsonResponse(204)))));
+      const { signOutEverywhere, localWrites } = signedIn();
+      const leaving = signOutEverywhere();
+      await expect(
+        localWrites.transaction((tx) => tx.upsert('sites', syncSite('late'))),
+      ).rejects.toBeInstanceOf(WritesPausedError);
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await act(async () => {
+        reply();
+        await leaving;
+      });
+      expect(screen.getByText('signed-out')).toBeOnTheScreen();
+    });
+
+    it('leaves alone a session opened since, and what it writes', async () => {
+      let reply: () => void = () => undefined;
+      answer({
+        'POST auth/logout-all': () =>
+          new Promise((resolve) => (reply = () => resolve(jsonResponse(204)))),
+        'POST mobile/auth/login': respond(200, loginResponse()),
+      });
+      const { signOutEverywhere, onUnauthenticated } = signedIn();
+      const leaving = signOutEverywhere();
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await act(() => onUnauthenticated());
+      expect(await screen.findByText('signed-out')).toBeOnTheScreen();
+      await act(async () => {
+        await current?.signIn(EMAIL, PASSWORD, () => Promise.resolve(false));
+      });
+      await expect(
+        signedIn().localWrites.transaction((tx) => tx.upsert('sites', syncSite('new'))),
+      ).resolves.toBeUndefined();
+      jest.mocked(purgeLocalData).mockClear();
+
+      await act(async () => {
+        reply();
+        await leaving;
+      });
+      expect(screen.getByText('signed-in')).toBeOnTheScreen();
+      expect(purgeLocalData).not.toHaveBeenCalled();
+      expect(device.token).toBe(TOKEN);
+    });
+
+    it('never goes back to a revoked session: the erasure is tried again', async () => {
+      everywhere(respond(204));
+      jest.mocked(purgeLocalData).mockRejectedValueOnce(new DatabasePurgeError());
+      await act(() => signedIn().signOutEverywhere());
+      expect(current).toMatchObject({ status: 'unavailable', reason: 'sign-out' });
+
+      await act(() => current?.retry());
+      expect(await screen.findByText('signed-out')).toBeOnTheScreen();
+      expect(device).toEqual({ token: null, diverId: null, dbKey: false, isLocked: false });
+    });
+
+    it('erases the data all the same when a sync finds the session over first', async () => {
+      let reply: () => void = () => undefined;
+      everywhere(() => new Promise((resolve) => (reply = () => resolve(jsonResponse(204)))));
+      const { signOutEverywhere, onUnauthenticated } = signedIn();
+      const leaving = signOutEverywhere();
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await act(async () => {
+        onUnauthenticated();
+        reply();
+        await leaving;
+      });
+      expect(current).toMatchObject({ lock: null, done: 'signed-out-everywhere' });
+      expect(device).toEqual({ token: null, diverId: null, dbKey: false, isLocked: false });
+    });
   });
 
   it('leaves a session opened since then alone', async () => {

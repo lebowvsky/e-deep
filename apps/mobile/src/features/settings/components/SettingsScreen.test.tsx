@@ -1,21 +1,39 @@
 import { createMemoryLocalStore } from '@e-deep/client/testing';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, userEvent } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 
 import { useSession, type Session } from '@/features/auth/session/SessionProvider';
 import { useSync, type Sync } from '@/features/sync/SyncProvider';
+import { APP_OUTDATED } from '@/features/sync/syncStatus';
 import { meResponse } from '@/features/auth/testing/sessionFixtures';
 
 import { ConnectionClosingError } from '@/shared/lib/db/transaction';
 import type { LocalChanges } from '@/shared/lib/localStore/logbook';
 
-import { LOST_CHANGE_UNREAD, SYNC_INCOMPLETE } from '../hooks/useSettingsSignOut';
+import { queryClient } from '@/shared/lib/query/queryClient';
+
+import {
+  LOST_CHANGE_UNREAD,
+  SIGN_OUT_EVERYWHERE_FAILED,
+  SYNC_INCOMPLETE,
+} from '../hooks/useSettingsSignOut';
 import { SettingsScreen } from './SettingsScreen';
 
+// No native side gives the insets of the sheet, which waits for them.
+jest.mock('react-native-safe-area-context', () => {
+  const { default: mock }: { default: object } = jest.requireActual(
+    'react-native-safe-area-context/jest/mock',
+  );
+  return mock;
+});
+jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: jest.fn() }) }));
+jest.mock('@/shared/config/version', () => ({ appVersion: () => '1.2.3' }));
 jest.mock('@/features/auth/session/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/sync/SyncProvider', () => ({ useSync: jest.fn() }));
 
 const signOut = jest.fn(() => Promise.resolve());
+const signOutEverywhere = jest.fn(() => Promise.resolve());
 const countUnsynced = jest.fn<Promise<number>, []>();
 const countChanges = jest.fn<Promise<LocalChanges>, []>();
 const refresh = jest.fn(() => Promise.resolve());
@@ -27,12 +45,12 @@ const SESSION: Session = {
   store: createMemoryLocalStore(),
   localWrites: createMemoryLocalStore(),
   logbook: {
-    read: jest.fn(),
+    read: () => Promise.resolve([]),
     countChanges,
     readSites: jest.fn(),
     readLevels: jest.fn(),
-    readUnlistedChanges: jest.fn(),
-    readLostChanges: jest.fn(),
+    readUnlistedChanges: () => Promise.resolve([]),
+    readLostChanges: () => Promise.resolve([]),
     readConflict: jest.fn(),
   },
   drafts: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
@@ -42,6 +60,7 @@ const SESSION: Session = {
   onUnauthenticated: jest.fn(),
   signIn: jest.fn(),
   signOut,
+  signOutEverywhere,
   eraseDevice: jest.fn(),
   retry: jest.fn(),
 };
@@ -65,10 +84,18 @@ beforeEach(() => {
   countChanges.mockResolvedValue({ waiting: 3, blocked: 0 });
 });
 
+afterEach(() => queryClient.clear());
+
+const page = () => (
+  <QueryClientProvider client={queryClient}>
+    <SettingsScreen />
+  </QueryClientProvider>
+);
+
 /** Presses « Se déconnecter »; the message and the buttons of the system alert it opens. */
-async function askSignOut() {
-  await render(<SettingsScreen />);
-  await userEvent.setup().press(screen.getByRole('button', { name: 'Se déconnecter' }));
+async function askSignOut(name = 'Se déconnecter') {
+  await render(page());
+  await userEvent.setup().press(screen.getByRole('button', { name }));
   const [, message, buttons = []] = alert.mock.lastCall ?? [];
   return {
     message,
@@ -192,5 +219,115 @@ describe('with changes not synced', () => {
     const { message } = await askSignOut();
 
     expect(message).toContain('Les modifications non synchronisées seront perdues.');
+  });
+});
+
+describe('« Déconnecter tous les appareils » (screen 73)', () => {
+  const EVERYWHERE = 'Déconnecter tous les appareils';
+  const MESSAGE =
+    'Toutes tes sessions seront fermées, ici, sur tes autres appareils et sur le web. Les données de cet appareil seront effacées.';
+
+  it('asks first, then ends every session', async () => {
+    const { message, labels, press } = await askSignOut(EVERYWHERE);
+    expect(message).toBe(MESSAGE);
+    expect(labels).toEqual(['Annuler', 'Tout déconnecter']);
+    expect(signOutEverywhere).not.toHaveBeenCalled();
+
+    await press('Tout déconnecter');
+    expect(signOutEverywhere).toHaveBeenCalledTimes(1);
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('offers to sync first what would be lost, then ends every session', async () => {
+    countUnsynced.mockResolvedValue(1);
+    const { message, labels, press } = await askSignOut(EVERYWHERE);
+    expect(message).toBe(`${MESSAGE}\n\n1 modification non synchronisée sera perdue.`);
+    expect(labels).toEqual(['Synchroniser d’abord', 'Tout déconnecter quand même', 'Annuler']);
+
+    countUnsynced.mockResolvedValue(0);
+    await press('Synchroniser d’abord');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(signOutEverywhere).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when the API could not be told, and can be pressed again', async () => {
+    signOutEverywhere.mockRejectedValueOnce(new Error('network'));
+    const { press } = await askSignOut(EVERYWHERE);
+    await press('Tout déconnecter');
+
+    expect(screen.getByRole('alert')).toHaveTextContent(SIGN_OUT_EVERYWHERE_FAILED);
+    expect(screen.getByRole('button', { name: EVERYWHERE })).toBeEnabled();
+
+    // Another try starts afresh, and its own failure is the one shown.
+    countUnsynced.mockResolvedValue(3);
+    await userEvent.setup().press(screen.getByRole('button', { name: EVERYWHERE }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(() => {
+      alert.mock.lastCall?.[2]?.find(({ text }) => text === 'Synchroniser d’abord')?.onPress?.();
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(SYNC_INCOMPLETE);
+  });
+});
+
+describe('the screen (70)', () => {
+  const pulled = { lastPulledAt: '2026-12-29T10:00:00.000000Z' } as const;
+
+  it('says who is signed in, and the version', async () => {
+    const me = meResponse();
+    jest.mocked(useSession).mockReturnValue({
+      ...SESSION,
+      me: { ...me, diver: { ...me.diver, level: { agency: 'FFESSM', code: 'N2' } } },
+    });
+    await render(page());
+
+    expect(screen.getByLabelText('Léa Marin, lea.marin@example.test, niveau N2')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Version 1.2.3')).toBeOnTheScreen();
+  });
+
+  it('names a diver whose stored profile has neither last name nor email', async () => {
+    const { id, firstName } = meResponse().diver;
+    jest.mocked(useSession).mockReturnValue({
+      ...SESSION,
+      me: { ...meResponse(), account: { role: 'diver' }, diver: { id, firstName } },
+    });
+    await render(page());
+    expect(screen.getByLabelText('Léa')).toBeOnTheScreen();
+  });
+
+  it('gives the state of the sync, opens its details, and syncs', async () => {
+    countChanges.mockResolvedValue({ waiting: 0, blocked: 0 });
+    jest.mocked(useSync).mockReturnValue({ ...syncWith(null), ...pulled });
+    await render(page());
+    const user = userEvent.setup();
+    await user.press(
+      await screen.findByRole('button', {
+        name: /^À jour, dernière synchronisation .*, voir le détail$/,
+      }),
+    );
+    // The section, and the title of the sheet.
+    expect(screen.getAllByRole('header', { name: 'Synchronisation' })).toHaveLength(2);
+    await user.press(screen.getByRole('button', { name: 'Fermer' }));
+    await user.press(screen.getByRole('button', { name: 'Synchroniser maintenant' }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives no state before the log is on the device', async () => {
+    jest.mocked(useSync).mockReturnValue({ ...syncWith(null), hasLog: false, isRunning: true });
+    await render(page());
+    expect(screen.queryByText('État')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Synchroniser maintenant' })).toBeBusy();
+  });
+
+  it('says that the app is too old before the log was ever downloaded', async () => {
+    jest.mocked(useSync).mockReturnValue({ ...syncWith('client-outdated'), hasLog: false });
+    await render(page());
+    expect(screen.getByText(APP_OUTDATED)).toBeOnTheScreen();
+  });
+
+  it('offers no sync to an outdated app', async () => {
+    jest.mocked(useSync).mockReturnValue({ ...syncWith('client-outdated'), ...pulled });
+    await render(page());
+    expect(screen.getByText('Échec de la synchronisation')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Synchroniser maintenant' })).toBeNull();
   });
 });

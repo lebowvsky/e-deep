@@ -1,7 +1,14 @@
 import type { MobileLoginResponse } from '@e-deep/shared';
 
 import { loginResponse, meResponse, TOKEN } from '../testing/sessionFixtures';
-import { isLoginSession, needsWebOnboarding, type LoginSession, type SessionMe } from './sessionMe';
+import {
+  isLoginSession,
+  isSessionMe,
+  needsWebOnboarding,
+  toStoredProfile,
+  type LoginSession,
+  type SessionMe,
+} from './sessionMe';
 
 // Compile-time check: the API's answer fits what the app reads.
 const fitsTheApp: LoginSession = loginResponse() satisfies MobileLoginResponse;
@@ -66,6 +73,7 @@ describe('isLoginSession', () => {
     ['a diver id that is not a UUID', { ...diver, id: '../diver' }],
     ['no first name', { ...diver, firstName: undefined }],
     ['a level without a code', { ...diver, level: { agency: 'FFESSM' } }],
+    ['a last name that is not text', { ...diver, lastName: 3 }],
     ['an empty first name', { ...diver, firstName: '' }],
   ])('refuses %s', (_case, brokenDiver) => {
     expect(isLoginSession(withMe({ ...me, account, diver: brokenDiver }))).toBe(false);
@@ -87,6 +95,21 @@ describe('isLoginSession', () => {
         withMe({ ...me, account, diver, consent: null, onboarding: 'profile-required' }),
       ),
     ).toBe(true);
+  });
+});
+
+describe('toStoredProfile', () => {
+  it('keeps what the settings show offline, and nothing else of the account', () => {
+    const { account: kept, diver: keptDiver } = toStoredProfile(meResponse());
+    expect(kept).toEqual({ role: 'diver', email: account.email });
+    expect(Object.keys(keptDiver).sort()).toEqual(['firstName', 'id', 'lastName', 'level']);
+  });
+
+  it('still reads a profile stored without the name and the email', () => {
+    const { lastName: _lastName, ...older } = diver;
+    const stored = toStoredProfile({ ...meResponse(), account: { role: 'diver' }, diver: older });
+    expect(isSessionMe(stored)).toBe(true);
+    expect(stored.diver).not.toHaveProperty('lastName');
   });
 });
 

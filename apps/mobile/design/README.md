@@ -441,6 +441,12 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   carnet ; « Mettre à jour » masqué jusqu'à la publication. Sans modification en attente : « Ton carnet reste sur
   l'appareil. » Avant le premier téléchargement : ni cette phrase ni bouton. Icône absente de la critique § 3.4 :
   `square.and.arrow.down`, `download`.
+- **M5, lot 1 : réglages (70)** : « Supprimer mon compte » arrive au lot 2, « Mentions, attributions et licences » plus tard
+  (plan, M5) ; version sans numéro de build. Avant le premier téléchargement, pas de ligne « État ». Sans maquette :
+  app trop ancienne avant ce téléchargement, son message à la place de la synchronisation.
+- **M5, lot 1 : tous les appareils (73)** : sans maquette, avec des modifications en attente, « Synchroniser d'abord »,
+  « Tout déconnecter quand même », « Annuler » ; échec, « La déconnexion de tes appareils n'a pas abouti. Vérifie ta
+  connexion, puis réessaie. »
 - **Texte agrandi** : les icônes gardent leur taille sur les deux plateformes (critique, A6).
 - **M1, lot 3 : Android** : les couleurs de la barre d'onglets sont fixées par l'app (sinon Material prend
   celles de l'appareil, claires). Ouvert : l'alerte de déconnexion s'affiche en clair sur l'émulateur

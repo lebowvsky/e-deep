@@ -21,7 +21,7 @@ import {
   writeToken,
 } from '@/shared/lib/secureStore/secureStore';
 
-import { fetchMe, login, logout } from '../api/authApi';
+import { fetchMe, login, logout, logoutEverywhere } from '../api/authApi';
 import { isSessionMe, toStoredProfile, type SessionMe } from '../api/sessionMe';
 import {
   lockSession,
@@ -301,9 +301,11 @@ export async function checkSession(session: SessionToCheck): Promise<CheckedSess
  * Signs out: the API is told when it can be (short timeout; a network failure or a 401 is ignored),
  * then everything of the diver is purged from the device. A token that cannot be read stops here,
  * nothing purged (it could not be revoked); a malformed one has nothing to revoke and is purged.
+ * `isRevoked`: the API has already ended the session, it is not told again.
  * @throws SignOutError when the token may still be on the device (see `purgeSession`).
  */
-export async function signOutDiver(): Promise<void> {
+export async function signOutDiver(isRevoked = false): Promise<void> {
+  if (isRevoked) return purgeSession();
   let token: string | null;
   try {
     token = await readToken();
@@ -313,4 +315,26 @@ export async function signOutDiver(): Promise<void> {
   }
   if (token !== null) await logout(token).catch(() => undefined);
   await purgeSession();
+}
+
+/**
+ * Ends every session of the account on the API, first and for sure: nothing is purged here. Resolves
+ * to `false` when this session was already over (`401`, `onUnauthenticated` called): nothing is known
+ * of the others.
+ * @throws ApiError, ApiConfigurationError, SecureStoreError, MalformedSecureValueError: the sessions
+ * may all still be open.
+ */
+export async function revokeEverySession(onUnauthenticated: () => void): Promise<boolean> {
+  const token = await readToken();
+  if (token === null) {
+    onUnauthenticated();
+    return false;
+  }
+  try {
+    await logoutEverywhere(token, onUnauthenticated);
+    return true;
+  } catch (error) {
+    if (isApiHttpError(error, 401)) return false;
+    throw error;
+  }
 }

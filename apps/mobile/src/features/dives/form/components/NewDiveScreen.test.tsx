@@ -94,6 +94,7 @@ const session: Session = {
   onUnauthenticated: jest.fn(),
   signIn: jest.fn(),
   signOut: jest.fn(),
+  signOutEverywhere: jest.fn(),
   eraseDevice: jest.fn(),
   retry: jest.fn(),
 };

@@ -1,6 +1,6 @@
 // What the app reads of `MeResponse` and `MobileLoginResponse` (@e-deep/shared), checked at the
 // boundary. Only the fields the app uses are checked and typed: the rest of the answer is ignored.
-import { isDateString, isOneOf, isRecord, isString } from '@e-deep/client/guards';
+import { isDateString, isNullable, isOneOf, isRecord, isString } from '@e-deep/client/guards';
 import type { CertificationLevelRef, MeResponse, OnboardingStatus } from '@e-deep/shared';
 
 import { isDiverId } from '@/shared/lib/diverId';
@@ -13,8 +13,10 @@ export type DiverLevel = Pick<CertificationLevelRef, 'agency' | 'code'>;
  * them, and a version published by the API after this build must not make every sign-in fail.
  */
 export interface SessionMe {
-  account: { role: MeResponse['account']['role'] };
+  /** `email`: absent from a profile stored by an older version of the app, like `lastName`. */
+  account: { role: MeResponse['account']['role']; email?: string };
   diver: Pick<MeResponse['diver'], 'id' | 'firstName'> & {
+    lastName?: string | null;
     /**
      * The level a new dive takes, `null` until onboarding. Absent from a profile stored by an older
      * version of the app, until the next `check`: it must still open the log offline.
@@ -26,14 +28,16 @@ export interface SessionMe {
   onboarding: OnboardingStatus;
 }
 
-/** `me` with the fields of `SessionMe` only: the API's answer also holds the email, never stored. */
+/** `me` with the fields of `SessionMe` only. The name and the email are kept in the encrypted database only. */
 export function toStoredProfile(me: SessionMe): SessionMe {
-  const { id, firstName, level } = me.diver;
+  const { id, firstName, lastName, level } = me.diver;
+  const { role, email } = me.account;
   return {
-    account: { role: me.account.role },
+    account: { role, ...(email === undefined ? {} : { email }) },
     diver: {
       id,
       firstName,
+      ...(lastName === undefined ? {} : { lastName }),
       ...(level === undefined
         ? {}
         : { level: level === null ? null : { agency: level.agency, code: level.code } }),
@@ -77,9 +81,11 @@ export function isSessionMe(value: unknown): value is SessionMe {
   const { account, diver } = value;
   return (
     account.role === 'diver' &&
+    (account.email === undefined || isString(account.email)) &&
     isString(diver.id) &&
     isDiverId(diver.id) &&
     isNonEmptyString(diver.firstName) &&
+    (diver.lastName === undefined || isNullable(isString)(diver.lastName)) &&
     isLevel(diver.level) &&
     isConsent(value.consent) &&
     isNonEmptyString(value.currentPolicyVersion) &&

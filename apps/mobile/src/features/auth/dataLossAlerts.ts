@@ -15,26 +15,47 @@ function lossOf(count: UnsyncedCount): string | null {
 
 const CANCEL: AlertButton = { text: 'Annuler', style: 'cancel' };
 
+/** The two ways out of the session (screens 72 and 73). */
+export type SignOutScope = 'here' | 'everywhere';
+
+const SIGN_OUT_TEXTS = {
+  here: {
+    title: 'Se déconnecter ?',
+    message: 'Les données de cet appareil seront effacées.',
+    kept: ' Ton carnet reste sur ton compte.',
+    action: 'Se déconnecter',
+  },
+  everywhere: {
+    title: 'Déconnecter tous les appareils ?',
+    message:
+      'Toutes tes sessions seront fermées, ici, sur tes autres appareils et sur le web. Les données de cet appareil seront effacées.',
+    kept: '',
+    action: 'Tout déconnecter',
+  },
+} as const;
+
 /**
- * Screen 72. `onSync`: « Synchroniser d’abord », offered when something would be lost; `null` while the
+ * Screens 72 and 73. `onSync`: « Synchroniser d’abord », offered when something would be lost; `null` while the
  * sync cannot run.
  */
 export function confirmSignOut(
+  scope: SignOutScope,
   count: UnsyncedCount,
   { onSync, onSignOut }: { onSync: (() => void) | null; onSignOut: () => void },
 ): void {
+  const { title, message, kept, action } = SIGN_OUT_TEXTS[scope];
   const loss = lossOf(count);
   if (loss === null) {
     Alert.alert(
-      'Se déconnecter ?',
-      'Les données de cet appareil seront effacées. Ton carnet reste sur ton compte.',
-      [CANCEL, { text: 'Se déconnecter', style: 'destructive', onPress: onSignOut }],
+      title,
+      `${message}${kept}`,
+      [CANCEL, { text: action, style: 'destructive', onPress: onSignOut }],
       { cancelable: true },
     );
     return;
   }
   const signOut: AlertButton = {
-    text: 'Se déconnecter quand même',
+    text: `${action} quand même`,
     style: 'destructive',
     onPress: onSignOut,
   };
@@ -44,12 +65,7 @@ export function confirmSignOut(
     // Android gives the buttons their role by position: neutral, negative, positive.
     buttons = Platform.OS === 'android' ? [signOut, CANCEL, sync] : [sync, signOut, CANCEL];
   }
-  Alert.alert(
-    'Se déconnecter ?',
-    `Les données de cet appareil seront effacées.\n\n${loss}`,
-    buttons,
-    { cancelable: true },
-  );
+  Alert.alert(title, `${message}\n\n${loss}`, buttons, { cancelable: true });
 }
 
 /** Screen 75. */
