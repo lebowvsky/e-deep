@@ -96,6 +96,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     version: '0.1.0',
     scheme: isDev ? 'edeep-dev' : 'edeep',
     orientation: 'portrait',
+    // D94, D95: `assets/`, from the validated kit. The name stays « E-Deep ».
+    icon: './assets/icon.png',
     // Dark theme only (D17); expo-system-ui applies it on Android.
     userInterfaceStyle: 'dark',
     // Root view behind every screen (expo-system-ui): color.abyss of @e-deep/design-tokens, which
@@ -103,6 +105,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     backgroundColor: '#060C18',
     ios: {
       bundleIdentifier: id,
+      icon: {
+        light: './assets/icon.png',
+        dark: './assets/icon-ios-dark.png',
+        tinted: './assets/icon-ios-tinted.png',
+      },
       supportsTablet: false,
       infoPlist: {
         // D88: cleartext only for development (LAN API, Metro); preview and production: HTTPS only.
@@ -111,6 +118,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     android: {
       package: id,
+      adaptiveIcon: {
+        foregroundImage: './assets/adaptive-foreground.png',
+        monochromeImage: './assets/adaptive-monochrome.png',
+        // color.surface1 of @e-deep/design-tokens.
+        backgroundColor: '#122544',
+      },
       // D57: no Android backup of the database nor of SecureStore.
       allowBackup: false,
       blockedPermissions: ANDROID_BLOCKED_PERMISSIONS,
@@ -121,6 +134,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // D57: SQLCipher replaces SQLite, so `PRAGMA key` encrypts the database (checked at each open
       // through `PRAGMA cipher_version`).
       ['expo-sqlite', { useSQLCipher: true }],
+      // The symbol of the start-up screen (50), which follows it: size.brandSymbol on color.abyss.
+      [
+        'expo-splash-screen',
+        { image: './assets/splash-icon.png', imageWidth: 120, backgroundColor: '#060C18' },
+      ],
     ],
     extra: { variant },
   });

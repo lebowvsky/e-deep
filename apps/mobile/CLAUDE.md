@@ -260,6 +260,10 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 - Page du web : `openWebPage()` (`shared/lib/`), adresses dans `shared/config/web.ts`. Focus du lecteur d'écran :
   `speakFrom()`.
 - Images : `apps/mobile/assets/` (1x à 4x), importées comme un module (`src/assets.d.ts`). Logo : `shared/ui/BrandLogo.tsx`.
+  Icônes de l'app et splash natif : `app.config.ts` (D95), à changer avec un nouveau build natif. `shared/ui/StartupScreen.tsx`
+  (écran 50) suit le splash : même image, même taille, même fond. Le splash natif reste jusqu'à ce que la session soit connue
+  (`useNativeSplash`, `StartupEnd`). Il se contrôle sur un build de release. Ouvert : sur l'émulateur Android, le symbole
+  s'éteint 30 à 70 ms quand le splash natif part (fond toujours sombre, cause non trouvée).
 - Connexion (écran 51) : `useSignInForm` rend `alert`, affiché par `AlertBanner`. Un échec y prend le focus du lecteur
   d'écran ; l'attente d'un 429 (`spoken`) est annoncée une fois, jamais à chaque seconde.
 - Icônes : `shared/ui/Icon.tsx` (`expo-symbols`), noms de la critique § 3.4 ; toujours décoratives, le

@@ -464,6 +464,7 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   politique plus récente que l'app, même écran avec « Notre politique a changé » et « Relis-la et confirme ton accord sur
   edeep-diving.com pour continuer à utiliser ton carnet. Reviens ici ensuite. » ; pas de navigateur, « Va sur
   edeep-diving.com pour continuer. » ; vérification en échec au retour du web, bandeau de la connexion et « Réessayer ».
+- **Démarrage (50)** : le symbole reste aussi affiché pendant la lecture de la session, à la place d'un écran vide.
 - **Boutons partagés** : un bouton occupé garde ses couleurs ; désactivé, le bouton principal passe sur `surface1` avec
   un libellé `textMed`, pas `textMuted` (`71`), car ce libellé porte parfois l'attente (`51`).
 - **Texte agrandi** : les icônes gardent leur taille sur les deux plateformes (critique, A6).

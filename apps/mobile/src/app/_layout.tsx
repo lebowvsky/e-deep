@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SessionProvider } from '@/features/auth/session/SessionProvider';
 import { DeviceGate } from '@/features/startup/components/DeviceGate';
+import { StartupEnd } from '@/features/startup/components/StartupEnd';
 import { theme } from '@/theme/theme';
 
 // Read by the native bars (header, tabs): without it they follow the light style of the navigation.
@@ -32,8 +33,9 @@ const screenOptions = {
 } as const;
 
 // The title names each screen in the back button of the screens pushed over it (`/_dev/*`).
-const appOptions = { headerShown: false, title: 'Accueil' } as const;
-const authOptions = { headerShown: false, title: 'Connexion' } as const;
+// They take the place of each other, one never comes over the other: no slide.
+const appOptions = { headerShown: false, title: 'Accueil', animation: 'fade' } as const;
+const authOptions = { headerShown: false, title: 'Connexion', animation: 'fade' } as const;
 // Folded to '' in release bundles (`__DEV__` is false): the diagnostics leave no text behind.
 const devIntlOptions = { title: __DEV__ ? 'Diagnostic Intl' : '' } as const;
 const devDbOptions = { title: __DEV__ ? 'Diagnostic base' : '' } as const;
@@ -46,6 +48,7 @@ export default function RootLayout() {
           SecureStore. */}
       <DeviceGate>
         <SessionProvider>
+          <StartupEnd />
           {/* (app) and (auth) redirect on the session; /_dev/* stay reachable whatever it is. */}
           <ThemeProvider value={navigationTheme}>
             <Stack screenOptions={screenOptions}>

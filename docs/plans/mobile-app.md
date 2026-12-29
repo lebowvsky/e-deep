@@ -598,6 +598,7 @@ Règles communes à toutes les phases :
   mot de passe, attente comptée à l'écran et dite une seule fois, serveur indisponible distingué du réseau. « Mot de
   passe oublié ? » ouvre `/forgot-password` sur le web, qui donne le contact de la bêta (D39). Restent pour la PR du
   logo : icônes de l'app et écran de démarrage (dépendance `expo-splash-screen` et nouveau build natif).
+- **PR du logo, après le M5** : icônes, splash natif et écran de démarrage (50), prévus au M7 et livrés ici (D95).
 - **Lot 3, choix** : l'API seule dit ce qui manque (`onboarding`), l'app ne recompare plus les versions. Tant que
   quelque chose manque, l'écran correspondant prend la place des onglets et ferme les formulaires ouverts, liens
   profonds compris ; seule la suppression du compte reste ouverte (« Refuser »). Le profil stocké le
@@ -631,7 +632,7 @@ Règles communes à toutes les phases :
   - web : page `/privacy` (notice complète : carnet, mise en relation, app mobile, stockage local
     chiffré, purge, aucune sauvegarde cloud, fournisseur de tuiles) — PR séparée par
     `frontend-toolkit:react-developer` ;
-  - `apps/mobile` : icônes, écran de démarrage, `app.config.ts` (identifiants de bundle, versions,
+  - `apps/mobile` : icônes et écran de démarrage (livrés, D95), `app.config.ts` (identifiants de bundle, versions,
     `NSPrivacyAccessedAPITypes` du manifeste de confidentialité iOS), `eas.json` (Submit) ;
   - fiches : Apple (App Privacy : Health, Contact Info, Identifiers, « Linked to you », pas de
     tracking) et Google (Data safety : Health info, email, chiffrement en transit, suppression du
