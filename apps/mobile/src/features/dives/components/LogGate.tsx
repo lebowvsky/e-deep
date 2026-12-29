@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 import { useSession, type SignedInSession } from '@/features/auth/session/SessionProvider';
+import { UpdateRequired } from '@/features/sync/components/UpdateRequired';
 import { useSync, type Sync } from '@/features/sync/SyncProvider';
 import { noteOf } from '@/features/sync/syncStatus';
 import { Button } from '@/shared/ui/Button';
@@ -26,6 +27,13 @@ export function LogGate({ children }: LogGateProps) {
   // Only rendered under `SignedInGate`; the narrowing is for the types.
   if (session.status !== 'signed-in') return null;
   if (sync.hasLog === true) return children(session, sync);
+  if (!sync.isRunning && sync.issue === 'client-outdated') {
+    return (
+      <Page>
+        <UpdateRequired />
+      </Page>
+    );
+  }
   if (!sync.isRunning && sync.issue !== null) return <DownloadFailed sync={sync} />;
   return (
     <Page>

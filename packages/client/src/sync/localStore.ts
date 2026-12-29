@@ -114,7 +114,11 @@ export interface OutboxEntry {
 export type OutboxWrite = Omit<OutboxEntry, 'seq' | 'blocked' | 'writtenAt'>;
 
 /** A reject that leaves the diver a choice between the local and the server version (§2.4). */
-export type ConflictReason = 'conflict' | 'stale-restore';
+/**
+ * `purged`: a full resync found that the server no longer has the dive at all (`rebaseOutbox`). The
+ * others are the answers of the push.
+ */
+export type ConflictReason = 'conflict' | 'stale-restore' | 'purged';
 
 /**
  * The local version of a record the server refused, kept until the diver chooses (§2.4). The

@@ -419,8 +419,7 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   l'enregistrement, retour au détail avec le message « Plongée n° X enregistrée ».
 - **M3, lot 1 : détail de la sync (61)** : sans maquette, « Suppression » (en attente) ; « Suppression refusée par
   le serveur. L'abandonner remet la version du serveur. » ; « Modifiée ailleurs. Ta modification ou ta suppression
-  n'a pas été appliquée. » et nouvelle plongée refusée, avec « Voir la plongée » ; « Supprimée ailleurs. Ta
-  modification n'a pas été appliquée. » ; « Le serveur a refusé plusieurs valeurs. » ; « Certaines
+  n'a pas été appliquée. » et nouvelle plongée refusée, avec « Voir la plongée » ; « Le serveur a refusé plusieurs valeurs. » ; « Certaines
   modifications n'ont pas pu être lues. » ; « Échec de la synchronisation » sous la date. Une plongée sortie du
   carnet est nommée par son site et sa date. « Synchroniser maintenant » est masqué quand l'app est trop
   ancienne.
@@ -433,6 +432,15 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   plus rien à choisir. » ; alerte « Ton choix n'a pas abouti », « Les deux versions sont toujours là. Réessaie. » ;
   annonces « Ta version est réappliquée », « Version du serveur gardée », « Les versions ont changé, rien n'a été
   fait ». Pas d'heure sous « Ma version » pour un conflit d'avant ce lot.
+- **M3, lot 3 : avis (63)** : la ligne d'état dit « À jour », comme sur la maquette. Un avis par plongée, masqués
+  pendant une recherche. Sans maquette : suppression faite des deux côtés (« … a été supprimée ailleurs : tu l'avais
+  aussi supprimée ici. ») ; site ou date inconnus, omis ; alerte « L'avis n'a pas pu être retiré », « Réessaie. » ;
+  déconnexion quand il ne reste qu'un avis à lire (« Une modification n'a pas pu être appliquée : lis l'avis en haut
+  du Carnet, ou déconnecte-toi quand même. »). « Site fusionné » : au M4. Remplace « Supprimée ailleurs » dans 61.
+- **M3, lot 3 : app trop ancienne (64)** : dans l'onglet Carnet, onglets visibles, « J'ai compris » pour revenir au
+  carnet ; « Mettre à jour » masqué jusqu'à la publication. Sans modification en attente : « Ton carnet reste sur
+  l'appareil. » Avant le premier téléchargement : ni cette phrase ni bouton. Icône absente de la critique § 3.4 :
+  `square.and.arrow.down`, `download`.
 - **Texte agrandi** : les icônes gardent leur taille sur les deux plateformes (critique, A6).
 - **M1, lot 3 : Android** : les couleurs de la barre d'onglets sont fixées par l'app (sinon Material prend
   celles de l'appareil, claires). Ouvert : l'alerte de déconnexion s'affiche en clair sur l'émulateur

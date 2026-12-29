@@ -10,10 +10,12 @@ import { spokenChanges } from './syncStatus';
  * The sync the diver asks for (pull to refresh, « Réessayer »), and what the screen readers say of it
  * without moving the focus: its start and its outcome only when it was asked for, a failure always.
  * `countChanges`: what the sync has left to send, « À jour » only when that is nothing.
+ * `isFailureShown`: another screen has just taken over to say it, and its title is being read.
  */
 export function useRequestedSync(
   { isRunning, issue, refresh }: Sync,
   countChanges: () => Promise<LocalChanges>,
+  isFailureShown: boolean,
 ) {
   const [isRequested, setIsRequested] = useState(false);
   const wasRunning = useRef(isRunning);
@@ -22,15 +24,18 @@ export function useRequestedSync(
     const hasEnded = wasRunning.current && !isRunning;
     wasRunning.current = isRunning;
     if (!hasEnded) return;
-    if (issue !== null) AccessibilityInfo.announceForAccessibility('Échec de la synchronisation');
-    else if (isRequested) {
+    if (issue !== null) {
+      if (!isFailureShown) {
+        AccessibilityInfo.announceForAccessibility('Échec de la synchronisation');
+      }
+    } else if (isRequested) {
       countChanges().then(
         (changes) => AccessibilityInfo.announceForAccessibility(spokenChanges(changes)),
         // Unreadable: the screen says so by itself.
         () => undefined,
       );
     }
-  }, [isRunning, issue, isRequested, countChanges]);
+  }, [isRunning, issue, isRequested, countChanges, isFailureShown]);
 
   const requestSync = () => {
     setIsRequested(true);

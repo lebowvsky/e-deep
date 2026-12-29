@@ -30,8 +30,9 @@ export interface RebaseResult {
   /** Local rows removed: absent from the server, and held by no outbox entry. */
   deleted: number;
   /**
-   * Entries dropped because the record they edit no longer exists on the server (purged): for the
-   * app to tell the diver what was lost. Their local rows are removed with the others.
+   * Entries dropped because the record they edit no longer exists on the server (purged). Their local
+   * rows are removed with the others. An edited dive leaves a `purged` draft, written in the same
+   * transaction: the diver is told what was lost even if the app stops here.
    */
   abandoned: OutboxEntry[];
 }
@@ -61,6 +62,13 @@ export async function rebaseOutbox(
     } else if (baseUpdatedAtOf(entry.change) !== null) {
       await tx.removeOutbox(entry.id, entry.seq);
       abandoned.push(entry);
+      const { id, change, writtenAt } = entry;
+      if (change.kind === 'dive') {
+        await tx.putConflictDraft({ id, change, reason: 'purged', current: null, writtenAt });
+      } else {
+        // A deletion has nothing left to tell: the dive is gone, whatever came before it.
+        await tx.removeConflictDraft(id);
+      }
     } else {
       // A creation the server does not have (any more): no server version to restore.
       await tx.updateOutboxServerCopy(entry.id, null);

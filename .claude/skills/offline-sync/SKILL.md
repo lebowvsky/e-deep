@@ -154,8 +154,8 @@ diverId, request, mode)`, un seul chemin d'écriture avec le web.
 - Une transaction locale par page ; `nextCursor` et `serverTime` retenus à la dernière page
   seulement (`hasMore: false`).
 - `full-sync-required` (`rebase.ts`, push ou pull) : pull complet sans curseur, puis en une
-  transaction : rebase (une entrée à base non nulle dont la ligne n'est plus servie est abandonnée
-  et signalée ; une création est gardée ; une tombstone servie garde l'entrée), suppression des
+  transaction : rebase (une entrée à base non nulle dont la ligne n'est plus servie est abandonnée,
+  et une plongée modifiée laisse un brouillon `purged`, retiré par `dismissLostChange` ou par un `applied` ultérieur ; une création est gardée ; une tombstone servie garde l'entrée), suppression des
   lignes absentes non tenues par l'outbox, état retenu. Conflit : version serveur appliquée, version locale gardée en
   brouillon de conflit. 401 et 403 : §2.5.
 - Tests en Vitest sur le faux `LocalStore` en mémoire du paquet (`environment: 'node'`).

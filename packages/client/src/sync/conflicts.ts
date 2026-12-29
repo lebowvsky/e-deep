@@ -94,3 +94,34 @@ export function keepServerVersion(
     return 'settled';
   });
 }
+
+/**
+ * « J'ai compris »: the diver knows that their change of a dive no longer in the log (deleted
+ * elsewhere, or purged) was not applied. It goes, with the contacts it alone had brought.
+ *
+ * `writtenAt`: of the change they were told about.
+ */
+export function dismissLostChange(
+  store: LocalStore,
+  eventId: string,
+  writtenAt: number | null,
+): Promise<ConflictOutcome> {
+  return store.transaction(async (tx) => {
+    // Back in the log: there is a version of the server to choose again.
+    if ((await tx.readParticipationOf(eventId)) !== null) return 'gone';
+    if ((await tx.readOutbox(syncIdKey(eventId))) !== null) return 'gone';
+    const draft = (await tx.listConflictDrafts()).find(({ id }) => sameSyncId(id, eventId));
+    if (draft === undefined || draft.writtenAt !== writtenAt) return 'gone';
+    await tx.removeConflictDraft(eventId);
+    if (draft.change.kind === 'dive') {
+      const { record } = draft.change;
+      // The full resync that found the dive purged has already brought the levels of the server back.
+      const buddies =
+        draft.reason === 'purged'
+          ? record.buddies.map((buddy) => ({ ...buddy, levelCode: null }))
+          : record.buddies;
+      await undoContacts(tx, { ...record, buddies });
+    }
+    return 'settled';
+  });
+}

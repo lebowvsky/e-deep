@@ -145,6 +145,15 @@ describe('rebaseOutbox', () => {
         ],
       },
       outbox: [createdDive, createdSite, lostDive, lostSite, lostDelete, lostBlocked, deadEdit],
+      conflictDrafts: [
+        {
+          id: 'e-purged',
+          change: diveChange('e-purged', 's-lost', T1),
+          reason: 'conflict',
+          current: null,
+          writtenAt: null,
+        },
+      ],
     });
 
     const result = await store.transaction((tx) =>
@@ -152,7 +161,11 @@ describe('rebaseOutbox', () => {
     );
 
     expect(result.abandoned).toEqual([lostDive, lostSite, lostDelete, lostBlocked]);
-    const { tables, outbox } = store.snapshot();
+    const { tables, outbox, conflictDrafts } = store.snapshot();
+    // For the diver to be told, once, what was lost; nothing to tell of a deletion.
+    expect([...conflictDrafts.values()]).toEqual([
+      { id: 'e-lost', change: lostDive.change, reason: 'purged', current: null, writtenAt: null },
+    ]);
     expect(outbox).toEqual([createdDive, createdSite, deadEdit]);
     expect(idsOf(tables.sites.keys())).toEqual(['s-held', 's-kept', 's-named']);
     expect(idsOf(tables.buddies.keys())).toEqual(['b-kept', 'b-named']);

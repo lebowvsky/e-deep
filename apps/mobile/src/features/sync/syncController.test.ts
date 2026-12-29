@@ -313,6 +313,26 @@ describe('createSyncController', () => {
     expect(controller.throttledForMs()).toBe(0);
   });
 
+  it('waits longer after each 429 in a row, until a cycle gets through', async () => {
+    const controller = createSyncController(() => 0);
+    const throttled: CheckedSession = { status: 'throttled', retryAfterS: 0 };
+    const answers: CheckedSession[] = [
+      ...Array<CheckedSession>(9).fill(throttled),
+      { status: 'unreachable' },
+      throttled,
+    ];
+    const session = sessionOf(createMemoryLocalStore(), () =>
+      Promise.resolve(answers.shift() ?? verified),
+    );
+    const waits: number[] = [];
+    for (let cycle = 0; cycle < 11; cycle += 1) {
+      await controller.run(session, 'manual');
+      waits.push(controller.throttledForMs() / 1000);
+    }
+    expect(waits.slice(0, 9)).toEqual([1, 2, 4, 8, 16, 32, 64, 64, 64]);
+    expect(waits.at(-1)).toBe(1);
+  });
+
   it('runs one cycle at a time, and again when one asked for meanwhile was cut', async () => {
     const checks: CheckedSession[] = [{ status: 'unreachable' }, verified];
     const check = jest.fn(() => Promise.resolve(checks.shift() ?? verified));
