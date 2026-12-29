@@ -15,6 +15,7 @@ import { SERVER_DOWN, UNREACHABLE } from '@/features/auth/signInFailure';
 import { UNCONFIRMED, WRONG_PASSWORD } from '../hooks/useDeleteAccount';
 import { DeleteAccountScreen } from './DeleteAccountScreen';
 
+jest.mock('@/shared/lib/mapCache');
 jest.mock('../../../../modules/device-privacy');
 const mockPreventRemove = jest.fn<void, [boolean]>();
 jest.mock('expo-router', () => ({

@@ -26,6 +26,12 @@ const SYMBOLS = {
   up: { ios: 'chevron.up', android: 'keyboard_arrow_up' },
   down: { ios: 'chevron.down', android: 'keyboard_arrow_down' },
   add: { ios: 'plus', android: 'add' },
+  remove: { ios: 'minus', android: 'remove' },
+  showAll: { ios: 'arrow.up.left.and.arrow.down.right', android: 'fit_screen' },
+  dives: { ios: 'water.waves', android: 'waves' },
+  // Not in the table of the critique (`wifi-off` and `list` in the mockups).
+  offline: { ios: 'wifi.slash', android: 'wifi_off' },
+  list: { ios: 'list.bullet', android: 'list' },
   site: { ios: 'mappin', android: 'location_on' },
   noPosition: { ios: 'mappin.slash', android: 'location_off' },
   date: { ios: 'calendar', android: 'calendar_today' },

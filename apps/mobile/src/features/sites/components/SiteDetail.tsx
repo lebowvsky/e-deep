@@ -1,23 +1,16 @@
 import { SITE_TYPE_LABELS } from '@e-deep/client/sites';
-import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
-import { DetailCard, detailStyles, FactRows } from '@/features/dives/components/detail/DetailCard';
+import { DetailCard, FactRows } from '@/features/dives/components/detail/DetailCard';
 import { MeasureTile } from '@/features/dives/components/detail/DiveMeasures';
-import type { LogbookDive } from '@/features/dives/toLoggedDive';
 import { useIsLargeText } from '@/shared/lib/useIsLargeText';
 import { Icon } from '@/shared/ui/Icon';
 import { Tag } from '@/shared/ui/Tag';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
 import type { LocalSite } from '../localSites';
-import {
-  NO_POSITION,
-  positionText,
-  siteDiveText,
-  siteInfoFacts,
-  siteMeasures,
-  spokenPlace,
-} from '../siteText';
+import { NO_POSITION, positionText, siteInfoFacts, siteMeasures, spokenPlace } from '../siteText';
+import { SiteDiveRow } from './SiteDiveRow';
 
 interface SiteDetailProps {
   site: LocalSite;
@@ -133,42 +126,6 @@ function Position({ position }: Pick<LocalSite, 'position'>) {
   );
 }
 
-interface SiteDiveRowProps {
-  dive: LogbookDive;
-  isDeepest: boolean;
-  isFirst: boolean;
-  onOpen: (id: string) => void;
-}
-
-function SiteDiveRow({ dive, isDeepest, isFirst, onOpen }: SiteDiveRowProps) {
-  const { day, number, depth, duration, spoken } = siteDiveText(dive);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={spoken}
-      android_ripple={RIPPLE}
-      onPress={() => onOpen(dive.id)}
-      style={({ pressed }) => [
-        styles.dive,
-        !isFirst && detailStyles.separated,
-        pressed && Platform.OS === 'ios' && styles.pressed,
-      ]}
-    >
-      <View style={styles.diveTexts}>
-        <Text style={styles.day}>{day}</Text>
-        <Text style={styles.small}>{number}</Text>
-      </View>
-      <View style={styles.diveFigures}>
-        <Text style={[styles.depth, isDeepest && styles.deepest]}>{depth}</Text>
-        <Text style={styles.small}>{duration}</Text>
-      </View>
-      <Icon name="open" color={theme.color.textLow} />
-    </Pressable>
-  );
-}
-
-const RIPPLE = { color: theme.ripple };
-
 const styles = StyleSheet.create({
   head: {
     gap: theme.space[1],
@@ -225,40 +182,6 @@ const styles = StyleSheet.create({
   noPositionText: {
     ...nativeTextVariant('secondary'),
     color: theme.color.textMed,
-  },
-  dive: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.space[3],
-    minHeight: theme.hitTarget,
-    paddingVertical: theme.space[2],
-  },
-  pressed: {
-    opacity: theme.pressedOpacity,
-  },
-  diveTexts: {
-    flex: 1,
-  },
-  diveFigures: {
-    alignItems: 'flex-end',
-  },
-  day: {
-    ...nativeTextVariant('body'),
-    color: theme.color.textHigh,
-    fontVariant: ['tabular-nums'],
-  },
-  depth: {
-    ...nativeTextVariant('bodyStrong'),
-    color: theme.color.textHigh,
-    fontVariant: ['tabular-nums'],
-  },
-  deepest: {
-    color: theme.color.accent,
-  },
-  small: {
-    ...nativeTextVariant('caption'),
-    color: theme.color.textLow,
-    fontVariant: ['tabular-nums'],
   },
   onTheWeb: {
     ...nativeTextVariant('caption'),

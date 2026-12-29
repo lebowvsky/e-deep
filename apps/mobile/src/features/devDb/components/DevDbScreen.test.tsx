@@ -15,6 +15,7 @@ import { checkLocalStore } from '../checkLocalStore';
 import { DEV_DIVER_ID } from '../useDevDatabase';
 import { DevDbScreen } from './DevDbScreen';
 
+jest.mock('@/shared/lib/mapCache');
 jest.mock('@/shared/lib/db/database', () => {
   const actual: typeof import('@/shared/lib/db/database') = jest.requireActual(
     '@/shared/lib/db/database',

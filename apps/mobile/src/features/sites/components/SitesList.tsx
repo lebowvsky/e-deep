@@ -1,13 +1,8 @@
-import { Stack, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 
-import type { SignedInSession } from '@/features/auth/session/SessionProvider';
-import { Page, pageStyles } from '@/features/dives/components/Page';
-import { UnreadableLog } from '@/features/dives/components/UnreadableLog';
-import { DiveNoticeToast } from '@/features/dives/DiveNotice';
+import { pageStyles } from '@/features/dives/components/Page';
 import { useCountAnnouncement } from '@/features/dives/hooks/useCountAnnouncement';
-import { LOG_ROUTES } from '@/features/dives/logRoutes';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { SearchBar, SearchField } from '@/shared/ui/SearchBar';
@@ -16,24 +11,26 @@ import { nativeTextVariant, theme } from '@/theme/theme';
 
 import { findSites, groupByRegion, type LocalSite, type SiteGroup } from '../localSites';
 import { foundSites, groupHeader, sitesTotal } from '../siteText';
-import { useLocalSiteList } from '../useLocalSiteList';
 import { SiteRow } from './SiteRow';
 
-const NO_SITES: LocalSite[] = [];
 const SEARCHED = 'Nom du site ou région';
-const HIDDEN_HEADER = { headerShown: false } as const;
-const SHOWN_HEADER = { headerShown: true } as const;
 const keyOf = ({ id }: LocalSite) => id;
 
 /** A group to draw: the sites a search finds have no region above them. */
 type Section = Pick<SiteGroup, 'data'> & { group: SiteGroup | null };
 
-export function SitesList({ session }: { session: SignedInSession }) {
-  const { data, isError, refetch } = useLocalSiteList(session);
-  const sites = data?.sites ?? NO_SITES;
+interface SitesListProps {
+  /** At least one. */
+  sites: LocalSite[];
   /** `null`: no search in progress. */
-  const [search, setSearch] = useState<string | null>(null);
-  const closeSearch = useCallback(() => setSearch(null), []);
+  search: string | null;
+  onSearch: (search: string | null) => void;
+  onOpen: (id: string) => void;
+}
+
+/** The sites by region, and their search (screen 43). */
+export function SitesList({ sites, search, onSearch, onOpen }: SitesListProps) {
+  const closeSearch = useCallback(() => onSearch(null), [onSearch]);
   const query = search?.trim() ?? '';
   const isFiltered = query !== '';
 
@@ -47,31 +44,15 @@ export function SitesList({ session }: { session: SignedInSession }) {
   }, [sites, found, isFiltered]);
   useCountAnnouncement(query, isFiltered ? foundSites(found.length) : sitesTotal(sites).spoken);
 
-  const router = useRouter();
-  const open = useCallback(
-    (id: string) => router.navigate({ pathname: LOG_ROUTES.sites.site, params: { id } }),
-    [router],
-  );
-
-  if (isError) {
-    return (
-      <Page>
-        <Stack.Screen options={SHOWN_HEADER} />
-        <UnreadableLog onRetry={refetch} />
-      </Page>
-    );
-  }
-
   const isSearching = search !== null;
   const total = sitesTotal(sites);
   return (
     <>
-      <Stack.Screen options={isSearching ? HIDDEN_HEADER : SHOWN_HEADER} />
       {isSearching ? (
         <SearchBar
           value={search}
           placeholder={SEARCHED}
-          onChange={setSearch}
+          onChange={onSearch}
           onClose={closeSearch}
         />
       ) : null}
@@ -87,25 +68,20 @@ export function SitesList({ session }: { session: SignedInSession }) {
         sections={sections}
         keyExtractor={keyOf}
         ListHeaderComponent={
-          sites.length === 0 ? undefined : (
-            <>
-              {isSearching ? null : (
-                <SearchField
-                  placeholder={SEARCHED}
-                  spoken="nom du site ou région"
-                  onPress={() => setSearch('')}
-                />
-              )}
-              {found.length === 0 ? null : (
-                <Text
-                  style={styles.total}
-                  accessibilityLabel={isFiltered ? undefined : total.spoken}
-                >
-                  {isFiltered ? foundSites(found.length) : total.text}
-                </Text>
-              )}
-            </>
-          )
+          <>
+            {isSearching ? null : (
+              <SearchField
+                placeholder={SEARCHED}
+                spoken="nom du site ou région"
+                onPress={() => onSearch('')}
+              />
+            )}
+            {found.length === 0 ? null : (
+              <Text style={styles.total} accessibilityLabel={isFiltered ? undefined : total.spoken}>
+                {isFiltered ? foundSites(found.length) : total.text}
+              </Text>
+            )}
+          </>
         }
         renderSectionHeader={({ section: { group } }) =>
           group === null ? null : (
@@ -124,31 +100,26 @@ export function SitesList({ session }: { session: SignedInSession }) {
             search={query}
             isFirst={index === 0}
             isLast={index === section.data.length - 1}
-            onOpen={open}
+            onOpen={onOpen}
           />
         )}
         ListEmptyComponent={
-          // Nothing is said to be empty before the first read.
-          data === undefined ? undefined : sites.length === 0 ? (
-            <NoSites onAdd={() => router.navigate('/dives/new')} />
-          ) : (
-            <EmptyState
-              isInList
-              icon="search"
-              title={foundSites(0)}
-              message={`Aucun de tes sites ne correspond à « ${query} ».`}
-            >
-              <Button variant="plain" label="Effacer la recherche" onPress={() => setSearch('')} />
-            </EmptyState>
-          )
+          <EmptyState
+            isInList
+            icon="search"
+            title={foundSites(0)}
+            message={`Aucun de tes sites ne correspond à « ${query} ».`}
+          >
+            <Button variant="plain" label="Effacer la recherche" onPress={() => onSearch('')} />
+          </EmptyState>
         }
       />
-      <DiveNoticeToast kind="deleted" />
     </>
   );
 }
 
-function NoSites({ onAdd }: { onAdd: () => void }) {
+/** No site at all, on the map as in the list. */
+export function NoSites({ onAdd }: { onAdd: () => void }) {
   return (
     <EmptyState
       icon="site"

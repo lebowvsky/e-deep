@@ -53,6 +53,7 @@ import {
   signOutDiver,
 } from './sessionService';
 
+jest.mock('@/shared/lib/mapCache');
 jest.mock('@/shared/config/variant', () => ({ appVariant: () => 'production' }));
 jest.mock('@/shared/lib/secureStore/secureStore', () => {
   const actual: typeof import('@/shared/lib/secureStore/secureStore') = jest.requireActual(

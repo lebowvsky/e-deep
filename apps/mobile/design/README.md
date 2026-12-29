@@ -305,6 +305,12 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   nombre de plongées.
 - **S4, fond de carte (40, 41, 44)** : OpenFreeMap (D96) ; la mention devient « OpenFreeMap © OpenMapTiles
   Data from OpenStreetMap ». Le dessin de la carte est simplifié, il ne fait pas foi.
+- **M4, carte (40 à 42)** : l'en-tête « Sites » et « Carte / Liste » sont dessinés par l'app, dans les deux vues. L'aperçu
+  s'arrête à la barre d'onglets, qui reste visible (la maquette la couvre). Il se déplie par la poignée, d'un glissement
+  ou d'un appui. Le nom du site reste à côté de son marqueur après la fermeture de l'aperçu, du côté qui a le plus
+  de place. Contour du marqueur : 2 (`avatarRing`), pas 1,5. Pas de « Réessayer » sur la 42 : la carte réessaie seule.
+- **M4, texte sans maquette (à valider)** : « Aucun site sur la carte », « Ajoute les coordonnées de tes sites sur le web
+  pour les voir sur la carte. », « Voir la liste », quand aucun site n'a de position.
 - **S4, cas expliqués (63)** : un avis en haut du Carnet, gardé jusqu'à « J'ai compris ». Une plongée
   absente est nommée par son site et sa date, jamais par son numéro (calculé, D26).
 - **S4, capture en plus** : `44-site-detail-no-position-ios`. `44-site-detail-ios` et

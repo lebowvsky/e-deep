@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 
 import { InvalidDiverIdError } from '@/shared/lib/diverId';
+import { clearMapCache } from '@/shared/lib/mapCache';
 import { LOCAL_DATA, queryClient } from '@/shared/lib/query/queryClient';
 import {
   clearLock,
@@ -27,6 +28,7 @@ import {
   switchDiver,
 } from './purge';
 
+jest.mock('@/shared/lib/mapCache');
 jest.mock('@/shared/lib/secureStore/secureStore', () => {
   const actual: typeof import('@/shared/lib/secureStore/secureStore') = jest.requireActual(
     '@/shared/lib/secureStore/secureStore',
@@ -87,6 +89,19 @@ describe('purgeLocalData', () => {
     await purgeLocalData();
 
     expect(callOrder(clearLock)).toBeLessThan(callOrder(clearToken));
+  });
+
+  it('empties the map cache once the health data is gone, and keeps the secrets when it cannot', async () => {
+    await purgeLocalData();
+    expect(callOrder(SQLite.deleteDatabaseAsync)).toBeLessThan(callOrder(clearMapCache));
+    expect(callOrder(clearMapCache)).toBeLessThan(callOrder(clearSecureStore));
+
+    jest.clearAllMocks();
+    jest.mocked(clearMapCache).mockRejectedValueOnce(new Error('map cache'));
+    await expect(purgeLocalData()).rejects.toThrow('map cache');
+    expect(SQLite.deleteDatabaseAsync).toHaveBeenCalled();
+    // The next purge finds them, and tries again.
+    expect(clearSecureStore).not.toHaveBeenCalled();
   });
 
   it('deletes the files no stored id points to', async () => {
