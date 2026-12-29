@@ -12,8 +12,6 @@ import {
 import { formatDiveCount, formatFullName } from '@e-deep/client/format';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,14 +19,14 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/shared/ui/AvatarGroup';
 import { Button } from '@/shared/ui/Button';
 import { Chip, ChipGroup } from '@/shared/ui/Chip';
-import { Icon } from '@/shared/ui/Icon';
 import { RangeSlider } from '@/shared/ui/RangeSlider';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
+import { Sheet, SheetCloseButton, SheetHeader } from '@/shared/ui/Sheet';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
 import { useCountAnnouncement } from '../hooks/useCountAnnouncement';
@@ -85,148 +83,121 @@ export function FiltersSheet({
   }
 
   return (
-    <Modal
-      visible
-      animationType="slide"
-      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'overFullScreen'}
-      transparent={Platform.OS === 'android'}
-      statusBarTranslucent
-      navigationBarTranslucent
-      allowSwipeDismissal
-      onRequestClose={onClose}
-    >
-      {/* The sheet is another window: it has its own safe areas. */}
-      <SafeAreaProvider>
-        <SafeAreaView style={styles.backdrop} edges={BACKDROP_EDGES}>
-          <View style={styles.sheet}>
-            {Platform.OS === 'ios' ? <View style={styles.grabber} /> : null}
-            <View style={styles.header}>
-              <Text style={styles.title} accessibilityRole="header">
-                Filtres et tri
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                style={styles.reset}
-                // The search has its own bar: it is not of this sheet.
-                onPress={() => setDraft({ ...withoutFilters(draft), q: draft.q })}
-              >
-                <Text style={styles.resetLabel}>Réinitialiser</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Fermer"
-                style={styles.close}
-                onPress={onClose}
-              >
-                <Icon name="close" size={theme.iconSize.xl} color={theme.color.textHigh} />
-              </Pressable>
-            </View>
+    <Sheet onClose={onClose}>
+      <SheetHeader title="Filtres et tri">
+        <Pressable
+          accessibilityRole="button"
+          style={styles.reset}
+          // The search has its own bar: it is not of this sheet.
+          onPress={() => setDraft({ ...withoutFilters(draft), q: draft.q })}
+        >
+          <Text style={styles.resetLabel}>Réinitialiser</Text>
+        </Pressable>
+        <SheetCloseButton onPress={onClose} />
+      </SheetHeader>
 
-            <ScrollView ref={scroller} style={styles.body} contentContainerStyle={styles.sections}>
-              <Section title="Période" onLayout={(event) => onSection('period', event)}>
-                <SegmentedControl
-                  options={periodOptions(now)}
-                  value={draft.period}
-                  onChange={(period) => change({ period })}
+      <ScrollView ref={scroller} style={styles.body} contentContainerStyle={styles.sections}>
+        <Section title="Période" onLayout={(event) => onSection('period', event)}>
+          <SegmentedControl
+            options={periodOptions(now)}
+            value={draft.period}
+            onChange={(period) => change({ period })}
+          />
+        </Section>
+        {facets.regions.length > 0 ? (
+          <Section
+            title="Région"
+            aside={chosen(draft.regions.length, true)}
+            onLayout={(event) => onSection('regions', event)}
+          >
+            <ChipGroup>
+              {facets.regions.map(({ key, name, count }) => (
+                <Chip
+                  key={key}
+                  onSheet
+                  label={`${name} · ${count}`}
+                  spoken={`${name}, ${formatDiveCount(count)}`}
+                  selected={draft.regions.includes(key)}
+                  onPress={() => change({ regions: toggle(draft.regions, key) })}
                 />
-              </Section>
-              {facets.regions.length > 0 ? (
-                <Section
-                  title="Région"
-                  aside={chosen(draft.regions.length, true)}
-                  onLayout={(event) => onSection('regions', event)}
-                >
-                  <ChipGroup>
-                    {facets.regions.map(({ key, name, count }) => (
-                      <Chip
-                        key={key}
-                        onSheet
-                        label={`${name} · ${count}`}
-                        spoken={`${name}, ${formatDiveCount(count)}`}
-                        selected={draft.regions.includes(key)}
-                        onPress={() => change({ regions: toggle(draft.regions, key) })}
-                      />
-                    ))}
-                  </ChipGroup>
-                </Section>
-              ) : null}
-              <Section
-                title="Profondeur max"
-                aside={depthRangeLabel(draft.depthMin, draft.depthMax)}
-                onLayout={(event) => onSection('depth', event)}
-              >
-                <RangeSlider
-                  min={0}
-                  max={DEPTH_SCALE_MAX}
-                  step={DEPTH_STEP_M}
-                  value={[draft.depthMin ?? 0, draft.depthMax ?? DEPTH_SCALE_MAX]}
-                  // An end of the scale is no bound: a dive deeper than the scale stays in.
-                  onChange={([low, high]) =>
-                    change({
-                      depthMin: low > 0 ? low : null,
-                      depthMax: high < DEPTH_SCALE_MAX ? high : null,
-                    })
-                  }
-                  labels={DEPTH_LABELS}
-                  spokenValue={(depth) => `${depth} mètres`}
-                />
-                <View
-                  style={styles.scale}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                >
-                  <Text style={styles.scaleLabel}>0 m</Text>
-                  <Text style={styles.scaleLabel}>{`${DEPTH_SCALE_MAX} m`}</Text>
-                </View>
-              </Section>
-              <Section title="Gaz" onLayout={(event) => onSection('gases', event)}>
-                <ChipGroup>
-                  {GAS_FAMILIES.map((gas) => (
-                    <Chip
-                      key={gas}
-                      onSheet
-                      label={GAS_FAMILY_LABELS[gas]}
-                      selected={draft.gases.includes(gas)}
-                      onPress={() => change({ gases: toggle(draft.gases, gas) })}
-                    />
-                  ))}
-                </ChipGroup>
-              </Section>
-              {facets.members.length > 0 ? (
-                <Section
-                  title="Plongé avec"
-                  aside={chosen(draft.with.length, false)}
-                  onLayout={(event) => onSection('with', event)}
-                >
-                  <Members
-                    members={facets.members}
-                    selected={draft.with}
-                    onToggle={(id) => change({ with: toggle(draft.with, id) })}
-                  />
-                </Section>
-              ) : null}
-              <Section title="Trier par" onLayout={(event) => onSection('sort', event)}>
-                <ChipGroup>
-                  {SORT_OPTIONS.map(({ value, label }) => (
-                    <Chip
-                      key={value}
-                      onSheet
-                      label={label}
-                      selected={draft.sort === value}
-                      onPress={() => change({ sort: value })}
-                    />
-                  ))}
-                </ChipGroup>
-              </Section>
-            </ScrollView>
-
-            <SafeAreaView style={styles.footer} edges={FOOTER_EDGES}>
-              <Button label={`Afficher ${total}`} onPress={() => onApply(draft)} />
-            </SafeAreaView>
+              ))}
+            </ChipGroup>
+          </Section>
+        ) : null}
+        <Section
+          title="Profondeur max"
+          aside={depthRangeLabel(draft.depthMin, draft.depthMax)}
+          onLayout={(event) => onSection('depth', event)}
+        >
+          <RangeSlider
+            min={0}
+            max={DEPTH_SCALE_MAX}
+            step={DEPTH_STEP_M}
+            value={[draft.depthMin ?? 0, draft.depthMax ?? DEPTH_SCALE_MAX]}
+            // An end of the scale is no bound: a dive deeper than the scale stays in.
+            onChange={([low, high]) =>
+              change({
+                depthMin: low > 0 ? low : null,
+                depthMax: high < DEPTH_SCALE_MAX ? high : null,
+              })
+            }
+            labels={DEPTH_LABELS}
+            spokenValue={(depth) => `${depth} mètres`}
+          />
+          <View
+            style={styles.scale}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Text style={styles.scaleLabel}>0 m</Text>
+            <Text style={styles.scaleLabel}>{`${DEPTH_SCALE_MAX} m`}</Text>
           </View>
-        </SafeAreaView>
-      </SafeAreaProvider>
-    </Modal>
+        </Section>
+        <Section title="Gaz" onLayout={(event) => onSection('gases', event)}>
+          <ChipGroup>
+            {GAS_FAMILIES.map((gas) => (
+              <Chip
+                key={gas}
+                onSheet
+                label={GAS_FAMILY_LABELS[gas]}
+                selected={draft.gases.includes(gas)}
+                onPress={() => change({ gases: toggle(draft.gases, gas) })}
+              />
+            ))}
+          </ChipGroup>
+        </Section>
+        {facets.members.length > 0 ? (
+          <Section
+            title="Plongé avec"
+            aside={chosen(draft.with.length, false)}
+            onLayout={(event) => onSection('with', event)}
+          >
+            <Members
+              members={facets.members}
+              selected={draft.with}
+              onToggle={(id) => change({ with: toggle(draft.with, id) })}
+            />
+          </Section>
+        ) : null}
+        <Section title="Trier par" onLayout={(event) => onSection('sort', event)}>
+          <ChipGroup>
+            {SORT_OPTIONS.map(({ value, label }) => (
+              <Chip
+                key={value}
+                onSheet
+                label={label}
+                selected={draft.sort === value}
+                onPress={() => change({ sort: value })}
+              />
+            ))}
+          </ChipGroup>
+        </Section>
+      </ScrollView>
+
+      <SafeAreaView style={styles.footer} edges={FOOTER_EDGES}>
+        <Button label={`Afficher ${total}`} onPress={() => onApply(draft)} />
+      </SafeAreaView>
+    </Sheet>
   );
 }
 
@@ -292,42 +263,9 @@ function Members({ members, selected, onToggle }: MembersProps) {
   );
 }
 
-// iOS places its page sheet itself; on Android the sheet leaves the status bar visible.
-const BACKDROP_EDGES = Platform.OS === 'android' ? (['top'] as const) : ([] as const);
 const FOOTER_EDGES = ['bottom'] as const;
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: Platform.OS === 'android' ? theme.color.scrim : theme.color.surface2,
-  },
-  sheet: {
-    flex: 1,
-    borderTopLeftRadius: theme.radius.xl,
-    borderTopRightRadius: theme.radius.xl,
-    backgroundColor: theme.color.surface2,
-  },
-  grabber: {
-    alignSelf: 'center',
-    width: theme.sheetHandle,
-    height: theme.space[1],
-    marginTop: theme.space[2],
-    borderRadius: theme.radius.pill,
-    backgroundColor: theme.color.lineField,
-  },
-  header: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: theme.space[4],
-    paddingTop: theme.space[2],
-    paddingHorizontal: theme.space[5],
-  },
-  title: {
-    ...nativeTextVariant('title'),
-    flexGrow: 1,
-    color: theme.color.textHigh,
-  },
   reset: {
     minHeight: theme.hitTarget,
     justifyContent: 'center',
@@ -335,14 +273,6 @@ const styles = StyleSheet.create({
   resetLabel: {
     ...nativeTextVariant('label'),
     color: theme.color.textHigh,
-  },
-  close: {
-    minWidth: theme.size.iconButton,
-    minHeight: theme.size.iconButton,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: theme.radius.pill,
-    backgroundColor: Platform.OS === 'ios' ? theme.color.surface3 : undefined,
   },
   body: {
     flex: 1,

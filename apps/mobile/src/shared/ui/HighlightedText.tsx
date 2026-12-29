@@ -8,15 +8,17 @@ interface HighlightedTextProps {
   /** Words looked for, separated by spaces, whatever their case and accents. */
   query: string;
   style: StyleProp<TextStyle>;
+  /** On a sheet, whose background is the one of a match elsewhere. */
+  onSheet?: boolean;
 }
 
 /** A text whose searched words stand out by a background and an underline, not by a colour alone. */
-export function HighlightedText({ text, query, style }: HighlightedTextProps) {
+export function HighlightedText({ text, query, style, onSheet = false }: HighlightedTextProps) {
   return (
     <Text style={style}>
       {splitMatches(text, query).map(({ start, part, isMatch }) =>
         isMatch ? (
-          <Text key={start} style={styles.match}>
+          <Text key={start} style={[styles.match, onSheet && styles.onSheet]}>
             {part}
           </Text>
         ) : (
@@ -59,5 +61,8 @@ const styles = StyleSheet.create({
   match: {
     backgroundColor: theme.color.surface3,
     textDecorationLine: 'underline',
+  },
+  onSheet: {
+    backgroundColor: theme.color.surface1,
   },
 });

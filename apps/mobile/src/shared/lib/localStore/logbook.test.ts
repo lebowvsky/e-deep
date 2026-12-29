@@ -181,4 +181,17 @@ describe('createLogbook', () => {
     await expect(logbook.read()).resolves.toMatchObject([{ unsent: 'waiting' }]);
     await expect(logbook.countChanges()).resolves.toEqual({ waiting: 1, blocked: 0 });
   });
+
+  it('reads every site, dived or not, and the levels', async () => {
+    const level = syncLevel('l1', { code: 'N2' });
+    await store.transaction(async (tx) => {
+      await tx.upsert('sites', syncSite('never-dived'));
+      await tx.replaceLevels([level]);
+    });
+    await addDive('e1', '2026-04-09T12:00:00+02:00');
+
+    const logbook = createLogbook(connection);
+    expect((await logbook.readSites()).map(({ id }) => id).sort()).toEqual(['never-dived', 'site']);
+    await expect(logbook.readLevels()).resolves.toEqual([level]);
+  });
 });

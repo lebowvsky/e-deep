@@ -7,19 +7,21 @@ import {
   type DivesQuery,
   type LoggedDive,
 } from '@e-deep/client/dives';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, type NativeStackNavigationOptions } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, RefreshControl } from 'react-native';
+import { FlatList, Platform, RefreshControl, StyleSheet } from 'react-native';
 
 import type { SignedInSession } from '@/features/auth/session/SessionProvider';
 import { SyncLine } from '@/features/sync/components/SyncLine';
 import type { Sync } from '@/features/sync/SyncProvider';
 import { useRequestedSync } from '@/features/sync/useRequestedSync';
+import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { iosSymbolOf } from '@/shared/ui/Icon';
 import { theme } from '@/theme/theme';
 
 import { foundDives } from '../diveText';
-import { DeletedDiveToast } from '../DiveNotice';
+import { DiveNoticeToast } from '../DiveNotice';
 import { useCountAnnouncement } from '../hooks/useCountAnnouncement';
 import { useLocalChanges, useLogbook } from '../hooks/useLogbook';
 import { useLogbookSelection } from '../hooks/useLogbookSelection';
@@ -28,6 +30,7 @@ import { DiveCard } from './DiveCard';
 import { FilterBar } from './FilterBar';
 import { FiltersSheet, type SheetSection } from './FiltersSheet';
 import { MonthHeader } from './MonthHeader';
+import { NewDiveFab } from './NewDiveFab';
 import { NoResults } from './NoResults';
 import { Page, pageStyles } from './Page';
 import { ResultsLine } from './ResultsLine';
@@ -35,8 +38,7 @@ import { SearchBar, SearchField } from './SearchBar';
 import { UnreadableLog } from './UnreadableLog';
 
 const NO_DIVES: LoggedDive[] = [];
-const WITH_HEADER = { headerShown: true };
-const WITHOUT_HEADER = { headerShown: false };
+const NEW_DIVE = '/dives/new';
 const keyOf = (row: LogbookRow) => row.key;
 
 /** The downloaded log: its search, its filters, its dives. */
@@ -67,6 +69,7 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
     (id: string) => router.navigate({ pathname: '/dives/[id]', params: { id } }),
     [router],
   );
+  const addDive = useCallback(() => router.navigate(NEW_DIVE), [router]);
   const { q, sort } = selection.query;
   const withYear = !isGroupedByMonth(sort);
   const renderRow = useCallback(
@@ -89,7 +92,7 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
   if (isError) {
     return (
       <Page>
-        <Stack.Screen options={WITH_HEADER} />
+        <Stack.Screen options={headerOptions(true)} />
         <UnreadableLog onRetry={() => void refetch()} />
       </Page>
     );
@@ -109,15 +112,16 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
     setSheet(null);
   };
   const hasDives = dives.length > 0;
+  const hasFab = Platform.OS === 'android' && hasDives && !isSearching;
 
   return (
     <>
-      <Stack.Screen options={isSearching ? WITHOUT_HEADER : WITH_HEADER} />
+      <Stack.Screen options={headerOptions(!isSearching, hasDives ? addDive : undefined)} />
       {isSearching ? <SearchBar value={query.q} onChange={onSearch} onClose={closeSearch} /> : null}
       <FlatList
         testID="logbook"
         style={pageStyles.screen}
-        contentContainerStyle={pageStyles.content}
+        contentContainerStyle={[pageStyles.content, hasFab && styles.aboveFab]}
         contentInsetAdjustmentBehavior="automatic"
         automaticallyAdjustKeyboardInsets
         keyboardDismissMode="on-drag"
@@ -159,7 +163,7 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
             />
           ) : // Nothing is said to be empty before the first read.
           data === undefined ? undefined : (
-            <EmptyLog />
+            <EmptyLog onAdd={addDive} />
           )
         }
         refreshControl={
@@ -172,7 +176,8 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
           />
         }
       />
-      <DeletedDiveToast />
+      {hasFab ? <NewDiveFab onPress={addDive} /> : null}
+      <DiveNoticeToast kind="deleted" isRaised={hasFab} />
       {sheet !== null ? (
         <FiltersSheet
           query={query}
@@ -187,13 +192,40 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
   );
 }
 
-/** Screen 14, without its button until a dive can be entered in the app (M2). */
-function EmptyLog() {
+/** Screen 14. */
+function EmptyLog({ onAdd }: { onAdd: () => void }) {
   return (
     <EmptyState
       icon="logbook"
       title="Ton carnet est vide"
-      message="Ajoute ta première plongée sur edeep-diving.com : elle s’affichera ici."
-    />
+      message="Ajoute ta première plongée. Pas besoin de réseau."
+    >
+      <Button label="Enregistrer ma première plongée" onPress={onAdd} />
+    </EmptyState>
   );
 }
+
+/** « + », in the header of iOS only: Android has its floating button (screen 10). */
+function headerOptions(headerShown: boolean, onAdd?: () => void): NativeStackNavigationOptions {
+  if (Platform.OS !== 'ios') return { headerShown };
+  return {
+    headerShown,
+    unstable_headerRightItems: () =>
+      onAdd === undefined
+        ? []
+        : [
+            {
+              type: 'button',
+              label: 'Nouvelle plongée',
+              accessibilityLabel: 'Nouvelle plongée',
+              icon: { type: 'sfSymbol', name: iosSymbolOf('add') },
+              onPress: onAdd,
+            },
+          ],
+  };
+}
+
+const styles = StyleSheet.create({
+  /** The last dive can scroll out from under the floating button. */
+  aboveFab: { paddingBottom: theme.fab + 2 * theme.space[4] },
+});

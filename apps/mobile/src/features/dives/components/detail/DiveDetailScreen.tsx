@@ -19,6 +19,7 @@ import { useDeleteDive } from '../../hooks/useDeleteDive';
 import { useLogbook } from '../../hooks/useLogbook';
 import type { LogbookDive } from '../../toLoggedDive';
 import { LogGate } from '../LogGate';
+import { DiveNoticeToast } from '../../DiveNotice';
 import { Page, pageStyles } from '../Page';
 import { UnreadableLog } from '../UnreadableLog';
 import { DiveDetail } from './DiveDetail';
@@ -96,6 +97,7 @@ function ReadyDive({ dive, log, onDelete }: ReadyDiveProps) {
           onOpen={(id) => router.replace({ pathname: '/dives/[id]', params: { id } })}
         />
       </ScrollView>
+      <DiveNoticeToast kind="saved" />
     </>
   );
 }

@@ -74,8 +74,19 @@ const VERSION_2 = `
   );
 `;
 
+/**
+ * Version 3: the entries of the dive form not saved yet. `draft_key`: `new`, or `edit:<dive id>`.
+ * Health data like the rest: only here, purged with the database.
+ */
+const VERSION_3 = `
+  CREATE TABLE form_drafts (
+    draft_key TEXT PRIMARY KEY NOT NULL,
+    record TEXT NOT NULL
+  );
+`;
+
 /** In order; a script already released is never edited, a change is a new one at the end. */
-const MIGRATIONS: readonly string[] = [VERSION_1, VERSION_2];
+const MIGRATIONS: readonly string[] = [VERSION_1, VERSION_2, VERSION_3];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 

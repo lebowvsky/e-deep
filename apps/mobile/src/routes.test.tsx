@@ -134,6 +134,17 @@ describe('routes', () => {
     expect(screen).toHavePathname('/settings');
   });
 
+  it('opens the form of a new dive, not the detail of a dive called « new »', async () => {
+    signedIn();
+    await renderRouter(APP_ROOT, { initialUrl: '/dives/new' });
+
+    expect(
+      await screen.findByRole('header', { name: 'Le téléchargement n’a pas abouti' }),
+    ).toBeOnTheScreen();
+    expect(screen).toHavePathname('/dives/new');
+    expect(screen).toHaveSegments(['(app)', 'dives', 'new']);
+  });
+
   it('keeps an unknown path on the not-found screen', async () => {
     await renderRouter(APP_ROOT, { initialUrl: '/_nope/intl' });
 

@@ -1,10 +1,12 @@
 // What the app reads of `MeResponse` and `MobileLoginResponse` (@e-deep/shared), checked at the
 // boundary. Only the fields the app uses are checked and typed: the rest of the answer is ignored.
 import { isDateString, isOneOf, isRecord, isString } from '@e-deep/client/guards';
-import type { MeResponse, OnboardingStatus } from '@e-deep/shared';
+import type { CertificationLevelRef, MeResponse, OnboardingStatus } from '@e-deep/shared';
 
 import { isDiverId } from '@/shared/lib/diverId';
 import { isSessionToken } from '@/shared/lib/sessionToken';
+
+export type DiverLevel = Pick<CertificationLevelRef, 'agency' | 'code'>;
 
 /**
  * The signed-in diver, as the app uses it. Policy versions stay plain strings: the app only compares
@@ -12,7 +14,13 @@ import { isSessionToken } from '@/shared/lib/sessionToken';
  */
 export interface SessionMe {
   account: { role: MeResponse['account']['role'] };
-  diver: Pick<MeResponse['diver'], 'id' | 'firstName'>;
+  diver: Pick<MeResponse['diver'], 'id' | 'firstName'> & {
+    /**
+     * The level a new dive takes, `null` until onboarding. Absent from a profile stored by an older
+     * version of the app, until the next `check`: it must still open the log offline.
+     */
+    level?: DiverLevel | null;
+  };
   consent: { policyVersion: string } | null;
   currentPolicyVersion: string;
   onboarding: OnboardingStatus;
@@ -20,9 +28,16 @@ export interface SessionMe {
 
 /** `me` with the fields of `SessionMe` only: the API's answer also holds the email, never stored. */
 export function toStoredProfile(me: SessionMe): SessionMe {
+  const { id, firstName, level } = me.diver;
   return {
     account: { role: me.account.role },
-    diver: { id: me.diver.id, firstName: me.diver.firstName },
+    diver: {
+      id,
+      firstName,
+      ...(level === undefined
+        ? {}
+        : { level: level === null ? null : { agency: level.agency, code: level.code } }),
+    },
     consent: me.consent === null ? null : { policyVersion: me.consent.policyVersion },
     currentPolicyVersion: me.currentPolicyVersion,
     onboarding: me.onboarding,
@@ -48,6 +63,14 @@ function isConsent(value: unknown): value is SessionMe['consent'] {
   return value === null || (isRecord(value) && isNonEmptyString(value.policyVersion));
 }
 
+function isLevel(value: unknown): value is DiverLevel | null | undefined {
+  return (
+    value === null ||
+    value === undefined ||
+    (isRecord(value) && isNonEmptyString(value.agency) && isNonEmptyString(value.code))
+  );
+}
+
 /** A diver account (never staff), its diver id a lowercase UUID: it becomes a file name (D57). */
 export function isSessionMe(value: unknown): value is SessionMe {
   if (!isRecord(value) || !isRecord(value.account) || !isRecord(value.diver)) return false;
@@ -57,6 +80,7 @@ export function isSessionMe(value: unknown): value is SessionMe {
     isString(diver.id) &&
     isDiverId(diver.id) &&
     isNonEmptyString(diver.firstName) &&
+    isLevel(diver.level) &&
     isConsent(value.consent) &&
     isNonEmptyString(value.currentPolicyVersion) &&
     isOneOf(value.onboarding, ONBOARDING_STATUSES)

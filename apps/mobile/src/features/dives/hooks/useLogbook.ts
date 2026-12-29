@@ -23,3 +23,11 @@ export function useLogbook({ me, logbook }: Pick<SignedInSession, 'me' | 'logboo
     },
   });
 }
+
+/** Every site of the local base, dived or not; read again like the log. */
+export function useLocalSites({ me, logbook }: Pick<SignedInSession, 'me' | 'logbook'>) {
+  return useQuery({
+    queryKey: [LOCAL_DATA, 'sites', me.diver.id],
+    queryFn: () => logbook.readSites(),
+  });
+}
