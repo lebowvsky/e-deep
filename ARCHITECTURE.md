@@ -758,9 +758,10 @@ maintenant :
     palanquée filtrée, jamais les contacts privés de l'expéditeur) ; jamais de token d'invitation, de
     pseudo recherché ni d'id de destinataire dans les logs. Promesse de l'accueil mise à jour le
     2026-12-03 (`privacy.copy` : les binômes connectés ne reçoivent que la date, le site et les
-    conditions des plongées partagées, jamais les mesures) ; la page `/privacy` reste un
-    placeholder : la notice complète (finalité « mise en relation », destinataires, visibilité du
-    pseudo, blocages) reste à rédiger.
+    conditions des plongées partagées, jamais les mesures) ; la notice
+    complète est sur `/privacy` (`apps/web/src/app/routes/PrivacyPage.tsx`). **Elle décrit ce que fait le code** : toute
+    donnée, durée, destinataire ou tiers ajouté ou changé la met à jour, avec sa date, dans la même PR. Responsable et
+    contact : `DATA_CONTROLLER` (`shared/config/publicPages.ts`).
 12. **Horodatage des ids** (D22, D49) : un UUIDv7 porte l'instant de sa création, à la
     milliseconde (RFC 9562 §8). L'id d'une plongée révèle donc quand elle a été saisie à qui le
     voit (URL, proposition faite à un binôme) : jamais la date de la plongée, ni une mesure.
@@ -1368,9 +1369,8 @@ Issus de l'authentification (lots 0 à 8, PR #22 à #31, 2026-11-20 → 2026-11-
   périmètre. Points ouverts du plan :
   - **notice de confidentialité** : promesse de l'accueil mise à jour le 2026-12-03
     (`privacy.copy` : les binômes connectés ne reçoivent que la date, le site et les conditions des
-    plongées partagées, jamais les mesures) ; la page `/privacy` reste un placeholder : la notice
-    complète (finalité « mise en relation », destinataires, visibilité du pseudo, blocages) reste à
-    rédiger ;
+    plongées partagées, jamais les mesures) ; la notice complète est sur `/privacy`
+    (§9.11) ; restent les mentions légales et les conditions d'utilisation, encore provisoires ;
   - **contact relié sans nom de famille** (D-38) : nom demandé à l'écran, schéma inchangé ;
   - **pas d'état « lu »** des propositions : le point « non lu » des maquettes n'est pas implémenté
     (toute proposition affichée est en attente, D84) ;

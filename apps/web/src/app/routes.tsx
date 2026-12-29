@@ -59,6 +59,9 @@ const lazyMap = async () => ({
 // Phones: the map under the top bar, edge to edge, with its own « + Site » (no FAB).
 const mapHandle: AppRouteHandle = { hideFab: true, fullBleed: true };
 
+// The privacy policy: a long text, read on demand, out of the entry bundle.
+const lazyPrivacy = async () => ({ Component: (await import('./routes/PrivacyPage')).PrivacyPage });
+
 // Account screens (D38): their own chunks, so that `/` loads none of them (D45).
 const lazyWelcome = async () => ({ Component: (await import('./routes/WelcomePage')).WelcomePage });
 const lazyConsent = async () => ({ Component: (await import('./routes/ConsentPage')).ConsentPage });
@@ -133,15 +136,18 @@ export function createRoutes({ queryClient, authServices }: RouteDependencies): 
       errorElement: <RouteErrorPage />,
       children: [
         { path: '/forgot-password', element: <ForgotPasswordPage /> },
-        ...LEGAL_PAGES.map(({ path, title }): RouteObject => ({
-          path,
-          element:
-            path === '/contact' ? (
-              <LegalPlaceholderPage title={title} message={BETA_CONTACT_MESSAGE} />
-            ) : (
-              <LegalPlaceholderPage title={title} />
-            ),
-        })),
+        { path: '/privacy', HydrateFallback: SessionPending, lazy: lazyPrivacy },
+        ...LEGAL_PAGES.filter(({ path }) => path !== '/privacy').map(
+          ({ path, title }): RouteObject => ({
+            path,
+            element:
+              path === '/contact' ? (
+                <LegalPlaceholderPage title={title} message={BETA_CONTACT_MESSAGE} />
+              ) : (
+                <LegalPlaceholderPage title={title} />
+              ),
+          }),
+        ),
       ],
     },
     // Sign-out (D41): a form posts here (`UserCard`); a plain visit signs nobody out.

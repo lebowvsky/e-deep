@@ -76,7 +76,11 @@ const outDir = mkdtempSync(join(tmpdir(), 'e-deep-public-bundle-'));
 try {
   await build({ logLevel: 'warn', build: { outDir, emptyOutDir: true, sourcemap: true } });
   const read = (file) => readFileSync(join(outDir, file), 'utf8');
-  const sourcesOf = (chunk) => JSON.parse(read(`${chunk}.map`)).sources.map(shortPath);
+  // Rolldown's own helpers, when it gives them a chunk: no source of ours, hence no sourcemap. Any
+  // other chunk without one still fails.
+  const isRuntime = (chunk) => /^assets\/rolldown-runtime-[^/]+\.js$/.test(chunk);
+  const sourcesOf = (chunk) =>
+    isRuntime(chunk) ? [] : JSON.parse(read(`${chunk}.map`)).sources.map(shortPath);
   const violations = [];
 
   // 1. The chunks of the public pages.
