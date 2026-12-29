@@ -594,6 +594,10 @@ Règles communes à toutes les phases :
   efface alors l'appareil, un autre 401 garde les données (des plongées non synchronisées seraient sinon perdues sans
   prévenir). Ce souvenir est en mémoire seulement : app arrêtée entre-temps, les données restent chiffrées et
   verrouillées, effaçables depuis la connexion.
+- **Écran de connexion (51), PR à part entre les lots 2 et 3** : logo (PNG tiré du kit validé, sans dépendance), œil du
+  mot de passe, attente comptée à l'écran et dite une seule fois, serveur indisponible distingué du réseau. « Mot de
+  passe oublié ? » ouvre `/forgot-password` sur le web, qui donne le contact de la bêta (D39). Restent pour la PR du
+  logo : icônes de l'app et écran de démarrage (dépendance `expo-splash-screen` et nouveau build natif).
 
 ### M6 : accessibilité et finitions
 

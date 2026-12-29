@@ -7,7 +7,14 @@ import { theme } from '@/theme/theme';
 
 interface PasswordFieldProps extends Pick<
   ComponentProps<typeof InputField>,
-  'hint' | 'spokenHint' | 'error' | 'isDisabled' | 'value' | 'onChangeText' | 'onSubmitEditing'
+  | 'hint'
+  | 'spokenHint'
+  | 'error'
+  | 'isDisabled'
+  | 'value'
+  | 'onChangeText'
+  | 'onSubmitEditing'
+  | 'returnKeyType'
 > {
   ref?: Ref<ComponentRef<typeof TextInput>>;
 }

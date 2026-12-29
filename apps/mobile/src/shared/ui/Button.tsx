@@ -35,9 +35,10 @@ export function Button({
   accessibilityHint,
 }: ButtonProps) {
   const isDisabled = disabled || busy;
-  // The danger button is never dimmed at rest: red on red would not be readable (critique, A1).
-  const isDanger = variant === 'danger';
-  const isDangerOff = isDanger && disabled && !busy;
+  // A filled button that is off changes colour, it is not dimmed: its label stays readable (critique,
+  // A1). Busy, it keeps its colours.
+  const isFilled = variant === 'primary' || variant === 'danger';
+  const isOff = isFilled && disabled && !busy;
   return (
     <Pressable
       ref={ref}
@@ -50,15 +51,21 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         styles[variant],
-        (pressed || (isDisabled && !isDanger)) && styles.dimmed,
-        isDangerOff && styles.dangerOff,
+        (pressed || (isDisabled && !isFilled)) && styles.dimmed,
+        isOff && styles.off,
       ]}
     >
       {busy ? <ActivityIndicator color={INKS[variant]} /> : null}
       {icon === undefined ? null : (
         <Icon name={icon} size={theme.iconSize.xl} color={INKS[variant]} />
       )}
-      <Text style={[styles.label, styles[`${variant}Label`], isDangerOff && styles.dangerOffLabel]}>
+      <Text
+        style={[
+          styles.label,
+          styles[`${variant}Label`],
+          isOff && (variant === 'danger' ? styles.dangerOffLabel : styles.primaryOffLabel),
+        ]}
+      >
         {label}
       </Text>
     </Pressable>
@@ -97,7 +104,7 @@ const styles = StyleSheet.create({
   danger: {
     backgroundColor: theme.color.dangerSoft,
   },
-  dangerOff: {
+  off: {
     backgroundColor: theme.color.surface1,
   },
   dimmed: {
@@ -119,6 +126,10 @@ const styles = StyleSheet.create({
   },
   dangerLabel: {
     color: theme.color.danger,
+  },
+  /** Readable: it may say why it is off (« Se connecter · 0:42 »). */
+  primaryOffLabel: {
+    color: theme.color.textMed,
   },
   dangerOffLabel: {
     color: theme.color.textMuted,
