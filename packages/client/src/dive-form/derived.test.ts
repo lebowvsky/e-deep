@@ -170,6 +170,11 @@ describe('divePreview', () => {
     expect(preview.place).toBeNull();
   });
 
+  it('says a member who no longer exists', () => {
+    const team = [lucas, { ...lucas, key: 'b9', id: 'b9', firstName: '', lastName: '' }];
+    expect(sectionSummary('team', validValues({ team }))).toBe('Toi, Lucas Bernard, Introuvable');
+  });
+
   it('counts the diver in the dive team', () => {
     expect(teamCount(validValues({ team: [lucas] }))).toBe(2);
   });

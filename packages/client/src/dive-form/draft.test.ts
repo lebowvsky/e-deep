@@ -17,6 +17,15 @@ describe('parseDiveDraft', () => {
     expect(parseDiveDraft(serializeDiveDraft(draft), SAVED_AT)).toEqual(draft);
   });
 
+  it('keeps the version an edit started from', () => {
+    const origin = { values: draft.values, baseUpdatedAt: '2026-04-09T10:00:00.000000Z' };
+    const edit = { ...draft, origin };
+    expect(parseDiveDraft(serializeDiveDraft(edit), SAVED_AT)).toEqual(edit);
+    for (const broken of [3, { ...origin, baseUpdatedAt: 3 }, { ...origin, values: {} }]) {
+      expect(parseDiveDraft(stored({ origin: broken }), SAVED_AT)).toBeNull();
+    }
+  });
+
   it('keeps the details of a site created during the entry', () => {
     const site = {
       id: null,

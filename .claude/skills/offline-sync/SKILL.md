@@ -135,7 +135,12 @@ diverId, request, mode)`, un seul chemin d'écriture avec le web.
   (`abandonLocalWrite`) restaure la copie, supprime les lignes d'une création, ou, copie inconnue,
   remet l'état retenu à zéro (resynchronisation complète au cycle suivant).
 - Suppression d'une création déjà envoyée (`sent`) : l'entrée garde la création avec
-  `deleteAfterCreation` ; le résultat de la création donne la base du `dive-delete` qui suit.
+  `deleteAfterCreation` ; le résultat de la création donne la base du `dive-delete` qui suit. Si la
+  création est bloquée (un premier envoi a pu aboutir, réponse perdue) : `deletionProbe`, un `dive-delete`
+  sur `NEVER_SERVED`, donc jamais appliqué tel quel ; un `conflict` rend la version à supprimer. Un `dive-delete`
+  répondu `not-found` est terminé, jamais bloqué.
+- L'app abandonne une modification par `abandonDiveLocally` (entrée bloquée seulement). Un niveau donné à un
+  binôme déjà servi n'est pas gardé dans la copie serveur : l'abandon remet l'état retenu à zéro.
 - `syncCycle` (`sync.ts`) : première connexion = resynchronisation complète, rien poussé avant ;
   puis **push puis pull** ; issues `completed`, `client-outdated`, `unauthenticated`,
   `consent-required`, `onboarding-required`, `throttled` ; un second `full-sync-required` dans un

@@ -46,6 +46,13 @@ export interface TeamMemberValue {
   linkedDiverId?: string;
 }
 
+/** What stands for the name of a member deleted elsewhere. */
+export const MISSING_MEMBER_NAME = 'Introuvable';
+
+/** A contact of the dive that no longer exists: only their id is left. */
+export const isMissingMember = ({ id, firstName, lastName }: TeamMemberValue): boolean =>
+  id !== null && firstName.trim() === '' && lastName.trim() === '';
+
 export interface DiveFormValues {
   // 1. L'essentiel
   site: SiteValue;

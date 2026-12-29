@@ -1117,7 +1117,7 @@ Révision du **2026-11-27** ; livrée au lot 3a (route) et 3c (`dive-delete`). F
   (MVP à participant unique, H-16), par `DELETE /api/dives/:id` (204 idempotent, 404 générique si la
   plongée est absente ou étrangère) et par `dive-delete` dans le push (base obligatoire ; déjà
   supprimée → `applied` sans écriture, rejeu ; sinon conflit selon D-41 ; absente ou étrangère →
-  `failed: not-found`). Les propositions en attente de l'événement sont retirées (D85, D-54). Le
+  `failed: not-found`, que le client tient pour terminé). Les propositions en attente de l'événement sont retirées (D85, D-54). Le
   texte d'interface dit « supprimer ma plongée », pour le futur partage.
 - **Conséquences** : supprimer aussi l'événement évite une ligne orpheline tant qu'il n'y a qu'un
   participant ; la purge (D-12 d) supprime ensuite ses propositions en `CASCADE`.

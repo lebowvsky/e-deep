@@ -8,14 +8,11 @@ import type {
   SyncSiteRecord,
 } from '@e-deep/shared';
 import type { LocalStore, LocalStoreTransaction } from './localStore';
-import { recordDiveDelete, recordDiveWrite } from './outbox';
+import { INITIAL_SYNC_STATE } from './cursor';
+import { abandonLocalWrite, recordDiveDelete, recordDiveWrite } from './outbox';
+import { isRestorable } from './serverCopy';
 import { sameSyncId, syncIdKey } from './syncIds';
-
-/**
- * The `updatedAt` of a row created on the device, until the server gives one: earlier than any of
- * the server's, never sent as a base.
- */
-export const NEVER_SERVED: SyncInstant = '1970-01-01T00:00:00.000000Z';
+import { latestInstant, NEVER_SERVED } from './syncInstants';
 
 const isServed = (row: { updatedAt: SyncInstant } | null): boolean =>
   row !== null && row.updatedAt !== NEVER_SERVED;
@@ -32,9 +29,6 @@ export interface LocalDiveContext {
   levelCodeOf: (id: string) => string | null;
 }
 
-const latest = (left: SyncInstant, right: SyncInstant): SyncInstant =>
-  left > right ? left : right;
-
 /** The base of the dive as its local rows hold it (D-41); `null` when the server has none. */
 async function servedBaseOf(
   tx: LocalStoreTransaction,
@@ -43,7 +37,7 @@ async function servedBaseOf(
   const event = await tx.read('events', eventId);
   if (event === null) return null;
   const participation = await tx.readParticipationOf(eventId);
-  const base = latest(event.updatedAt, participation?.updatedAt ?? NEVER_SERVED);
+  const base = latestInstant(event.updatedAt, participation?.updatedAt ?? NEVER_SERVED);
   return base === NEVER_SERVED ? null : base;
 }
 
@@ -65,6 +59,23 @@ function newSiteRow({ id, name, details }: SyncDiveWrite['site']): SyncSiteRecor
     updatedAt: NEVER_SERVED,
     deletedAt: null,
   };
+}
+
+/**
+ * The levels given in the version of the dive still to be accepted, which the next one replaces: it
+ * must send them too, or they would never reach the server.
+ */
+async function unsentLevels(
+  tx: LocalStoreTransaction,
+  eventId: string,
+): Promise<ReadonlyMap<string, string>> {
+  const change = (await tx.readOutbox(syncIdKey(eventId)))?.change;
+  if (change?.kind !== 'dive') return new Map();
+  return new Map(
+    change.record.buddies.flatMap(({ id, levelCode }) =>
+      levelCode === null ? [] : [[syncIdKey(id), levelCode] as const],
+    ),
+  );
 }
 
 /**
@@ -119,8 +130,12 @@ export function saveDiveLocally(
   const eventId = dive.event.id;
   return store.transaction(async (tx) => {
     const site = await tx.read('sites', dive.site.id);
+    const levels = await unsentLevels(tx, eventId);
     const buddies = await Promise.all(
-      dive.buddies.map(async (buddy) => ({ buddy, stored: await tx.read('buddies', buddy.id) })),
+      dive.buddies.map(async (buddy) => ({
+        buddy: { ...buddy, levelCode: buddy.levelCode ?? levels.get(syncIdKey(buddy.id)) ?? null },
+        stored: await tx.read('buddies', buddy.id),
+      })),
     );
     // An edit begun before the creation was sent: it builds on what the server answered since.
     const base = baseUpdatedAt === NEVER_SERVED ? await servedBaseOf(tx, eventId) : baseUpdatedAt;
@@ -160,15 +175,21 @@ export function saveDiveLocally(
   });
 }
 
-/** Removes the site and the buddies that only the removed `dive` had brought to the device. */
-async function forgetNewContacts(
+/**
+ * Undoes what the `dive` given up had done to the contacts: the site and the buddies it alone had
+ * brought to the device go; a level it gave to a buddy of the server is no longer known, so a full
+ * resync brings the server's back.
+ */
+async function undoContacts(
   tx: LocalStoreTransaction,
   { site, buddies }: SyncDiveWrite,
 ): Promise<void> {
   const unserved = new Set<string>();
-  for (const { id } of buddies) {
+  for (const { id, levelCode } of buddies) {
     const row = await tx.read('buddies', id);
-    if (row !== null && !isServed(row)) unserved.add(syncIdKey(id));
+    if (row === null) continue;
+    if (!isServed(row)) unserved.add(syncIdKey(id));
+    else if (levelCode !== null) await tx.writeSyncState(INITIAL_SYNC_STATE);
   }
   const siteRow = await tx.read('sites', site.id);
   let isSiteUnused = siteRow !== null && !isServed(siteRow);
@@ -187,18 +208,40 @@ async function forgetNewContacts(
 
 /**
  * Deletes a dive: its rows at once, and the server's with the next push. Nothing is left to send for
- * a dive the server never had (`recordDiveDelete`). A no-op when the dive is already gone.
+ * a dive never sent (`recordDiveDelete`). A no-op when the dive is already gone.
  */
 export function deleteDiveLocally(store: LocalStore, eventId: string): Promise<void> {
   return store.transaction(async (tx) => {
     if ((await tx.read('events', eventId)) === null) return;
     const entry = await tx.readOutbox(eventId);
-    const seq = await recordDiveDelete(tx, eventId, await servedBaseOf(tx, eventId));
+    await recordDiveDelete(tx, eventId, await servedBaseOf(tx, eventId));
     await tx.delete('events', eventId);
     // The version the server refused earlier goes with the dive.
     await tx.removeConflictDraft(eventId);
-    if (seq === null && entry?.change.kind === 'dive') {
-      await forgetNewContacts(tx, entry.change.record);
-    }
+    // Should the server have them after all, the next pull brings them back.
+    if (entry?.change.kind === 'dive') await undoContacts(tx, entry.change.record);
+  });
+}
+
+export type AbandonOutcome =
+  /** There was no refused version. */
+  | 'nothing'
+  /** The server's version is back in the log. */
+  | 'restored'
+  /** The device does not hold it: the refused values stay until the next sync brings it back. */
+  | 'awaiting-sync';
+
+/**
+ * The diver gives up the version of a dive the server refused: its own comes back (see
+ * `abandonLocalWrite`), without the contacts that version alone had brought. A version still to be
+ * sent is left alone.
+ */
+export function abandonDiveLocally(store: LocalStore, eventId: string): Promise<AbandonOutcome> {
+  return store.transaction(async (tx) => {
+    const entry = await tx.readOutbox(eventId);
+    if (entry === null || entry.blocked === null) return 'nothing';
+    await abandonLocalWrite(tx, eventId);
+    if (entry.change.kind === 'dive') await undoContacts(tx, entry.change.record);
+    return isRestorable(entry.serverCopy) ? 'restored' : 'awaiting-sync';
   });
 }

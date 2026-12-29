@@ -11,6 +11,7 @@ import type {
 import type { LocalStoreTransaction, OutboxEntry } from './localStore';
 import { captureServerCopy, restoreServerCopy } from './serverCopy';
 import { syncIdKey } from './syncIds';
+import { NEVER_SERVED } from './syncInstants';
 
 /**
  * The key of the outbox entry of `change`: the site's id, or the event's for a dive, in lower case
@@ -64,7 +65,7 @@ async function queue(
   if (previous !== null) {
     return tx.putOutbox({
       id: key,
-      change: changeOn(baseUpdatedAtOf(previous.change)),
+      change: changeOn(isDeletionProbe(previous) ? null : baseUpdatedAtOf(previous.change)),
       serverCopy: previous.serverCopy,
       sent: previous.sent,
       deleteAfterCreation: false,
@@ -106,11 +107,24 @@ export function recordDiveWrite(
   }));
 }
 
+/** Deletes a dive the server may hold, though it never gave the device a base for it. */
+export const deletionProbe = (id: string): SyncChange => ({
+  kind: 'dive-delete',
+  id,
+  baseUpdatedAt: NEVER_SERVED,
+});
+
+export const isDeletionProbe = ({ change }: Pick<OutboxEntry, 'change'>): boolean =>
+  change.kind === 'dive-delete' && change.baseUpdatedAt === NEVER_SERVED;
+
 /**
  * Records the local deletion of the dive of `eventId` and returns the `seq` of its entry, `null`
  * when nothing is left to send.
  * - A dive the server has accepted (a base, the entry's or the one given): a `dive-delete` on it.
- * - A creation never sent, or refused (blocked): nothing to delete there, its entry is dropped.
+ * - A creation never sent: nothing to delete there, its entry is dropped.
+ * - A creation refused (blocked): an earlier version of it may have reached the server, its answer
+ *   lost. A `dive-delete` on `NEVER_SERVED` settles it: the server has no such dive, or answers
+ *   with the one it holds, which is then deleted (see `applyPushResults`).
  * - A creation sent but not settled (it may have reached the server, its answer not back yet or
  *   lost): the entry keeps the creation, marked `deleteAfterCreation`. The push sends the creation
  *   again, and its result settles the deletion (see `applyPushResults`).
@@ -142,9 +156,12 @@ export async function recordDiveDelete(
     });
   }
   if (previous.deleteAfterCreation) return previous.seq;
-  if (!previous.sent || previous.blocked !== null) {
+  if (!previous.sent) {
     await tx.removeOutbox(id, previous.seq);
     return null;
+  }
+  if (previous.blocked !== null) {
+    return tx.putOutbox({ ...kept, change: deletionProbe(id), deleteAfterCreation: false });
   }
   return tx.putOutbox({ ...kept, change: previous.change, deleteAfterCreation: true });
 }

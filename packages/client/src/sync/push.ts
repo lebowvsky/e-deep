@@ -2,6 +2,7 @@
 // applied to the local base in one transaction.
 import type {
   ApiFieldErrors,
+  SyncChange,
   SyncInstant,
   SyncPushResponse,
   SyncPushResult,
@@ -13,10 +14,11 @@ import type {
   OutboxEntry,
   OutboxServerCopy,
 } from './localStore';
-import { nextBatch, sentKeyOf } from './outbox';
+import { deletionProbe, isDeletionProbe, nextBatch, sentKeyOf } from './outbox';
 import { applyServerRecord, UNKNOWN_SERVER_COPY } from './serverCopy';
 import { SYNC_PROTOCOL_VERSION, type SyncApi } from './syncApi';
 import { sameSyncId } from './syncIds';
+import { latestInstant } from './syncInstants';
 
 /** What a push did, batches settled before a stop included. */
 export interface PushSummary {
@@ -88,62 +90,69 @@ function currentMatches(entry: OutboxEntry, current: SyncRecord): boolean {
   return participation.deletedAt !== null || sameSyncId(participation.eventId, entry.id);
 }
 
-const latestInstant = (left: SyncInstant, right: SyncInstant): SyncInstant =>
-  left > right ? left : right;
+type Deletion = { change: SyncChange; serverCopy: OutboxServerCopy };
 
 /**
- * What the result of a creation tells of the dive the diver deleted meanwhile: the base of its
- * `dive-delete` and the server copy, or `null` when there is nothing left to delete on the server
- * (refused: it has no such dive; its dive deleted already; a reject without a dive to build on).
+ * What is left to send of the deletion `entry` stands for (a creation marked `deleteAfterCreation`,
+ * or a probe) once `result` has answered it; `null` when the server holds nothing to delete.
  */
-function deletionBaseOf(
-  result: SyncPushResult,
-): { baseUpdatedAt: SyncInstant; serverCopy: OutboxServerCopy } | null {
+function remainingDeletion(entry: OutboxEntry, result: SyncPushResult): Deletion | null {
+  const deletionOn = (baseUpdatedAt: SyncInstant): SyncChange => ({
+    kind: 'dive-delete',
+    id: entry.id,
+    baseUpdatedAt,
+  });
+  const isProbe = isDeletionProbe(entry);
   switch (result.status) {
     case 'applied':
-      // The server holds the change sent, not a pull record.
-      return { baseUpdatedAt: result.updatedAt, serverCopy: UNKNOWN_SERVER_COPY };
+      // The server holds the change sent, not a pull record. A probe applied: deleted already.
+      return isProbe
+        ? null
+        : { change: deletionOn(result.updatedAt), serverCopy: UNKNOWN_SERVER_COPY };
     case 'rejected': {
       const { current } = result;
       if (current?.kind !== 'dive' || current.event.deletedAt !== null) return null;
       return {
-        // A dive's base is the latest of both rows (D-41).
-        baseUpdatedAt: latestInstant(current.event.updatedAt, current.participation.updatedAt),
+        change: deletionOn(latestInstant(current.event.updatedAt, current.participation.updatedAt)),
         serverCopy: current,
       };
     }
     case 'invalid':
     case 'failed':
-      return null;
+      // This version is not there; one sent earlier may be, its answer lost.
+      return isProbe ? null : { change: deletionProbe(entry.id), serverCopy: entry.serverCopy };
   }
 }
 
 /**
- * Settles the creation of a dive the diver deleted while it was on its way (`entry`, marked
- * `deleteAfterCreation`), whichever version of the creation `result` answers: the entry becomes
- * the `dive-delete` of the dive the server holds, with a new `seq` (pushed by a later batch of the
- * same push), or goes when the server holds nothing to delete.
+ * Settles the deletion of a dive the server may not hold (`entry`: a creation marked
+ * `deleteAfterCreation`, whichever of its versions `result` answers, or a probe): the entry becomes
+ * the next `dive-delete` to send, with a new `seq` (pushed by a later batch of the same push), or
+ * goes when the server holds nothing to delete.
  */
-async function settleDeletedCreation(
+async function settleUncertainDeletion(
   tx: LocalStoreTransaction,
   entry: OutboxEntry,
   result: SyncPushResult,
   counts: SettleCounts,
 ): Promise<void> {
   if (result.status === 'applied') counts.applied += 1;
-  const deletion = deletionBaseOf(result);
+  const deletion = remainingDeletion(entry, result);
   if (deletion === null) {
     await tx.removeOutbox(entry.id, entry.seq);
     return;
   }
   await tx.putOutbox({
     id: entry.id,
-    change: { kind: 'dive-delete', id: entry.id, baseUpdatedAt: deletion.baseUpdatedAt },
-    serverCopy: deletion.serverCopy,
+    ...deletion,
     sent: false,
     deleteAfterCreation: false,
   });
 }
+
+/** The deletion of a dive the server no longer has (purged): it is done, nothing to block. */
+const isGoneAlready = ({ change }: OutboxEntry, result: SyncPushResult): boolean =>
+  change.kind === 'dive-delete' && result.status === 'failed' && result.code === 'not-found';
 
 /** Settles one entry with its result; `index` is its place in the batch. */
 async function settle(
@@ -155,8 +164,8 @@ async function settle(
 ): Promise<void> {
   // The entry as it is now: rewritten since it was sent, possibly.
   const stored = await tx.readOutbox(sent.id);
-  if (stored?.deleteAfterCreation === true) {
-    return settleDeletedCreation(tx, stored, result, counts);
+  if (stored !== null && (stored.deleteAfterCreation || isDeletionProbe(stored))) {
+    return settleUncertainDeletion(tx, stored, result, counts);
   }
   const latest = stored ?? sent;
 
@@ -203,6 +212,10 @@ async function settle(
     }
     case 'invalid':
     case 'failed': {
+      if (isGoneAlready(sent, result)) {
+        await tx.removeOutbox(sent.id, sent.seq);
+        return;
+      }
       const reason =
         result.status === 'invalid'
           ? { kind: 'invalid' as const, fieldErrors: recordFieldErrors(result.fieldErrors, index) }
@@ -219,7 +232,8 @@ async function settle(
  * the entry (or rebases a version rewritten since), `conflict` and `stale-restore` apply the
  * server's `current` and keep the local version as a conflict draft, `merged` moves the site's
  * local dives to its target, `invalid` and `failed` block the entry until the diver edits or
- * abandons it. The creation of a dive deleted while on its way settles its deletion instead.
+ * abandons it. The creation of a dive deleted while on its way settles its deletion instead, and a
+ * deletion the server answers `not-found` is done.
  *
  * @throws Error when the answer does not have one result per change, in their order, or when the
  * `current` of a rejected result is not the server state of the record sent: nothing of the batch

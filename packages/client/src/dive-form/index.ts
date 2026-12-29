@@ -10,7 +10,9 @@ export {
   fieldScope,
   isDirtyValues,
   isFieldEditable,
+  isMissingMember,
   isSameValue,
+  MISSING_MEMBER_NAME,
   REQUIRED_FIELDS,
   SAFETY_STOP_DEFAULTS,
   SECTION_TITLES,
@@ -36,6 +38,7 @@ export {
   BOUNDS,
   DEPENDENT_FIELDS,
   issueFields,
+  MISSING_MEMBER_MESSAGE,
   ONE_DECIMAL_MESSAGE,
   validateDiveForm,
   validateField,
@@ -52,6 +55,7 @@ export {
   toSaveDiveInput,
   type DiveFormIds,
   type DiveFormTarget,
+  type DiveFormUpdate,
 } from './convert';
 export {
   carriedValues,
@@ -62,6 +66,7 @@ export {
   newDiveValues,
   type CarriedValues,
   type DiveFormMode,
+  type EditedDive,
 } from './prefill';
 export {
   buildDiveFormSources,
@@ -100,7 +105,14 @@ export {
 export { type SaveDive, type SaveDiveInput, type SaveDiveResult } from './saveDive';
 export {
   DOMAIN_CODE_ERRORS,
+  refusedFieldErrors,
   toDiveFormFieldErrors,
   type DiveFormFieldErrors,
 } from './fieldErrorMapping';
-export { DRAFT_MAX_AGE_MS, parseDiveDraft, serializeDiveDraft, type DiveDraft } from './draft';
+export {
+  DRAFT_MAX_AGE_MS,
+  parseDiveDraft,
+  serializeDiveDraft,
+  type DiveDraft,
+  type DiveFormOrigin,
+} from './draft';

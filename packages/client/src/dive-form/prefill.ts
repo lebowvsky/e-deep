@@ -2,7 +2,7 @@
 import { formatNumberInputValue } from '../format';
 import { othersInTeam } from '../model';
 import type { DiveDetailView, LoggedDive } from '../dives';
-import { fromGasMix, type DiveFormTarget } from './convert';
+import { fromGasMix, type DiveFormUpdate } from './convert';
 import { emptyDiveFormValues, type DiveFormValues, type TeamMemberValue } from './model';
 import { exitFromDuration, splitLocalIso } from './timeLink';
 
@@ -14,6 +14,9 @@ export type DiveFormMode =
   | { kind: 'share'; shareId: string }
   | { kind: 'edit'; diveId: string };
 
+/** What the form reads of a dive: a device holds no more of it. */
+export type EditedDive = Omit<DiveDetailView, 'sharedBy' | 'createdAt'>;
+
 const SUGGESTION_WINDOW_MS = 48 * 3_600_000;
 
 const numberValue = (value: number | null): string =>
@@ -24,7 +27,7 @@ export function newDiveValues({ today }: { today: string }): DiveFormValues {
   return { ...emptyDiveFormValues(), date: today };
 }
 
-function toTeamValues(dive: DiveDetailView): TeamMemberValue[] {
+function toTeamValues(dive: Pick<DiveDetailView, 'team'>): TeamMemberValue[] {
   return othersInTeam(dive.team).map((member) => ({
     key: member.id,
     id: member.id,
@@ -62,7 +65,7 @@ export type CarriedValues = Pick<
  * Dive team, equipment and conditions of `dive`. Never the times, depth, duration, stops, notes
  * nor species, nor the end pressure (a measure of that dive): the start pressure is the fill.
  */
-export function carriedValues(dive: DiveDetailView): CarriedValues {
+export function carriedValues(dive: EditedDive): CarriedValues {
   const { conditions, equipment } = dive;
   return {
     team: toTeamValues(dive),
@@ -99,7 +102,7 @@ export function duplicateDiveValues(
 }
 
 /** Edit: every value of the dive, the exit computed from the immersion and the duration. */
-export function editDiveValues(dive: DiveDetailView): DiveFormValues {
+export function editDiveValues(dive: EditedDive): DiveFormValues {
   const { day, clock } = splitLocalIso(dive.date);
   const { equipment } = dive;
   return {
@@ -125,7 +128,7 @@ export function editDiveValues(dive: DiveDetailView): DiveFormValues {
 }
 
 /** What saving an edited dive needs from it: its id, its offset and the species counts. */
-export function editTarget(dive: DiveDetailView): DiveFormTarget {
+export function editTarget(dive: EditedDive): DiveFormUpdate {
   return {
     kind: 'update',
     diveId: dive.id,

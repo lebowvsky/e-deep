@@ -13,6 +13,7 @@ import {
   sentKeyOf,
   utf8Length,
 } from './outbox';
+import { NEVER_SERVED } from './syncInstants';
 import { createMemoryLocalStore } from '../testing/sync/memoryLocalStore';
 import {
   T1,
@@ -486,15 +487,24 @@ describe('deleting a dive whose creation is on its way', () => {
     expect(store.snapshot().outbox).toEqual([pending]);
   });
 
-  it('drops a sent creation the server refused', async () => {
+  it('asks the server about a refused creation: an earlier version may be there', async () => {
     const store = createMemoryLocalStore({
       outbox: [
         outboxEntry(1, creation, { kind: 'failed', code: 'invalid-reference' }, { sent: true }),
       ],
     });
 
-    expect(await store.transaction((tx) => recordDiveDelete(tx, 'e1', null))).toBeNull();
-    expect(store.snapshot().outbox).toEqual([]);
+    expect(await store.transaction((tx) => recordDiveDelete(tx, 'e1', null))).toBe(2);
+    expect(store.snapshot().outbox).toEqual([
+      outboxEntry(2, diveDeleteChange('e1', NEVER_SERVED), null, {
+        serverCopy: null,
+        sent: true,
+      }),
+    ]);
+
+    // Written again after all: a creation, not an edit of a version nobody has.
+    await store.transaction((tx) => recordDiveWrite(tx, diveWrite('e1', 's1'), null));
+    expect(store.snapshot().outbox[0]?.change).toEqual(creation);
   });
 
   it('turns back into a creation when the diver writes the dive again', async () => {

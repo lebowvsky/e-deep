@@ -7,7 +7,8 @@
 import type { ApiFieldErrors } from '@e-deep/shared';
 import { formatCharacterCount, formatMeasure } from '../format';
 import type { DiveFormField } from './model';
-import { BOUNDS, ONE_DECIMAL_MESSAGE } from './validation';
+import type { OutboxBlockReason } from '../sync';
+import { BOUNDS, MISSING_MEMBER_MESSAGE, ONE_DECIMAL_MESSAGE } from './validation';
 
 export type DiveFormFieldErrors = Partial<Record<DiveFormField, string>>;
 
@@ -215,3 +216,30 @@ export const DOMAIN_CODE_ERRORS: Readonly<Record<string, DiveFormFieldErrors>> =
   'duplicate-observation': { species: messageOf(SPECIES, ['duplicate']) },
   'too-many-observations': { species: messageOf(SPECIES, ['too-many']) },
 };
+
+/** `invalid-reference` names no record: the site or a member of the team is unknown to the server. */
+const UNKNOWN_SITE =
+  'Ce site n’est peut-être plus dans ton carnet : choisis-en un autre ou crée-le.';
+const UNKNOWN_MEMBER =
+  'Un membre de la palanquée n’existe peut-être plus : retire-le ou choisis-en un autre.';
+
+/**
+ * What the diver can fix in a dive the sync refused (`OutboxEntry.blocked`), or `null` when nothing
+ * they enter would change the answer. `team`: whether the dive names other divers, and whether the
+ * device no longer has one of them, who is then the one refused.
+ */
+export function refusedFieldErrors(
+  reason: OutboxBlockReason,
+  team: 'alone' | 'known' | 'missing',
+): DiveFormFieldErrors | null {
+  switch (reason.kind) {
+    case 'invalid':
+      return toDiveFormFieldErrors(reason.fieldErrors);
+    case 'failed':
+      if (reason.code !== 'invalid-reference') return DOMAIN_CODE_ERRORS[reason.code] ?? null;
+      if (team === 'missing') return { team: MISSING_MEMBER_MESSAGE };
+      return { site: UNKNOWN_SITE, ...(team === 'known' ? { team: UNKNOWN_MEMBER } : {}) };
+    case 'too-large':
+      return null;
+  }
+}

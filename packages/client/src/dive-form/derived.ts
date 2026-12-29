@@ -21,6 +21,8 @@ import { ENTRY_TYPE_LABELS, SEA_STATE_LABELS } from '../model';
 import { toGasMix } from './convert';
 import {
   FIELD_LABELS,
+  isMissingMember,
+  MISSING_MEMBER_NAME,
   type DiveFormField,
   type DiveFormSection,
   type DiveFormValues,
@@ -160,7 +162,9 @@ function runDetails(values: DiveFormValues): string {
 
 function teamSummary(values: DiveFormValues): string {
   if (values.team.length === 0) return '';
-  const names = values.team.map((member) => `${member.firstName} ${member.lastName}`.trim());
+  const names = values.team.map((member) =>
+    isMissingMember(member) ? MISSING_MEMBER_NAME : `${member.firstName} ${member.lastName}`.trim(),
+  );
   return ['Toi', ...names].join(', ');
 }
 
