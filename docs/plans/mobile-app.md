@@ -477,7 +477,7 @@ Règles communes à toutes les phases :
   repart avec la saisie suivante ; l'abandonner demande une resynchronisation complète. Supprimer une création bloquée déjà envoyée demande au serveur s'il l'a
   (`dive-delete` sur `NEVER_SERVED`) : `not-found` = rien à supprimer, sinon le conflit donne la version à supprimer.
 - **À faire, relevé par la revue du lot 2** : M3,
-  annoncer ce qu'une resynchronisation complète a abandonné (lot 3) ; relancer l'envoi à la fin d'un 429 : livré au M3, lot 1.
+  annoncer ce qu'une resynchronisation complète a abandonné : livré au M3, lot 3 ; relancer l'envoi à la fin d'un 429 : livré au M3, lot 1.
 - **Reporté du durcissement de la session (2026-12-22)**, livré au lot 1 (« aujourd'hui » : avant ce lot) : un 401 masque les données au lieu de les purger (plan fondations §2.5 ; aujourd'hui,
   le 401 purge tout) ; un échec passager pendant la reconnexion du même plongeur ne purge pas ; un
   fichier de base dont la clé et l'id du
@@ -522,6 +522,17 @@ Règles communes à toutes les phases :
   depuis redonne un conflit, jamais un écrasement. Un contact ou un site supprimé ailleurs et nommé par ma version
   est restauré par le serveur, comme pour toute plongée enregistrée (D-12 b). Un pull en cours n'écrase plus une
   demande de resynchronisation complète. Reste au lot 3 : la plongée supprimée ailleurs.
+- **Lot 3, choix** : une modification abandonnée par une resynchronisation complète devient un brouillon de
+  conflit `purged`, écrit dans la même transaction (aucune migration) ; une suppression abandonnée n'annonce rien,
+  son but est atteint. `logbook.readLostChanges()` lit les modifications perdues avec leur plongée,
+  `dismissLostChange` (« J'ai compris ») les retire. Elles ne comptent plus comme bloquées dans la ligne d'état,
+  mais comptent dans `countUnsynced` jusqu'à leur lecture : se déconnecter effacerait un avis jamais lu. L'écran 64
+  prend la place du Carnet, sans fenêtre, une fois par lancement ; jamais par-dessus un formulaire ou une sheet.
+  Après plusieurs 429 de suite, l'attente minimale double (1 s à 64 s).
+- **M3 terminé avec le lot 3.** Les cas limites d'authentification étaient livrés avant lui (M1 lot 2, M2 lot 1) et
+  testés : 401 en cours de cycle, 403, mot de passe changé sur le web, autre plongeur. Revue sécurité du M3 : aucun
+  constat critique, élevé ni moyen. Restent : le lien vers les stores (64), l'avis « Site fusionné » (M4), le
+  re-consentement dans l'app (M5).
 
 ### M4 : carte et sites
 

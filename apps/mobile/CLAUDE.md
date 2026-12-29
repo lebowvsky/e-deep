@@ -199,14 +199,14 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   relancé une fois si l'app est revenue au premier plan pendant un cycle coupé par le réseau. Ne
   rejette jamais : l'échec est `issue` (`unreachable`, `finish-on-web`, `client-outdated`,
   `throttled`, `failed`). Après un 429, les cycles automatiques attendent `Retry-After`
-  (60 s à défaut, 1 s au moins), puis `SyncProvider` en relance un à la fin de l'attente.
+  (60 s à défaut, 1 s au moins, doublé à chaque 429 de suite jusqu'à 64 s), puis `SyncProvider` en relance un à la fin de l'attente.
 - Cycle `'write'` (après une écriture locale) : pendant un cycle, il en demande un autre à la suite (son push
   a pu passer) ; après un 429, il attend comme un cycle automatique.
 - `hasLog` : `false` = carnet jamais téléchargé en entier, **ne pas l'afficher** (écran 15) ;
   `undefined` = pas encore lu. Gardé à part (`localStore/downloadMark.ts`) : `lastPulledAt`
   repasse à `null` pendant une resynchronisation complète, qui ne doit pas masquer le carnet. `receivedDives` : plongées reçues pendant le cycle.
 - `syncStatus.ts` : l'état de la sync en mots (ligne du carnet) ; « À jour » jamais après un échec, ni
-  avec des modifications à envoyer ou bloquées (`logbook.countChanges()`, conflits compris).
+  avec des modifications à envoyer ou bloquées (`logbook.countChanges()`, conflits compris, avis exclus).
   `useRequestedSync` : la sync demandée par le plongeur, et ses annonces (début et succès seulement
   si elle a été demandée, échec toujours).
 - Détail de la sync (écran 61) : `features/dives/components/SyncDetailsSheet.tsx`, ouvert par la ligne d'état ;
@@ -216,6 +216,11 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   `ConflictSheet` depuis la fiche) ; `logbook.readConflict()` lit ma version, `conflictText.ts` compare **tous** les
   champs de la saisie : un champ ajouté au formulaire s'y ajoute, avec son cas dans `conflictText.test.ts`.
   `useConflictChoice` passe les versions vues (`SeenVersions`) : si elles ont changé, rien n'est écrit.
+- Avis (écran 63) : `LostChangeNotices.tsx`, `lostChangeText.ts`, `logbook.readLostChanges()` : brouillons de conflit
+  dont la plongée n'est plus dans le carnet (supprimée ailleurs, ou `purged`), gardés jusqu'à `dismissLostChange`.
+  Ils comptent dans `countUnsynced`, pas dans `countChanges()`.
+- App trop ancienne (écran 64) : `useUpdateNotice` et `UpdateRequired.tsx`, à la place du Carnet, une fois par
+  lancement ; jamais une `Modal`.
 
 ## Navigation et écrans
 

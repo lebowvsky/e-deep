@@ -29,6 +29,7 @@ const SYMBOLS = {
   site: { ios: 'mappin', android: 'location_on' },
   date: { ios: 'calendar', android: 'calendar_today' },
   link: { ios: 'link', android: 'link' },
+  update: { ios: 'square.and.arrow.down', android: 'download' },
   server: { ios: 'globe', android: 'public' },
   device: { ios: 'iphone', android: 'smartphone' },
   error: { ios: 'exclamationmark.circle', android: 'error' },

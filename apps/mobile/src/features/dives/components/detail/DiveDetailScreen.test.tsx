@@ -67,6 +67,7 @@ const session: Session = {
     readSites: jest.fn(),
     readLevels: () => Promise.resolve([]),
     readUnlistedChanges: jest.fn(),
+    readLostChanges: jest.fn(),
     readConflict,
   },
   drafts,

@@ -16,7 +16,7 @@ import { Sheet, SheetCloseButton, SheetHeader } from '@/shared/ui/Sheet';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
 import { useAbandonChange } from '../hooks/useAbandonChange';
-import { useUnlistedChanges } from '../hooks/useLogbook';
+import { useLostChanges, useUnlistedChanges } from '../hooks/useLogbook';
 import { syncDetailsOf, type BlockedItem, type SyncItem } from '../syncDetails';
 import type { LogbookDive } from '../toLoggedDive';
 import { ConflictChoice } from './ConflictChoice';
@@ -36,6 +36,8 @@ interface SyncDetailsSheetProps {
 export function SyncDetailsSheet({ session, sync, dives, onSync, onClose }: SyncDetailsSheetProps) {
   const router = useRouter();
   const { data: unlisted, isError } = useUnlistedChanges(session);
+  // Told on the log itself: only their failure is said here.
+  const { isError: isLostError } = useLostChanges(session);
   const abandon = useAbandonChange(session);
   const { blocked, waiting } = syncDetailsOf(dives, unlisted ?? NO_CHANGES);
 
@@ -84,7 +86,7 @@ export function SyncDetailsSheet({ session, sync, dives, onSync, onClose }: Sync
       </SheetHeader>
       <ScrollView style={styles.body} contentContainerStyle={styles.content}>
         <LastSync sync={sync} />
-        {isError ? (
+        {isError || isLostError ? (
           <Text style={styles.info}>Certaines modifications n’ont pas pu être lues.</Text>
         ) : null}
         {blocked.length > 0 ? (
@@ -178,7 +180,7 @@ const ACTIONS = {
 function BlockedCard({ item, onAct }: { item: BlockedItem; onAct: () => void }) {
   const { icon, tone, action, title, spokenTitle, spokenDive, detail } = item;
   return (
-    <View style={[styles.card, action === null && styles.cardWithoutAction]}>
+    <View style={styles.card}>
       <Icon
         name={icon}
         size={theme.iconSize.xl}
@@ -189,13 +191,11 @@ function BlockedCard({ item, onAct }: { item: BlockedItem; onAct: () => void }) 
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.reason}>{detail}</Text>
         </View>
-        {action === null ? null : (
-          <InlineLink
-            label={ACTIONS[action].label}
-            spoken={ACTIONS[action].spoken(spokenDive)}
-            onPress={onAct}
-          />
-        )}
+        <InlineLink
+          label={ACTIONS[action].label}
+          spoken={ACTIONS[action].spoken(spokenDive)}
+          onPress={onAct}
+        />
       </View>
     </View>
   );
@@ -254,7 +254,6 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.lg,
     backgroundColor: theme.color.surface1,
   },
-  cardWithoutAction: { paddingBottom: theme.space[3] },
   texts: { flex: 1 },
   blocked: { gap: theme.space[1] },
   title: {

@@ -4,6 +4,7 @@
 export { applyPage, type AppliedPageCounts, type ApplyPageOptions } from './applyPage';
 export { INITIAL_SYNC_STATE, retainedStateAfter, type SyncState } from './cursor';
 export {
+  dismissLostChange,
   keepServerVersion,
   reapplyConflictDraft,
   type ConflictLevels,

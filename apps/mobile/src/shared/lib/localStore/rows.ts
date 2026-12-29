@@ -1,6 +1,13 @@
 // The JSON columns of the local base, checked when read: a row written by an older version of the
 // app must fail here rather than further in a screen.
-import { isNumber, isRecord, isString } from '@e-deep/client/guards';
+import {
+  isArrayOf,
+  isDateString,
+  isNullable,
+  isNumber,
+  isRecord,
+  isString,
+} from '@e-deep/client/guards';
 import {
   isLiveOr,
   isSyncBuddyRecord,
@@ -17,7 +24,7 @@ import {
   type SyncRecordByTable,
   type SyncTable,
 } from '@e-deep/client/sync';
-import type { SyncChange } from '@e-deep/shared';
+import type { SyncChange, SyncDiveBuddy, SyncDiveWrite } from '@e-deep/shared';
 
 /** A local row does not read as expected. The message names its column only: rows are health data. */
 export class MalformedLocalRowError extends Error {
@@ -75,12 +82,31 @@ export function nullableJsonOf<T>(row: unknown, column: string, guard: Guard<T>)
 }
 
 // The outbox and the drafts are only ever written by this app from typed values: what tells their
-// variants apart is checked, not every field of a dive the diver may have entered wrong.
+// variants apart and what the screens name a dive with are checked, not every field.
+
+const isStoredBuddy = (value: unknown): value is SyncDiveBuddy =>
+  isRecord(value) &&
+  isString(value.id) &&
+  isString(value.firstName) &&
+  isString(value.lastName) &&
+  isNullable(isString)(value.levelCode);
+
+const isStoredDive = (value: unknown): value is SyncDiveWrite =>
+  isRecord(value) &&
+  isRecord(value.event) &&
+  isDateString(value.event.startedAt) &&
+  isRecord(value.site) &&
+  isString(value.site.id) &&
+  isString(value.site.name) &&
+  isRecord(value.participation) &&
+  isArrayOf(isRecord)(value.observations) &&
+  isArrayOf(isStoredBuddy)(value.buddies);
 
 export function isStoredChange(value: unknown): value is SyncChange {
   if (!isRecord(value)) return false;
   if (value.kind === 'dive-delete') return isString(value.id) && isString(value.baseUpdatedAt);
-  return (value.kind === 'site' || value.kind === 'dive') && isRecord(value.record);
+  if (value.kind === 'dive') return isStoredDive(value.record);
+  return value.kind === 'site' && isRecord(value.record);
 }
 
 export function isStoredBlockReason(value: unknown): value is OutboxBlockReason {
@@ -118,7 +144,9 @@ function isStoredDraft(value: unknown): value is StoredDraft {
     isRecord(value) &&
     isString(value.id) &&
     isStoredChange(value.change) &&
-    (value.reason === 'conflict' || value.reason === 'stale-restore') &&
+    (value.reason === 'conflict' ||
+      value.reason === 'stale-restore' ||
+      value.reason === 'purged') &&
     (value.current === null || isSyncRecord(value.current)) &&
     (value.writtenAt === undefined || value.writtenAt === null || isNumber(value.writtenAt))
   );

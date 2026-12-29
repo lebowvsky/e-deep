@@ -154,6 +154,15 @@ async function settleUncertainDeletion(
 const isGoneAlready = ({ change }: OutboxEntry, result: SyncPushResult): boolean =>
   change.kind === 'dive-delete' && result.status === 'failed' && result.code === 'not-found';
 
+/**
+ * A dive the server had purged is there again, created by a later write: what was lost with it is no
+ * longer to tell, and must not pass for a conflict with the version just taken.
+ */
+async function forgetPurgedDraft(tx: LocalStoreTransaction, id: string): Promise<void> {
+  const draft = (await tx.listConflictDrafts()).find((known) => sameSyncId(known.id, id));
+  if (draft?.reason === 'purged') await tx.removeConflictDraft(id);
+}
+
 /** Settles one entry with its result; `index` is its place in the batch. */
 async function settle(
   tx: LocalStoreTransaction,
@@ -183,6 +192,7 @@ async function settle(
         await tx.updateOutboxBase(sent.id, result.updatedAt);
         await tx.updateOutboxServerCopy(sent.id, UNKNOWN_SERVER_COPY);
       }
+      await forgetPurgedDraft(tx, sent.id);
       counts.applied += 1;
       return;
     }

@@ -17,7 +17,12 @@ import {
   T2,
   T3,
 } from '../testing/sync/syncFixtures';
-import { keepServerVersion, reapplyConflictDraft, type ConflictLevels } from './conflicts';
+import {
+  dismissLostChange,
+  keepServerVersion,
+  reapplyConflictDraft,
+  type ConflictLevels,
+} from './conflicts';
 import { INITIAL_SYNC_STATE } from './cursor';
 import type { ConflictDraft } from './localStore';
 import { pullAll } from './pull';
@@ -187,5 +192,80 @@ describe('keepServerVersion', () => {
     });
     await expect(keepServerVersion(store, 'e1', SEEN)).resolves.toBe('gone');
     expect(store.snapshot().conflictDrafts.size).toBe(1);
+  });
+});
+
+describe('dismissLostChange', () => {
+  const lost = (change: SyncChange): ConflictDraft => ({
+    ...draftOf(change, null),
+    reason: 'purged',
+    writtenAt: 1000,
+  });
+
+  it('drops the change the diver was told about, and the contacts it alone had brought', async () => {
+    const store = createMemoryLocalStore({
+      tables: {
+        sites: [syncSite('s1')],
+        buddies: [syncBuddy('b-new', { updatedAt: NEVER_SERVED })],
+      },
+      syncState: SYNCED,
+      conflictDrafts: [lost(mine({ buddies: [{ ...syncDiveBuddy('b-new'), isNew: true }] }))],
+    });
+
+    await expect(dismissLostChange(store, 'E1', 1000)).resolves.toBe('settled');
+
+    const { tables, conflictDrafts, syncState } = store.snapshot();
+    expect([tables.buddies.size, tables.sites.size, conflictDrafts.size]).toEqual([0, 1, 0]);
+    expect(syncState).toEqual(SYNCED);
+  });
+
+  it('asks for the level of a buddy again, unless the full resync has just brought it', async () => {
+    const change = mine({ buddies: [{ ...syncDiveBuddy('b1'), levelCode: 'N3' }] });
+    const stateAfter = async (reason: ConflictDraft['reason']) => {
+      const store = createMemoryLocalStore({
+        tables: { buddies: [syncBuddy('b1')] },
+        syncState: SYNCED,
+        conflictDrafts: [{ ...lost(change), reason }],
+      });
+      await dismissLostChange(store, 'e1', 1000);
+      return store.snapshot().syncState;
+    };
+    await expect(stateAfter('stale-restore')).resolves.toEqual(INITIAL_SYNC_STATE);
+    await expect(stateAfter('purged')).resolves.toEqual(SYNCED);
+  });
+
+  it('has nothing left to tell once a later write has created the dive again', async () => {
+    const draftsAfter = async (reason: ConflictDraft['reason']) => {
+      const store = createMemoryLocalStore({
+        tables: { events: [event], participations: [participation] },
+        syncState: SYNCED,
+        outbox: [outboxEntry(1, mine())],
+        conflictDrafts: [{ ...lost(mine()), reason }],
+      });
+      const { api } = scriptedSyncApi({
+        pushes: [syncPushAnswer([{ status: 'applied', id: 'e1', updatedAt: T3 }])],
+      });
+      await pushOutbox({ api, store, lastPulledAt: T1 });
+      return store.snapshot().conflictDrafts.size;
+    };
+    await expect(draftsAfter('purged')).resolves.toBe(0);
+    // A real conflict stays until the diver chooses.
+    await expect(draftsAfter('conflict')).resolves.toBe(1);
+  });
+
+  it('leaves another change, one written again, and a dive back in the log', async () => {
+    const conflictDrafts = [lost(mine())];
+    const stores = [
+      createMemoryLocalStore({ conflictDrafts: [{ ...lost(mine()), writtenAt: 2000 }] }),
+      createMemoryLocalStore({ conflictDrafts, outbox: [outboxEntry(1, mine())] }),
+      createMemoryLocalStore({
+        conflictDrafts,
+        tables: { events: [event], participations: [participation] },
+      }),
+    ];
+    for (const store of stores) {
+      await expect(dismissLostChange(store, 'e1', 1000)).resolves.toBe('gone');
+      expect(store.snapshot().conflictDrafts.size).toBe(1);
+    }
   });
 });

@@ -25,7 +25,7 @@ export interface SyncItem {
 export interface BlockedItem extends SyncItem {
   icon: IconName;
   tone: 'warning' | 'danger';
-  action: SyncItemAction | null;
+  action: SyncItemAction;
 }
 
 export interface SyncDetails {
@@ -85,23 +85,12 @@ function blockedDive(dive: LogbookDive): Pick<BlockedItem, 'detail' | 'icon' | '
       };
 }
 
-function blockedUnlisted({
-  state,
-}: UnlistedChange): Pick<BlockedItem, 'detail' | 'icon' | 'tone' | 'action'> {
-  return state === 'refused'
-    ? {
-        detail: 'Suppression refusée par le serveur. L’abandonner remet la version du serveur.',
-        icon: 'syncFailed',
-        tone: 'danger',
-        action: 'abandon',
-      }
-    : {
-        detail: 'Supprimée ailleurs. Ta modification n’a pas été appliquée.',
-        icon: 'warning',
-        tone: 'warning',
-        action: null,
-      };
-}
+const REFUSED_DELETION = {
+  detail: 'Suppression refusée par le serveur. L’abandonner remet la version du serveur.',
+  icon: 'syncFailed',
+  tone: 'danger',
+  action: 'abandon',
+} as const;
 
 /** `dives`: the whole log, the latest first; `unlisted`: the changes it does not show. */
 export function syncDetailsOf(
@@ -115,11 +104,11 @@ export function syncDetailsOf(
         .filter(isBlocked)
         .map((dive) => ({ id: dive.id, ...namesOf(dive), ...blockedDive(dive) })),
       ...unlisted
-        .filter(({ state }) => state !== 'waiting')
+        .filter(({ state }) => state === 'refused')
         .map((change) => ({
           id: change.id,
           ...unlistedNamesOf(change),
-          ...blockedUnlisted(change),
+          ...REFUSED_DELETION,
         })),
     ],
     waiting: [

@@ -80,6 +80,8 @@ async function readLogState({
 const DEFAULT_RETRY_AFTER_S = 60;
 /** The shortest one: a cycle follows by itself, which must never loop on « 0 ». */
 const MIN_RETRY_AFTER_S = 1;
+/** Up to about a minute between two automatic cycles. */
+const MAX_THROTTLE_DOUBLINGS = 6;
 
 function issueOf(error: unknown): SyncIssue {
   if (!(error instanceof ApiError)) return 'failed';
@@ -97,6 +99,7 @@ export function createSyncController(now: () => number = Date.now): SyncControll
   // Written during a cycle, whose push may have passed: another one follows.
   let writtenMeanwhile = false;
   let throttledUntil = 0;
+  let throttlesInARow = 0;
 
   const publish = (change: Partial<SyncSnapshot>) => {
     snapshot = { ...snapshot, ...change };
@@ -104,7 +107,10 @@ export function createSyncController(now: () => number = Date.now): SyncControll
   };
 
   const throttle = (retryAfterS = DEFAULT_RETRY_AFTER_S): SyncIssue => {
-    throttledUntil = now() + Math.max(retryAfterS, MIN_RETRY_AFTER_S) * 1000;
+    // A server that goes on refusing is asked less and less often, whatever it says.
+    const leastS = MIN_RETRY_AFTER_S * 2 ** Math.min(throttlesInARow, MAX_THROTTLE_DOUBLINGS);
+    throttlesInARow += 1;
+    throttledUntil = now() + Math.max(retryAfterS, leastS) * 1000;
     return 'throttled';
   };
 
@@ -165,6 +171,7 @@ export function createSyncController(now: () => number = Date.now): SyncControll
       logState = await readLogState(session).catch(() => ({}));
       // Nothing is awaited between this test and the end of the cycle: no write is missed.
     } while (writtenMeanwhile && issue === null);
+    if (issue !== 'throttled') throttlesInARow = 0;
     running = null;
     publish({ isRunning: false, issue, ...logState });
   };

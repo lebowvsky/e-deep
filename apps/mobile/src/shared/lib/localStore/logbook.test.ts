@@ -1,6 +1,7 @@
 import { MISSING_MEMBER_MESSAGE } from '@e-deep/client/dive-form';
 import {
   deleteDiveLocally,
+  type ConflictReason,
   type LocalStore,
   type OutboxBlockReason,
   type OutboxServerCopy,
@@ -21,6 +22,7 @@ import type { SyncChange } from '@e-deep/shared';
 
 import { migrateDatabase } from '../db/migrations';
 import { createLogbook } from './logbook';
+import { MalformedLocalRowError } from './rows';
 import { createSqliteLocalStore } from './sqliteLocalStore';
 import { openNodeConnection } from './testing/nodeConnection';
 
@@ -303,18 +305,66 @@ describe('createLogbook', () => {
       { id: 'unknown', state: 'waiting', isDeletion: true, startedAt: null, siteName: null },
       { id: 'deleted', state: 'waiting', isDeletion: true, ...named },
       { id: 'refused', state: 'refused', isDeletion: true, ...named },
-      {
-        id: 'elsewhere',
-        state: 'deleted-elsewhere',
-        isDeletion: false,
-        ...named,
-        startedAt: syncEvent('any', 'site').startedAt,
-      },
     ]);
-    // With the dives of the log, exactly what the state line counts.
+    await expect(logbook.readLostChanges()).resolves.toMatchObject([{ id: 'elsewhere' }]);
+    // With the dives of the log, exactly what the state line counts: a lost change is not blocked.
     const { waiting, blocked } = await logbook.countChanges();
     const listed = (await logbook.read()).filter(({ unsent }) => unsent !== null);
     expect(waiting + blocked).toBe(changes.length + listed.length);
+  });
+
+  it('tells the changes lost with their dives, until read, a later write or their return', async () => {
+    const draft = (id: string, reason: ConflictReason, change: SyncChange) => ({
+      id,
+      change,
+      reason,
+      current: null,
+      writtenAt: 1000,
+    });
+    const { startedAt } = syncEvent('any', 'site');
+    const event = syncEvent('deletion', 'site');
+    await store.transaction(async (tx) => {
+      await tx.upsert('sites', syncSite('site'));
+      await tx.putConflictDraft(draft('PURGED', 'purged', diveChange('purged', 'site', T1)));
+      await tx.putConflictDraft(draft('edit', 'stale-restore', diveChange('edit', 'site-2', T1)));
+      await tx.putConflictDraft({
+        ...draft('deletion', 'conflict', diveDeleteChange('deletion', T1)),
+        current: { kind: 'dive', event, participation: syncParticipation('p', 'deletion') },
+      });
+      await tx.putConflictDraft(draft('again', 'conflict', diveChange('again', 'site', T1)));
+      await tx.putOutbox({
+        id: 'again',
+        change: diveChange('again', 'site', T1),
+        serverCopy: null,
+        sent: false,
+        deleteAfterCreation: false,
+      });
+      await tx.putConflictDraft(draft('listed', 'conflict', diveChange('listed', 'site', T1)));
+    });
+    await addDive('LISTED', startedAt);
+    const lost = { startedAt, writtenAt: 1000, reason: 'deleted-elsewhere', isDeletion: false };
+
+    await expect(createLogbook(connection).readLostChanges()).resolves.toEqual([
+      { ...lost, id: 'deletion', isDeletion: true, siteName: 'Site site' },
+      // The site is gone too: named as it was sent.
+      { ...lost, id: 'edit', siteName: 'Site site-2' },
+      { ...lost, id: 'purged', reason: 'purged', siteName: 'Site site' },
+    ]);
+    // The one of the log, and the write to send.
+    await expect(createLogbook(connection).countChanges()).resolves.toEqual({
+      waiting: 1,
+      blocked: 1,
+    });
+  });
+
+  it('refuses a stored draft it could not name', async () => {
+    await connection.execAsync(
+      `INSERT INTO conflict_drafts (id_key, draft) VALUES ('odd',
+        '{"id":"odd","change":{"kind":"dive","record":{}},"reason":"purged","current":null}')`,
+    );
+    await expect(createLogbook(connection).readLostChanges()).rejects.toThrow(
+      MalformedLocalRowError,
+    );
   });
 
   describe('the version of this device of a dive changed elsewhere', () => {

@@ -7,8 +7,9 @@ import { useSync, type Sync } from '@/features/sync/SyncProvider';
 import { meResponse } from '@/features/auth/testing/sessionFixtures';
 
 import { ConnectionClosingError } from '@/shared/lib/db/transaction';
+import type { LocalChanges } from '@/shared/lib/localStore/logbook';
 
-import { SYNC_INCOMPLETE } from '../hooks/useSettingsSignOut';
+import { LOST_CHANGE_UNREAD, SYNC_INCOMPLETE } from '../hooks/useSettingsSignOut';
 import { SettingsScreen } from './SettingsScreen';
 
 jest.mock('@/features/auth/session/SessionProvider', () => ({ useSession: jest.fn() }));
@@ -16,6 +17,7 @@ jest.mock('@/features/sync/SyncProvider', () => ({ useSync: jest.fn() }));
 
 const signOut = jest.fn(() => Promise.resolve());
 const countUnsynced = jest.fn<Promise<number>, []>();
+const countChanges = jest.fn<Promise<LocalChanges>, []>();
 const refresh = jest.fn(() => Promise.resolve());
 let alert: jest.SpiedFunction<typeof Alert.alert>;
 
@@ -26,10 +28,11 @@ const SESSION: Session = {
   localWrites: createMemoryLocalStore(),
   logbook: {
     read: jest.fn(),
-    countChanges: jest.fn(),
+    countChanges,
     readSites: jest.fn(),
     readLevels: jest.fn(),
     readUnlistedChanges: jest.fn(),
+    readLostChanges: jest.fn(),
     readConflict: jest.fn(),
   },
   drafts: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
@@ -59,6 +62,7 @@ beforeEach(() => {
   jest.mocked(useSession).mockReturnValue(SESSION);
   jest.mocked(useSync).mockReturnValue(syncWith(null));
   countUnsynced.mockResolvedValue(0);
+  countChanges.mockResolvedValue({ waiting: 3, blocked: 0 });
 });
 
 /** Presses « Se déconnecter »; the message and the buttons of the system alert it opens. */
@@ -148,6 +152,16 @@ describe('with changes not synced', () => {
     await press('Synchroniser d’abord');
 
     expect(screen.getByRole('alert')).toHaveTextContent(SYNC_INCOMPLETE);
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('sends to the notice of a lost change, the only thing left', async () => {
+    countChanges.mockResolvedValue({ waiting: 0, blocked: 0 });
+    const { press } = await askSignOut();
+
+    await press('Synchroniser d’abord');
+
+    expect(screen.getByRole('alert')).toHaveTextContent(LOST_CHANGE_UNREAD);
     expect(signOut).not.toHaveBeenCalled();
   });
 

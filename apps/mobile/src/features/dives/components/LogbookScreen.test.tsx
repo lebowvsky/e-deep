@@ -1,4 +1,13 @@
-import { syncBuddy, syncEvent, syncParticipation, syncSite } from '@e-deep/client/testing';
+import {
+  createMemoryLocalStore,
+  diveChange,
+  syncBuddy,
+  syncEvent,
+  syncParticipation,
+  syncSite,
+  T1,
+  type MemoryLocalStore,
+} from '@e-deep/client/testing';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, userEvent, within } from '@testing-library/react-native';
 import { Stack, useIsFocused } from 'expo-router';
@@ -12,6 +21,7 @@ import type {
   LocalChanges,
   LocalConflict,
   LocalDive,
+  LostChange,
   UnlistedChange,
 } from '@/shared/lib/localStore/logbook';
 import { MalformedLocalRowError } from '@/shared/lib/localStore/rows';
@@ -41,8 +51,14 @@ jest.mock('@/features/sync/SyncProvider', () => ({ useSync: jest.fn() }));
 const read = jest.fn<Promise<LocalDive[]>, []>();
 const countChanges = jest.fn<Promise<LocalChanges>, []>();
 const readUnlistedChanges = jest.fn<Promise<UnlistedChange[]>, []>();
+const readLostChanges = jest.fn<Promise<LostChange[]>, []>();
+/** What the diver writes on. */
+let device: MemoryLocalStore;
 const readConflict = jest.fn<Promise<LocalConflict | null>, [string]>();
 const refresh = jest.fn<Promise<void>, []>();
+let announceQueued: jest.SpiedFunction<
+  typeof AccessibilityInfo.announceForAccessibilityWithOptions
+>;
 let announce: jest.SpiedFunction<typeof AccessibilityInfo.announceForAccessibility>;
 
 const UP_TO_DATE: Sync = {
@@ -59,13 +75,14 @@ const session: Session = {
   status: 'signed-in',
   me: meResponse(),
   store: { transaction: jest.fn() },
-  localWrites: { transaction: jest.fn() },
+  localWrites: { transaction: (work) => device.transaction(work) },
   logbook: {
     read,
     countChanges,
     readSites: jest.fn(),
     readLevels: jest.fn(),
     readUnlistedChanges,
+    readLostChanges,
     readConflict,
   },
   drafts: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
@@ -147,6 +164,10 @@ function withSync(change: Partial<Sync>): void {
 beforeEach(() => {
   jest.clearAllMocks();
   queryClient.clear();
+  jest.mocked(useIsFocused).mockReturnValue(true);
+  announceQueued = jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+    .mockImplementation(() => undefined);
   announce = jest
     .spyOn(AccessibilityInfo, 'announceForAccessibility')
     .mockImplementation(() => undefined);
@@ -154,6 +175,8 @@ beforeEach(() => {
   withSync({});
   read.mockResolvedValue(DIVES);
   readUnlistedChanges.mockResolvedValue([]);
+  readLostChanges.mockResolvedValue([]);
+  device = createMemoryLocalStore();
   countChanges.mockResolvedValue({ waiting: 0, blocked: 0 });
   refresh.mockResolvedValue(undefined);
 });
@@ -534,6 +557,7 @@ it('keeps nothing of another diver in the same cache entry', async () => {
   ).toEqual([
     ['local', 'logbook', DIVER_ID],
     ['local', 'changes', DIVER_ID],
+    ['local', 'lost-changes', DIVER_ID],
   ]);
 });
 
@@ -591,7 +615,7 @@ describe('the details of the sync (screen 61)', () => {
     const unlisted = { startedAt: '2026-02-01T10:00:00+01:00', siteName: 'Les Moines' };
     readUnlistedChanges.mockResolvedValue([
       { ...unlisted, id: 'gone', state: 'waiting', isDeletion: true },
-      { ...unlisted, id: 'elsewhere', state: 'deleted-elsewhere', isDeletion: false },
+      { ...unlisted, id: 'kept', state: 'refused', isDeletion: true },
     ]);
     countChanges.mockResolvedValue({ waiting: 2, blocked: 3 });
     withSync({ lastPulledAt: new Date(Date.now() - 12 * 60_000).toISOString() });
@@ -605,7 +629,7 @@ describe('the details of the sync (screen 61)', () => {
       'Plongée du dimanche 1 février 2026, Les Moines, suppression',
       /^Plongée 1, Épave du Donator, À corriger\. Un membre/,
       /^Plongée 2, La Bibliothèque, Refusée par le serveur\./,
-      /^Plongée du dimanche 1 février 2026, Les Moines, Supprimée ailleurs\./,
+      /^Plongée du dimanche 1 février 2026, Les Moines, Suppression refusée par le serveur\./,
     ]) {
       expect(screen.getByLabelText(name)).toBeOnTheScreen();
     }
@@ -679,6 +703,7 @@ describe('the details of the sync (screen 61)', () => {
   it('says why it cannot sync, and offers it only when it may work', async () => {
     withSync({ issue: 'client-outdated' });
     await render(page());
+    await userEvent.setup().press(await screen.findByRole('button', { name: 'J’ai compris' }));
     await userEvent.setup().press(
       await screen.findByRole('button', {
         name: 'Échec de la synchronisation, voir le détail',
@@ -701,5 +726,103 @@ describe('the details of the sync (screen 61)', () => {
     expect(
       screen.getByLabelText('Plongée 3, Pointe de la Revellata, modification'),
     ).toBeOnTheScreen();
+  });
+});
+
+describe('a change lost with its dive (screen 63)', () => {
+  const LOST: LostChange = {
+    id: 'gone',
+    reason: 'deleted-elsewhere',
+    isDeletion: false,
+    startedAt: '2025-10-12T10:00:00+02:00',
+    siteName: 'Épave du Rubis',
+    writtenAt: 1000,
+  };
+
+  it('is told once, and stays until read', async () => {
+    device = createMemoryLocalStore({
+      conflictDrafts: [
+        {
+          id: 'gone',
+          change: diveChange('gone', 's1', T1),
+          reason: 'stale-restore',
+          current: null,
+          writtenAt: 1000,
+        },
+      ],
+    });
+    readLostChanges.mockResolvedValue([LOST]);
+    // Under another screen: shown, not said yet.
+    jest.mocked(useIsFocused).mockReturnValue(false);
+    const { rerender } = await render(page());
+
+    expect(await screen.findByText('Plongée supprimée ailleurs')).toBeOnTheScreen();
+    expect(announceQueued).not.toHaveBeenCalled();
+    jest.mocked(useIsFocused).mockReturnValue(true);
+    await rerender(page());
+    // Gone during a search, then back.
+    await userEvent.setup().press(screen.getByRole('search'));
+    expect(screen.queryByText('Plongée supprimée ailleurs')).toBeNull();
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Fermer la recherche' }));
+    const said = announceQueued.mock.calls.filter(([text]) =>
+      text.startsWith('Plongée supprimée ailleurs. Épave du Rubis, 12 octobre 2025.'),
+    );
+    expect(said).toHaveLength(1);
+    // Nothing is blocked: there is nothing left to do.
+    expect(screen.getByRole('button', { name: /^À jour/ })).toBeOnTheScreen();
+
+    await userEvent.setup().press(screen.getByRole('button', { name: 'J’ai compris' }));
+    expect(device.snapshot().conflictDrafts.size).toBe(0);
+    expect(UP_TO_DATE.sendLocalWrite).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays when it could not be removed', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    readLostChanges.mockResolvedValue([LOST]);
+    await render(page());
+    await screen.findByText('Plongée supprimée ailleurs');
+    jest.spyOn(device, 'transaction').mockRejectedValue(new Error('disk full'));
+    await userEvent.setup().press(screen.getByRole('button', { name: 'J’ai compris' }));
+
+    expect(alert.mock.lastCall?.[0]).toBe('L’avis n’a pas pu être retiré');
+    expect(screen.getByText('Plongée supprimée ailleurs')).toBeOnTheScreen();
+  });
+});
+
+describe('an app too old to sync (screen 64)', () => {
+  it('says what is kept, once, then leaves the log readable', async () => {
+    const speakFrom = jest
+      .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation(() => undefined);
+    speakFrom.mockClear();
+    withSync({ isRunning: true });
+    countChanges.mockResolvedValue({ waiting: 2, blocked: 1 });
+    const { rerender } = await render(page());
+    withSync({ issue: 'client-outdated' });
+    await rerender(page());
+
+    expect(await screen.findByRole('header', { name: 'Mets l’app à jour' })).toBeOnTheScreen();
+    // Its title is read, and nothing else over it.
+    expect(speakFrom).toHaveBeenCalledTimes(1);
+    expect(announce).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText(`${APP_OUTDATED} Tes 3 modifications sont gardées sur l’appareil.`),
+    ).toBeOnTheScreen();
+    await userEvent.setup().press(screen.getByRole('button', { name: 'J’ai compris' }));
+    expect(await screen.findByLabelText(/^Plongée 3, /)).toBeOnTheScreen();
+
+    // Another cycle finds the same.
+    withSync({ isRunning: true });
+    await rerender(page());
+    withSync({ issue: 'client-outdated' });
+    await rerender(page());
+    expect(screen.queryByText('Mets l’app à jour')).not.toBeOnTheScreen();
+  });
+
+  it('is all there is before the log was ever downloaded', async () => {
+    withSync({ issue: 'client-outdated', hasLog: false, lastPulledAt: null });
+    await render(page());
+    expect(screen.getByRole('header', { name: 'Mets l’app à jour' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
   });
 });

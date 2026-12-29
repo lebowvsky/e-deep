@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { nativeTextVariant, theme } from '@/theme/theme';
@@ -9,6 +9,8 @@ interface EmptyStateProps {
   icon: IconName;
   title: string;
   message: string;
+  /** For a screen that takes the place of another: the focus of the screen readers. */
+  titleRef?: Ref<ComponentRef<typeof Text>>;
   /** Under other content, not alone on the screen: closer to it. */
   isInList?: boolean;
   /** Its action, when there is one. */
@@ -16,13 +18,20 @@ interface EmptyStateProps {
 }
 
 /** A screen with nothing to list: empty, failed. */
-export function EmptyState({ icon, title, message, isInList = false, children }: EmptyStateProps) {
+export function EmptyState({
+  icon,
+  title,
+  message,
+  titleRef,
+  isInList = false,
+  children,
+}: EmptyStateProps) {
   return (
     <View style={[styles.block, !isInList && styles.alone]}>
       <View style={styles.badge}>
         <Icon name={icon} size={theme.icon.empty} />
       </View>
-      <Text style={styles.title} accessibilityRole="header">
+      <Text ref={titleRef} style={styles.title} accessibilityRole="header">
         {title}
       </Text>
       <Text style={styles.message}>{message}</Text>

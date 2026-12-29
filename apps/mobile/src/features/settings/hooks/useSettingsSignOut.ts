@@ -2,13 +2,22 @@ import { useRef, useState } from 'react';
 
 import { confirmSignOut } from '@/features/auth/dataLossAlerts';
 import { useSignOut } from '@/features/auth/hooks/useSignOut';
-import { useSession } from '@/features/auth/session/SessionProvider';
+import { useSession, type SignedInSession } from '@/features/auth/session/SessionProvider';
 import { useSync } from '@/features/sync/SyncProvider';
 import { announce } from '@/shared/lib/announce';
 import { ConnectionClosingError } from '@/shared/lib/db/transaction';
 
 export const SYNC_INCOMPLETE =
   'Tout n’a pas pu être synchronisé. Réessaie, ou déconnecte-toi quand même.';
+export const LOST_CHANGE_UNREAD =
+  'Une modification n’a pas pu être appliquée : lis l’avis en haut du Carnet, ou déconnecte-toi quand même.';
+
+/** Only changes lost with their dives are left: syncing again would never get rid of them. */
+const isAllSent = (session: SignedInSession): Promise<boolean> =>
+  session.logbook.countChanges().then(
+    ({ waiting, blocked }) => waiting + blocked === 0,
+    () => false,
+  );
 
 /**
  * « Se déconnecter » of the settings (screen 72): asks first, with what would be lost. « Synchroniser
@@ -21,7 +30,7 @@ export function useSettingsSignOut() {
   const isSyncPaused = issue === 'finish-on-web' || issue === 'client-outdated';
   const { isSigningOut, failure, signOut } = useSignOut(session.signOut);
   const [isPreparing, setIsPreparing] = useState(false);
-  const [isSyncIncomplete, setIsSyncIncomplete] = useState(false);
+  const [syncFailure, setSyncFailure] = useState<string | null>(null);
   // Set synchronously: two presses within one render must not open two alerts.
   const isPreparingRef = useRef(false);
 
@@ -39,7 +48,7 @@ export function useSettingsSignOut() {
     if (isPreparingRef.current) return;
     isPreparingRef.current = true;
     setIsPreparing(true);
-    setIsSyncIncomplete(false);
+    setSyncFailure(null);
     await work();
     isPreparingRef.current = false;
     setIsPreparing(false);
@@ -52,8 +61,11 @@ export function useSettingsSignOut() {
       // The sign-in screen takes over, and says the data is kept.
       if (count === 'session-ended') return;
       if (count === 0) return signOut();
-      setIsSyncIncomplete(true);
-      announce(SYNC_INCOMPLETE);
+      const isOnlyToRead =
+        count !== null && session.status === 'signed-in' && (await isAllSent(session));
+      const message = isOnlyToRead ? LOST_CHANGE_UNREAD : SYNC_INCOMPLETE;
+      setSyncFailure(message);
+      announce(message);
     });
 
   const ask = () =>
@@ -68,7 +80,7 @@ export function useSettingsSignOut() {
 
   return {
     isBusy: isPreparing || isSigningOut,
-    failure: failure ?? (isSyncIncomplete ? SYNC_INCOMPLETE : null),
+    failure: failure ?? syncFailure,
     askSignOut: () => void ask(),
   };
 }

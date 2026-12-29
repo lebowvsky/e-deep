@@ -22,6 +22,14 @@ export function useUnlistedChanges({ me, logbook }: Pick<SignedInSession, 'me' |
   });
 }
 
+/** The changes lost with their dives, still to be told; read again like the log. */
+export function useLostChanges({ me, logbook }: Pick<SignedInSession, 'me' | 'logbook'>) {
+  return useQuery({
+    queryKey: [LOCAL_DATA, 'lost-changes', me.diver.id],
+    queryFn: () => logbook.readLostChanges(),
+  });
+}
+
 export interface DiveConflict {
   /** The version of this device; `null` when it is a deletion. */
   mine: LogbookDive | null;

@@ -7,14 +7,17 @@ import {
   type DivesQuery,
   type LoggedDive,
 } from '@e-deep/client/dives';
-import { Stack, useRouter, type NativeStackNavigationOptions } from 'expo-router';
+import { Stack, useIsFocused, useRouter, type NativeStackNavigationOptions } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Platform, RefreshControl, StyleSheet } from 'react-native';
 
 import type { SignedInSession } from '@/features/auth/session/SessionProvider';
 import { SyncLine } from '@/features/sync/components/SyncLine';
+import { UpdateRequired } from '@/features/sync/components/UpdateRequired';
 import type { Sync } from '@/features/sync/SyncProvider';
 import { useRequestedSync } from '@/features/sync/useRequestedSync';
+import { useUpdateNotice } from '@/features/sync/useUpdateNotice';
+import type { LostChange } from '@/shared/lib/localStore/logbook';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { iosSymbolOf } from '@/shared/ui/Icon';
@@ -23,13 +26,15 @@ import { theme } from '@/theme/theme';
 import { foundDives } from '../diveText';
 import { DiveNoticeToast } from '../DiveNotice';
 import { useCountAnnouncement } from '../hooks/useCountAnnouncement';
-import { useLocalChanges, useLogbook } from '../hooks/useLogbook';
+import { useLocalChanges, useLogbook, useLostChanges } from '../hooks/useLogbook';
 import { useLogbookSelection } from '../hooks/useLogbookSelection';
+import { useLostChangeAnnouncement } from '../hooks/useLostChangeAnnouncement';
 import type { LogbookRow } from '../logbookRows';
 import type { LogbookDive } from '../toLoggedDive';
 import { DiveCard } from './DiveCard';
 import { FilterBar } from './FilterBar';
 import { FiltersSheet, type SheetSection } from './FiltersSheet';
+import { LostChangeNotices } from './LostChangeNotices';
 import { MonthHeader } from './MonthHeader';
 import { NewDiveFab } from './NewDiveFab';
 import { NoResults } from './NoResults';
@@ -41,6 +46,7 @@ import { UnreadableLog } from './UnreadableLog';
 
 const NO_DIVES: LoggedDive[] = [];
 const NO_LOG: LogbookDive[] = [];
+const NO_LOST_CHANGES: LostChange[] = [];
 const NEW_DIVE = '/dives/new';
 const keyOf = (row: LogbookRow) => row.key;
 
@@ -49,7 +55,6 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
   const { data, isError, refetch } = useLogbook(session);
   const dives = data ?? NO_DIVES;
   const { data: changes } = useLocalChanges(session);
-  const { isRequested, requestSync } = useRequestedSync(sync, session.logbook.countChanges);
   /** By id: the selection only carries what the web's rules know of a dive. */
   const unsentStates = useMemo(() => new Map(data?.map(({ id, unsent }) => [id, unsent])), [data]);
   const { query, setQuery, updateQuery, facets, selection } = useLogbookSelection(dives);
@@ -65,6 +70,20 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
   /** The open sheet, and the section it opens on. */
   const [sheet, setSheet] = useState<{ section?: SheetSection | undefined } | null>(null);
   const [isSyncOpen, setIsSyncOpen] = useState(false);
+  const updateNotice = useUpdateNotice(sync.issue);
+  // Not under an open sheet: it would leave with the log.
+  const isUpdateRequired = updateNotice.isShown && !isSyncOpen && sheet === null;
+  const { isRequested, requestSync } = useRequestedSync(
+    sync,
+    session.logbook.countChanges,
+    isUpdateRequired,
+  );
+  const { data: lostChanges = NO_LOST_CHANGES } = useLostChanges(session);
+  const isFocused = useIsFocused();
+  useLostChangeAnnouncement(
+    lostChanges,
+    isFocused && !isSearching && !isUpdateRequired && !isSyncOpen && sheet === null,
+  );
   useCountAnnouncement(selection.query, foundDives(selection.summary.count));
 
   const router = useRouter();
@@ -98,6 +117,15 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
       <Page>
         <Stack.Screen options={headerOptions(true)} />
         <UnreadableLog onRetry={() => void refetch()} />
+      </Page>
+    );
+  }
+
+  if (isUpdateRequired) {
+    return (
+      <Page>
+        <Stack.Screen options={headerOptions(true)} />
+        <UpdateRequired changes={changes} onClose={updateNotice.close} />
       </Page>
     );
   }
@@ -143,6 +171,7 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
                 onOpen={() => setIsSyncOpen(true)}
               />
             )}
+            {isSearching ? null : <LostChangeNotices session={session} changes={lostChanges} />}
             {hasDives ? (
               <>
                 {isSearching ? null : <SearchField onPress={() => setIsSearching(true)} />}
@@ -195,7 +224,11 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
           sync={sync}
           dives={data ?? NO_LOG}
           onSync={requestSync}
-          onClose={() => setIsSyncOpen(false)}
+          onClose={() => {
+            setIsSyncOpen(false);
+            // The sheet has just said it.
+            if (sync.issue === 'client-outdated') updateNotice.close();
+          }}
         />
       ) : null}
       {sheet !== null ? (
