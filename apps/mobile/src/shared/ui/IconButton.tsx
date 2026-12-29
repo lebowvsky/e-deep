@@ -11,6 +11,8 @@ interface IconButtonProps {
   isRound?: boolean;
   /** On a sheet (`surface2`), the disc is one step lighter. */
   onSheet?: boolean;
+  /** Over a map: it must stand out. */
+  isBright?: boolean;
   disabled?: boolean;
   onPress: () => void;
 }
@@ -21,6 +23,7 @@ export function IconButton({
   label,
   isRound = false,
   onSheet = false,
+  isBright = false,
   disabled = false,
   onPress,
 }: IconButtonProps) {
@@ -42,7 +45,7 @@ export function IconButton({
       <Icon
         name={icon}
         size={Platform.OS === 'ios' ? theme.iconSize.xl : theme.icon.button}
-        color={onSheet ? theme.color.textHigh : theme.color.textMed}
+        color={onSheet || isBright ? theme.color.textHigh : theme.color.textMed}
       />
     </Pressable>
   );

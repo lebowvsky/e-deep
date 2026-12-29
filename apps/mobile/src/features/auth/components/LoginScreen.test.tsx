@@ -30,6 +30,10 @@ import {
   type FakeRoutes,
 } from '../testing/sessionFixtures';
 
+jest.mock('@/shared/lib/mapCache');
+jest.mock('@maplibre/maplibre-react-native', (): object =>
+  jest.requireActual('@/shared/ui/map/testing/maplibre'),
+);
 jest.mock('@/shared/config/variant', () => ({ appVariant: () => 'production' }));
 jest.mock('@/shared/lib/devicePrivacy/prepareDevice', () => ({
   prepareDevice: () => Promise.resolve(),

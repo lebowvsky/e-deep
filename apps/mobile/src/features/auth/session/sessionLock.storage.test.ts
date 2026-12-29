@@ -19,6 +19,7 @@ import {
 import { lockSession } from './sessionLock';
 import { restoreSession, signInDiver } from './sessionService';
 
+jest.mock('@/shared/lib/mapCache');
 jest.mock('@/shared/config/variant', () => ({ appVariant: () => 'production' }));
 jest.mock('../../../../modules/device-privacy');
 

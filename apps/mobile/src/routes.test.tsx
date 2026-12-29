@@ -17,6 +17,10 @@ import {
 
 let mockVariant: AppVariant = 'development';
 
+jest.mock('@/shared/lib/mapCache');
+jest.mock('@maplibre/maplibre-react-native', (): object =>
+  jest.requireActual('@/shared/ui/map/testing/maplibre'),
+);
 jest.mock('@/shared/config/variant', () => ({
   appVariant: () => mockVariant,
 }));

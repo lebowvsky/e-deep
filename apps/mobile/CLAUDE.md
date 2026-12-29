@@ -113,7 +113,7 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   celle-ci), **dans cet ordre** : verrou, token (`clearToken()`), base fermée, cache TanStack
   vidé, base supprimée, ainsi que tout autre `diver-*.db` (`storedDatabaseDivers()` : fichier dont l'id et la
   clé sont perdus), puis id du plongeur et clé (en dernier : une purge interrompue retrouve la
-  base). `closeLocalData()` ferme la base et vide le cache sans rien supprimer. Le futur cache de tuiles se branche après la base. `switchDiver()` (purge si un autre plongeur se connecte, ou si une clé
+  base). `closeLocalData()` ferme la base et vide le cache sans rien supprimer. Le cache de tuiles (`shared/lib/mapCache.ts`) est vidé après les bases et avant la clé ; son échec fait échouer la purge. `switchDiver()` (purge si un autre plongeur se connecte, ou si une clé
   est stockée sans id de plongeur ; supprime les bases orphelines), à appeler avant d'écrire le nouveau
   token et après l'accord du plongeur (« Session »). `hasLeftoverData()` :
   id du plongeur ou clé stockés (mal formés compris).
@@ -124,7 +124,7 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   « Démarrage impossible ».
 - `app.config.ts`, `ANDROID_BLOCKED_PERMISSIONS` : 6 permissions retirées du manifeste
   (`tools:node="remove"`) sur toutes les variantes (fenêtre superposée, médias, stockage externe,
-  localisation de MapLibre, à débloquer au M4 selon le besoin). `DETECT_SCREEN_CAPTURE` reste :
+  localisation de MapLibre, inutile à la carte). `DETECT_SCREEN_CAPTURE` reste :
   permission normale accordée à l'installation, exigée sur Android 14+ par le module
   expo-screen-capture (callback enregistré au lancement, sans `catch`) ; bloquée, l'app plante.
 - **`modules/device-privacy/`** : module Expo local (Swift, Kotlin), autolié depuis `./modules`.
@@ -274,6 +274,12 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   Jamais `SymbolView` directement : sur Android il agrandit l'icône avec le texte, dans une boîte qui la rogne.
 - `features/sites/` : `useLocalSiteList` (sites de la base et plongées du carnet, joints en mémoire), `localSites.ts`
   (régions, recherche), `siteText.ts` (textes affichés et lus). Lecture seule : un site se modifie sur le web.
+- Carte : `shared/ui/map/` (`BaseMap` enveloppe MapLibre, `mapStyle.ts` contrôle et teinte le style, `camera.ts` les
+  calculs) et `features/sites/map/clusters.ts`. Pièges : sur Android, un bouton React Native placé dans un `Marker` ne
+  reçoit aucun appui (`onPress` du `Marker` seulement) ; la carte native est masquée aux lecteurs d'écran, donc tout ce
+  qu'elle montre a son bouton dans `MarkerButtons`. `LogManager` ne doit rien écrire : ses messages contiennent les zones
+  regardées. Toujours `MapAttribution` (D96). En test, mocker `@maplibre/maplibre-react-native` par
+  `@/shared/ui/map/testing/maplibre`, et `@/shared/lib/mapCache` pour qui purge.
 - `features/dives/` : `useLogbook` (base locale → `LogbookDive`, la plongée entière), seule lecture du carnet :
   le détail (`components/detail/`) y prend la sienne, sans autre requête. `LogGate` : rien du carnet
   avant le premier téléchargement complet. `diveText.ts` et `detailText.ts` : textes affichés et lus.

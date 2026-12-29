@@ -4,7 +4,8 @@ import { diveDetailOptions } from '@/features/dives/diveDetailOptions';
 import { siteDetailOptions } from '@/features/sites/siteDetailOptions';
 import { tabStackOptions } from '@/shared/ui/tabStackOptions';
 
-const options = { title: 'Sites' } as const;
+// The screen draws its own header, with the choice of the map or the list.
+const options = { title: 'Sites', headerShown: false } as const;
 
 /** A link to a site opens it above the list, so that « back » leads there. */
 export const unstable_settings = { anchor: 'index' };

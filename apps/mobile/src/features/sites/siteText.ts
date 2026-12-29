@@ -49,10 +49,24 @@ export function spokenSite({ name, position, diveCount }: LocalSite, place: stri
     .join(', ');
 }
 
-/** The two figures of the page; none without a dive. */
+/** « 6 sites ici. Zoomer pour les voir » */
+export const spokenCluster = (count: number) => `${siteCount(count)} ici. Zoomer pour les voir`;
+
+/** « Pointe de la Revellata, 8 plongées » */
+export const spokenMarker = ({ name, diveCount }: LocalSite) =>
+  `${name}, ${diveCount === 0 ? 'aucune plongée' : formatDiveCount(diveCount)}`;
+
+/** « 8 plongées ici » */
+export const divesHere = (count: number) =>
+  `${count === 0 ? 'Aucune plongée' : formatDiveCount(count)} ici`;
+
+/**
+ * The two figures of the page and of the preview, which always dates the depth; none without a dive.
+ */
 export function siteMeasures(
   { dives }: LocalSite,
   recordDepthM: number | null,
+  isDated = false,
 ): { count: Measure; depth: Measure; isRecord: boolean } | null {
   const oldest = dives.at(-1);
   // The latest of the deepest, on a tie.
@@ -61,7 +75,8 @@ export function siteMeasures(
   const since = formatMonthYear(oldest.date.slice(0, 7));
   const depth = formatMeasure(deepest.depthMaxM);
   const isRecord = deepest.depthMaxM === recordDepthM;
-  const depthCaption = isRecord ? 'Ton record personnel' : dayOf(deepest.date);
+  const isSaidRecord = isRecord && !isDated;
+  const depthCaption = isSaidRecord ? 'Ton record personnel' : dayOf(deepest.date);
   return {
     count: {
       label: 'Plongées ici',
@@ -74,7 +89,7 @@ export function siteMeasures(
       value: depth,
       unit: 'm',
       caption: depthCaption,
-      spoken: `Ta profondeur max ici, ${depth} mètres, ${isRecord ? 'ton record personnel' : depthCaption}`,
+      spoken: `Ta profondeur max ici, ${depth} mètres, ${isSaidRecord ? 'ton record personnel' : depthCaption}`,
     },
     isRecord,
   };

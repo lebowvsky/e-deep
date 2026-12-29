@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 
 import { assertDiverId } from '@/shared/lib/diverId';
+import { clearMapCache } from '@/shared/lib/mapCache';
 import { queryClient } from '@/shared/lib/query/queryClient';
 import {
   clearLock,
@@ -82,11 +83,11 @@ let purging: Promise<void> | null = null;
  * Deletes everything a diver left on the device (D57): logout, account deletion, diver change,
  * reinstall, « Effacer les données de cet appareil ». A call made while a purge runs gets that purge. Order: the lock and the token first, so the
  * session ends even if what follows fails (a token left behind would sign the diver back in at the
- * next launch); then the database; the diver id and the key last. A failure midway then leaves at
+ * next launch); then the database and the map tiles; the diver id and the key last. A failure midway then leaves at
  * worst the key and the diver id, which the next purge uses to find and delete the database; the
  * other order could leave a database whose name and key are both lost, never purged. Meanwhile
  * `openDiverDatabase` is refused, and a sync still running can no longer write.
- * @throws SecureStoreError, DatabasePurgeError
+ * @throws SecureStoreError, DatabasePurgeError, MapCachePurgeError
  */
 export function purgeLocalData(): Promise<void> {
   if (purging === null) {
@@ -143,8 +144,8 @@ async function runPurge(): Promise<void> {
   for (const diverId of diverIds) await deleteDiverDatabase(diverId);
   // A file whose diver id and key were both lost (an invalidated Android Keystore): found by its name.
   await deleteOtherDatabases(null);
-  // The map tile cache is cleared here once it exists (M4): after the database, before the diver id
-  // and the key.
+  // After the health data, before the diver id and the key: should it fail, the next purge does it.
+  await clearMapCache();
   await clearSecureStore();
 }
 

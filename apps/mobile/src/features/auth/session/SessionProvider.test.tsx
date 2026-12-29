@@ -33,6 +33,10 @@ import {
 import { SessionProvider, useSession, WritesPausedError, type Session } from './SessionProvider';
 import { SignOutError } from './sessionService';
 
+jest.mock('@/shared/lib/mapCache');
+jest.mock('@maplibre/maplibre-react-native', (): object =>
+  jest.requireActual('@/shared/ui/map/testing/maplibre'),
+);
 jest.mock('@/shared/config/variant', () => ({ appVariant: () => 'production' }));
 jest.mock('@/shared/lib/devicePrivacy/prepareDevice', () => ({
   prepareDevice: () => Promise.resolve(),
@@ -578,6 +582,7 @@ describe('launch with a stored profile', () => {
       await user.press(await screen.findByRole('button', { name: /^Plongée 1,/ }));
       await user.press(await screen.findByRole('header', { name: /^Plongée 1,/ }));
     } else {
+      await user.press(await screen.findByRole('radio', { name: 'Liste' }));
       await user.press(
         await screen.findByRole('button', { name: /^Pointe de la Revellata.*1 plongée$/ }),
       );
@@ -606,7 +611,9 @@ describe('launch with a stored profile', () => {
       ...pulls,
       'GET sync/pull?v=1': respond(200, { ...EMPTY_PAGE, ...dive }),
     });
-    await renderRouter(APP_ROOT, { initialUrl: '/' });
+    await renderRouter(APP_ROOT, { initialUrl: '/sites' });
+    // In the log and in the sites, mounted together.
+    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Liste' }));
     await waitFor(() => expect(screen.getAllByText('Pointe de la Revellata')).toHaveLength(2));
     expect(screen.getByLabelText('1 plongée, 42 minutes')).toBeOnTheScreen();
 
@@ -620,7 +627,6 @@ describe('launch with a stored profile', () => {
       changeAppState('active');
     });
 
-    // In the log and in the sites.
     await waitFor(() => expect(screen.getAllByText('Punta Revellata')).toHaveLength(2));
   });
 
