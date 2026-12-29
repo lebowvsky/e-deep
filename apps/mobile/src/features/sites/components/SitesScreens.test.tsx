@@ -15,6 +15,7 @@ import type { LocalDive } from '@/shared/lib/localStore/logbook';
 import { LOCAL_DATA, queryClient } from '@/shared/lib/query/queryClient';
 import { clearMapCache } from '@/shared/lib/mapCache';
 import { cameraMoves, OfflineManager } from '@/shared/ui/map/testing/maplibre';
+import { theme } from '@/theme/theme';
 
 import { SiteDetailScreen } from './SiteDetailScreen';
 import { SitesScreen } from './SitesScreen';
@@ -138,7 +139,7 @@ beforeEach(() => {
 /** The tab opens on the map. */
 async function showList() {
   await show(<SitesScreen />);
-  await userEvent.press(await screen.findByRole('radio', { name: 'Liste' }));
+  await userEvent.press(await screen.findByRole('button', { name: 'Liste' }));
 }
 
 describe('the list of the sites (screen 43)', () => {
@@ -211,7 +212,7 @@ describe('the list of the sites (screen 43)', () => {
     readSites.mockRejectedValueOnce(new Error('unreadable'));
     await show(<SitesScreen />);
     await userEvent.press(await screen.findByRole('button', { name: 'Réessayer' }));
-    expect(await screen.findByRole('radio', { name: 'Carte' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Carte' })).toBeOnTheScreen();
   });
 
   it('leaves the failure of the first download to the tab in front', async () => {
@@ -319,7 +320,13 @@ describe('the map of the sites (screens 40 to 42)', () => {
       params: { id: 's1' },
     });
 
-    await userEvent.press(screen.getByRole('button', { name: 'Déplier l’aperçu' }));
+    const handle = screen.getByRole('button', { name: 'Déplier l’aperçu' });
+    expect(handle).toHaveAccessibilityValue({ text: 'réduit' });
+    expect(handle).toHaveStyle({ minWidth: theme.hitTarget, minHeight: theme.hitTarget });
+    await userEvent.press(handle);
+    expect(screen.getByRole('button', { name: 'Replier l’aperçu' })).toHaveAccessibilityValue({
+      text: 'développé',
+    });
     expect(screen.getByLabelText('Plongées ici, 2, depuis mars 2026')).toBeOnTheScreen();
     expect(
       screen.getByLabelText('Ta profondeur max ici, 32,4 mètres, 9 avril 2026'),
@@ -370,7 +377,7 @@ describe('the map of the sites (screens 40 to 42)', () => {
 
     // Shown again, the map tries again.
     answer(BASEMAP);
-    await userEvent.press(screen.getByRole('radio', { name: 'Carte' }));
+    await userEvent.press(screen.getByRole('button', { name: 'Carte' }));
     await layOut();
     expect(await screen.findByTestId('map', HIDDEN)).toBeOnTheScreen();
   });

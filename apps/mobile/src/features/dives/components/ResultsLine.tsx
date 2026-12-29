@@ -1,5 +1,6 @@
 import { SORT_OPTIONS, type DivesSort, type DivesSummary } from '@e-deep/client/dives';
 import { formatDiveCount, formatHoursMinutes } from '@e-deep/client/format';
+import type { ComponentRef, Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/shared/ui/Icon';
@@ -8,6 +9,8 @@ import { nativeTextVariant, theme } from '@/theme/theme';
 import { foundDives, spokenTotal } from '../diveText';
 
 interface ResultsLineProps {
+  /** How many dives are shown. */
+  ref?: Ref<ComponentRef<typeof Text>>;
   summary: DivesSummary;
   /** A search counts the dives it found, without their total time. */
   isSearch: boolean;
@@ -16,13 +19,14 @@ interface ResultsLineProps {
 }
 
 /** How many dives are shown, and in which order. */
-export function ResultsLine({ summary, isSearch, sort, onSort }: ResultsLineProps) {
+export function ResultsLine({ ref, summary, isSearch, sort, onSort }: ResultsLineProps) {
   const { count, totalMinutes } = summary;
   const isCountOnly = isSearch || count === 0;
   const sortLabel = SORT_OPTIONS.find(({ value }) => value === sort)?.label ?? '';
   return (
     <View style={styles.line}>
       <Text
+        ref={ref}
         style={styles.total}
         accessibilityLabel={
           isCountOnly ? foundDives(count) : spokenTotal({ count, minutes: totalMinutes })

@@ -259,6 +259,12 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   mocker `react-native-safe-area-context` par son `jest/mock`, sinon elle reste vide.
 - Menu « … » : `headerMenu()` (`shared/ui/headerMenu.tsx`), du système sur iOS, dessiné par l'app sur Android
   (`Stack.Toolbar.Menu` y demande `@expo/ui`, non installé).
+- États lus sur iOS : jamais `checked`, `expanded`, `busy` ni les rôles `checkbox` et `radio` seuls, que React Native dit en
+  anglais : `busyState()` (`shared/lib/`), `foldState()` (`features/dives/`), `SegmentedControl`, `ConsentCheckbox`.
+- Un élément qui disparaît quand on l'active : déplacer d'abord le focus (`speakFrom`, `pointAt` du formulaire), puis annoncer
+  avec `announceForAccessibilityWithOptions(…, { queue: true })`.
+- Champ de texte : toujours `NamedTextInput`, jamais `TextInput` seul (rempli, TalkBack n'en dit plus le nom).
+- TalkBack ordonne les éléments superposés par leur position, pas par l'ordre de l'arbre (`NewDiveFab`).
 - Champs : `shared/ui/Field.tsx` et `fieldText.ts` (nom lu d'un seul tenant) ; mot de passe avec l'œil :
   `features/auth/components/PasswordField.tsx`. Bouton destructif : `variant="danger"`, jamais sur `surface2`.
 - Page du web : `openWebPage()` (`shared/lib/`), adresses dans `shared/config/web.ts`. Focus du lecteur d'écran :

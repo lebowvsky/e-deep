@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   AccessibilityInfo,
   KeyboardAvoidingView,
@@ -43,6 +43,8 @@ export function Sheet({ onClose, onShow, children }: SheetProps) {
           <KeyboardAvoidingView
             enabled={Platform.OS === 'android'}
             behavior="padding"
+            // The two-finger scrub of VoiceOver.
+            onAccessibilityEscape={onClose}
             style={styles.sheet}
           >
             {Platform.OS === 'ios' ? <View style={styles.grabber} /> : null}
@@ -56,6 +58,7 @@ export function Sheet({ onClose, onShow, children }: SheetProps) {
 
 interface SheetHeaderProps {
   title: string;
+  titleRef?: RefObject<ComponentRef<typeof Text> | null>;
   /** For a content that replaces another in an open sheet: screen readers go to its title. */
   isReplacing?: boolean;
   /** Before the title: a way back. */
@@ -64,13 +67,20 @@ interface SheetHeaderProps {
   children?: ReactNode;
 }
 
-export function SheetHeader({ title, isReplacing = false, leading, children }: SheetHeaderProps) {
-  const titleRef = useRef<ComponentRef<typeof Text>>(null);
+export function SheetHeader({
+  title,
+  titleRef: givenRef,
+  isReplacing = false,
+  leading,
+  children,
+}: SheetHeaderProps) {
+  const ownRef = useRef<ComponentRef<typeof Text>>(null);
+  const titleRef = givenRef ?? ownRef;
   useEffect(() => {
     if (isReplacing && titleRef.current) {
       AccessibilityInfo.sendAccessibilityEvent(titleRef.current, 'focus');
     }
-  }, [isReplacing]);
+  }, [isReplacing, titleRef]);
   return (
     <View style={styles.header}>
       {leading}

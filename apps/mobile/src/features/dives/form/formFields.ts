@@ -18,6 +18,8 @@ export interface FormFields {
   /** The button of a field with a picker, for the screen readers to go back to. */
   buttonOf: (field: DiveFormField) => RefCallback<ComponentRef<typeof View>>;
   focus: (field: DiveFormField) => void;
+  /** The same for the screen readers only, when what they were on goes: no keyboard opens. */
+  pointAt: (field: DiveFormField) => void;
   /** What makes an input one of the form: its focus, the bar over the keyboard, its check. */
   typedProps: (field: TypedField) => {
     ref: RefCallback<ComponentRef<typeof TextInput>>;

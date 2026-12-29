@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/shared/ui/Icon';
@@ -7,13 +7,15 @@ import { nativeTextVariant, theme } from '@/theme/theme';
 import type { LogNoticeText } from '../noticeText';
 
 interface LogNoticeProps {
+  /** What it says, read as one. */
+  ref?: Ref<ComponentRef<typeof View>>;
   notice: LogNoticeText;
   /** Its links. */
   children: ReactNode;
 }
 
 /** Something to be told once, at the top of the log (screen 63). */
-export function LogNotice({ notice: { icon, title, message }, children }: LogNoticeProps) {
+export function LogNotice({ ref, notice: { icon, title, message }, children }: LogNoticeProps) {
   return (
     <View style={styles.notice}>
       <Icon
@@ -22,7 +24,7 @@ export function LogNotice({ notice: { icon, title, message }, children }: LogNot
         color={icon === 'warning' ? theme.color.warning : theme.color.textMed}
       />
       <View style={styles.content}>
-        <View accessible style={styles.texts}>
+        <View ref={ref} accessible style={styles.texts}>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.message}>{message}</Text>
         </View>

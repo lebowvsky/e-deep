@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/shared/ui/Icon';
 import { nativeTextVariant, theme } from '@/theme/theme';
@@ -14,9 +14,18 @@ interface ConsentCheckboxProps {
 export function ConsentCheckbox({ text, isChecked, isDisabled, onChange }: ConsentCheckboxProps) {
   return (
     <Pressable
-      accessibilityRole="checkbox"
       accessibilityLabel={text}
-      accessibilityState={{ checked: isChecked, disabled: isDisabled }}
+      {...(Platform.OS === 'ios'
+        ? // React Native says « checkbox, checked » there, in English whatever the language.
+          {
+            accessibilityRole: 'button',
+            accessibilityState: { disabled: isDisabled },
+            accessibilityValue: { text: isChecked ? 'case cochée' : 'case non cochée' },
+          }
+        : {
+            accessibilityRole: 'checkbox',
+            accessibilityState: { checked: isChecked, disabled: isDisabled },
+          })}
       disabled={isDisabled}
       onPress={() => onChange(!isChecked)}
       style={[styles.block, isChecked && styles.checkedBlock]}

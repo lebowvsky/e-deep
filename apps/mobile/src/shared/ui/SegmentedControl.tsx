@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { nativeTextVariant, theme } from '@/theme/theme';
 
@@ -31,10 +31,11 @@ export function SegmentedControl<Value extends string>({
         return (
           <Pressable
             key={option.value}
-            accessibilityRole="radio"
+            // React Native says « radio button, checked » on iOS, in English whatever the language.
+            accessibilityRole={isIos ? 'button' : 'radio'}
             accessibilityLabel={label === undefined ? option.label : `${label}, ${option.label}`}
             accessibilityHint={selected ? selectedHint : undefined}
-            accessibilityState={{ selected, checked: selected }}
+            accessibilityState={isIos ? { selected } : { selected, checked: selected }}
             accessibilityValue={{ text: `${index + 1} sur ${options.length}` }}
             hitSlop={HIT_SLOP}
             onPress={() => onChange(option.value)}
@@ -52,6 +53,7 @@ export function SegmentedControl<Value extends string>({
   );
 }
 
+const isIos = Platform.OS === 'ios';
 const MARGIN = (theme.size.segmented - theme.size.segment) / 2;
 const HIT_SLOP = (theme.hitTarget - theme.size.segment) / 2;
 

@@ -31,6 +31,9 @@ export function IconButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      // iOS: an icon keeps its size with an enlarged text, a long press shows it large.
+      accessibilityShowsLargeContentViewer
+      accessibilityLargeContentTitle={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       android_ripple={RIPPLE}

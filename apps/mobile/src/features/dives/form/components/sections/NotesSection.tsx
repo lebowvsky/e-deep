@@ -25,7 +25,7 @@ export function NotesSection({
   onTypeSpecies,
   onAddSpecies,
 }: NotesSectionProps) {
-  const { values, change, issuesOf, typedProps } = form;
+  const { values, change, issuesOf, typedProps, pointAt } = form;
   const { species } = values;
 
   return (
@@ -46,7 +46,11 @@ export function NotesSection({
                       'species',
                       species.filter((other) => other !== label),
                     );
-                    AccessibilityInfo.announceForAccessibility(`Espèce retirée : ${label}`);
+                    pointAt('species');
+                    AccessibilityInfo.announceForAccessibilityWithOptions(
+                      `Espèce retirée : ${label}`,
+                      { queue: true },
+                    );
                   }}
                 />
               ))}

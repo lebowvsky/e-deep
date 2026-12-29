@@ -485,6 +485,13 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
 - **M4, lot 3 : site fusionné (63)** : un avis par site, sous ceux des plongées, masqués pendant une recherche. Sans
   maquette : aucune plongée sur le site gardé, le message s'arrête à « … sur le web. ». « Voir le site » garde l'avis.
 - **Démarrage (50)** : le symbole reste aussi affiché pendant la lecture de la session, à la place d'un écran vide.
+- **M6, lot 1 : ce que disent les lecteurs d'écran** : sur iOS, React Native dit « checkbox », « checked », « radio button »,
+  « expanded » et « busy » en anglais. L'app dit à la place, en français et sur iOS seulement, « case cochée », « développée »
+  ou « réduite », « en cours » ; un segment y est un bouton sélectionné. Android garde les rôles du système.
+- **M6, lot 1 : sélecteurs de site et de plongeur (33, 34)** : « Créer » et « Ajouter » sont dans l'en-tête de la sheet et se
+  lisent après son titre, pas en dernier ; ils passent dessous quand le texte est agrandi ou l'écran étroit (375 pt). À 200 %, le nombre de
+  plongées passe sous le nom.
+- **M6, lot 1 : recherche (11)** : le nom trouvé est en `textHigh` sur son fond, `textLow` y étant illisible (3,64:1).
 - **Boutons partagés** : un bouton occupé garde ses couleurs ; désactivé, le bouton principal passe sur `surface1` avec
   un libellé `textMed`, pas `textMuted` (`71`), car ce libellé porte parfois l'attente (`51`).
 - **Texte agrandi** : les icônes gardent leur taille sur les deux plateformes (critique, A6).

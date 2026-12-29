@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FORGOT_PASSWORD_URL } from '@/shared/config/web';
 import { openWebPage } from '@/shared/lib/openWebPage';
 import { useIsLargeText } from '@/shared/lib/useIsLargeText';
+import { busyState } from '@/shared/lib/busyState';
 import { BrandLogo } from '@/shared/ui/BrandLogo';
 import { Button } from '@/shared/ui/Button';
 import { InputField } from '@/shared/ui/Field';
@@ -171,7 +172,7 @@ export function LoginScreen() {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ disabled: isBusy, busy: erasure.isSigningOut }}
+            {...busyState(erasure.isSigningOut, isBusy)}
             disabled={isBusy}
             onPress={() => confirmErase(lock === null ? 0 : lock.unsyncedCount, erasure.signOut)}
             style={({ pressed }) => [

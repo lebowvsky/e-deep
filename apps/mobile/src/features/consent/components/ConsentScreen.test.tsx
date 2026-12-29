@@ -55,12 +55,12 @@ const outdated = () =>
     fieldErrors: { policyVersion: ['outdated'] },
   });
 
-const syncIs = (issue: SyncIssue) =>
+const syncIs = (issue: SyncIssue, isRunning = false) =>
   jest
     .mocked(useSync)
-    .mockReturnValue({ refresh, issue, isRunning: false } as unknown as ReturnType<typeof useSync>);
+    .mockReturnValue({ refresh, issue, isRunning } as unknown as ReturnType<typeof useSync>);
 
-const box = () => screen.getByRole('checkbox');
+const box = () => screen.getByRole('button', { name: /données de santé/ });
 const TO_TICK = 'Accepter et continuer, coche d’abord la case';
 
 beforeEach(() => {
@@ -73,11 +73,11 @@ beforeEach(() => {
 it('is never ticked in advance, and agrees only once it is', async () => {
   await render(<AccountStepScreen />);
   const user = userEvent.setup();
-  expect(box()).not.toBeChecked();
+  expect(box()).toHaveAccessibilityValue({ text: 'case non cochée' });
   expect(screen.getByRole('button', { name: TO_TICK })).toBeDisabled();
 
   await user.press(box());
-  expect(box()).toBeChecked();
+  expect(box()).toHaveAccessibilityValue({ text: 'case cochée' });
   grantConsent.mockResolvedValue(undefined);
   await user.press(screen.getByRole('button', { name: 'Accepter et continuer' }));
 
@@ -110,7 +110,7 @@ it('keeps the box ticked after a network failure', async () => {
   await user.press(screen.getByRole('button', { name: 'Accepter et continuer' }));
 
   expect(screen.getByText(UNREACHABLE)).toBeOnTheScreen();
-  expect(box()).toBeChecked();
+  expect(box()).toHaveAccessibilityValue({ text: 'case cochée' });
   expect(refresh).not.toHaveBeenCalled();
 });
 
@@ -153,9 +153,25 @@ it('says that the check failed once back from the web, and tries again (screen 5
   const { rerender } = await render(<AccountStepScreen />);
   expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
 
+  const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  say.mockClear();
   syncIs('unreachable');
   await rerender(<AccountStepScreen />);
   expect(screen.getByText(UNREACHABLE)).toBeOnTheScreen();
+  expect(say).toHaveBeenCalledWith(UNREACHABLE);
+
+  let finish: () => void = () => undefined;
+  refresh.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
   await userEvent.setup().press(screen.getByRole('button', { name: 'Réessayer' }));
   expect(refresh).toHaveBeenCalledTimes(1);
+
+  // The focus of the screen readers is on the button: it stays while the check runs.
+  syncIs('unreachable', true);
+  await rerender(<AccountStepScreen />);
+  expect(screen.queryByText(UNREACHABLE)).toBeNull();
+  expect(screen.getByRole('button', { name: 'Réessayer' })).toBeDisabled();
+
+  syncIs('unreachable');
+  await act(() => finish());
+  expect(screen.getByRole('button', { name: 'Réessayer' })).toBeEnabled();
 });

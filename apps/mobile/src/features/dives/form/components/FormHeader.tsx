@@ -35,6 +35,9 @@ function FormTitle({ title, number }: { title: string; number: number }) {
       accessible
       accessibilityRole="header"
       accessibilityLabel={`${title}, numéro ${number}`}
+      // iOS: a long press shows it large.
+      accessibilityShowsLargeContentViewer
+      accessibilityLargeContentTitle={`${title}, n° ${number}`}
       style={styles.title}
     >
       {/* A bar of the system does not grow with the text. */}

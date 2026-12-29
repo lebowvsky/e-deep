@@ -1,6 +1,7 @@
 import type { ComponentRef, Ref } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, type View } from 'react-native';
 
+import { busyState } from '@/shared/lib/busyState';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
 import { Icon, type IconName } from './Icon';
@@ -45,7 +46,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={spoken}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: isDisabled, busy }}
+      {...busyState(busy, isDisabled)}
       disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => [

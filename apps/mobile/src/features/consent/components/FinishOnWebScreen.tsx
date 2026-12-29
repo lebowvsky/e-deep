@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect, useRef, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, type Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import type { SyncIssue } from '@/features/sync/syncController';
 import { useSync } from '@/features/sync/SyncProvider';
 import { APP_OUTDATED } from '@/features/sync/syncStatus';
 import { WEB_SIGN_IN_URL } from '@/shared/config/web';
+import { announce } from '@/shared/lib/announce';
 import { openWebPage } from '@/shared/lib/openWebPage';
 import { speakFrom } from '@/shared/lib/speakFrom';
 import { Button } from '@/shared/ui/Button';
@@ -52,17 +53,30 @@ export function FinishOnWebScreen({ reason }: { reason: keyof typeof TEXTS }) {
   // Back from the web, the check may get no answer: without this the screen would seem stuck.
   const { isRunning, issue, refresh } = useSync();
   const checkFailure = isRunning ? null : CHECK_FAILURES[issue ?? 'account-step'];
+  useEffect(() => {
+    if (isFocused && checkFailure !== null) announce(checkFailure);
+  }, [isFocused, checkFailure]);
+  // Its button stays while it runs: the focus of the screen readers is on it.
+  const [isRetrying, setIsRetrying] = useState(false);
+  const retry = async () => {
+    setIsRetrying(true);
+    await refresh();
+    setIsRetrying(false);
+  };
 
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
         <EmptyState icon="server" titleRef={titleRef} isInList {...TEXTS[reason]}>
           {failure === null ? null : <AlertBanner message={failure} />}
-          {checkFailure === null ? null : (
-            <>
-              <AlertBanner message={checkFailure} />
-              <Button variant="secondary" label="Réessayer" onPress={() => void refresh()} />
-            </>
+          {checkFailure === null ? null : <AlertBanner message={checkFailure} />}
+          {checkFailure === null && !isRetrying ? null : (
+            <Button
+              variant="secondary"
+              label="Réessayer"
+              busy={isRetrying}
+              onPress={() => void retry()}
+            />
           )}
           <Button
             icon="openOutside"

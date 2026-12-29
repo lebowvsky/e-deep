@@ -124,6 +124,8 @@ describe('LoginScreen', () => {
   });
 
   it('checks the fields before sending anything', async () => {
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
+    say.mockClear();
     await openSignIn();
 
     await signIn('', '');
@@ -132,7 +134,25 @@ describe('LoginScreen', () => {
     expect(
       screen.getByLabelText('Mot de passe, erreur, saisis ton mot de passe.'),
     ).toBeOnTheScreen();
+    expect(say.mock.calls).toEqual([['Saisis ton adresse e-mail.', { queue: true }]]);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('says which field the server refuses', async () => {
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
+    say.mockClear();
+    answer({
+      'POST mobile/auth/login': respond(400, {
+        code: 'validation-failed',
+        fieldErrors: { email: ['invalid'] },
+      }),
+    });
+    await openSignIn();
+
+    await signIn();
+
+    expect(await screen.findByLabelText(/^E-mail, erreur/)).toBeOnTheScreen();
+    expect(say).toHaveBeenCalledTimes(1);
   });
 
   it('signs in: diver id, database, then token, and opens the log', async () => {
@@ -285,7 +305,9 @@ describe('LoginScreen', () => {
 
     await signIn();
 
-    expect(screen.getByRole('button', { name: SIGNING_IN })).toBeBusy();
+    expect(screen.getByRole('button', { name: SIGNING_IN })).toHaveAccessibilityValue({
+      text: 'en cours',
+    });
     expect(screen.getByText('Connexion…')).toBeOnTheScreen();
   });
 

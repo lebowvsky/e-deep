@@ -173,9 +173,13 @@ describe('with changes not synced', () => {
 
     await press('Synchroniser d’abord');
 
-    expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeBusy();
+    expect(screen.getByRole('button', { name: 'Se déconnecter' })).toHaveAccessibilityValue({
+      text: 'en cours',
+    });
     await act(() => finish());
-    expect(screen.getByRole('button', { name: 'Se déconnecter' })).not.toBeBusy();
+    expect(screen.getByRole('button', { name: 'Se déconnecter' })).not.toHaveAccessibilityValue({
+      text: 'en cours',
+    });
   });
 
   it('stays signed in and says so when something is left', async () => {
@@ -326,7 +330,9 @@ describe('the screen (70)', () => {
     jest.mocked(useSync).mockReturnValue({ ...syncWith(null), hasLog: false, isRunning: true });
     await render(page());
     expect(screen.queryByText('État')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Synchroniser maintenant' })).toBeBusy();
+    expect(
+      screen.getByRole('button', { name: 'Synchroniser maintenant' }),
+    ).toHaveAccessibilityValue({ text: 'en cours' });
   });
 
   it('says that the app is too old before the log was ever downloaded', async () => {

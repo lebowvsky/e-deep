@@ -1,10 +1,11 @@
 import type { DiveFormSection } from '@e-deep/client/dive-form';
 import { describeDiveInLog } from '@e-deep/client/dives';
 import { Stack, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Platform, ScrollView } from 'react-native';
+import { useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
+import { Platform, ScrollView, type View } from 'react-native';
 
 import type { SignedInSession } from '@/features/auth/session/SessionProvider';
+import { speakFrom } from '@/shared/lib/speakFrom';
 import { headerMenu } from '@/shared/ui/headerMenu';
 import { useHeadTitle } from '@/shared/ui/useHeadTitle';
 
@@ -43,7 +44,8 @@ function LoadedDive({ id, tab, session }: LoadedDiveProps) {
     onStart: () => setLeavingLog(data ?? null),
     onFailure: () => setLeavingLog(null),
   });
-  const askAbandon = useAbandonChange(session);
+  const title = useRef<ComponentRef<typeof View>>(null);
+  const askAbandon = useAbandonChange(session, () => speakFrom(title.current));
   const router = useRouter();
   const { setNotice } = useDiveNotice();
   const [isChoosing, setIsChoosing] = useState(false);
@@ -67,6 +69,7 @@ function LoadedDive({ id, tab, session }: LoadedDiveProps) {
   return (
     <>
       <ReadyDive
+        titleRef={title}
         dive={dive}
         tab={tab}
         log={log}
@@ -87,6 +90,7 @@ function LoadedDive({ id, tab, session }: LoadedDiveProps) {
 }
 
 interface ReadyDiveProps {
+  titleRef: Ref<ComponentRef<typeof View>>;
   dive: LogbookDive;
   tab: LogTab;
   log: LogbookDive[];
@@ -95,7 +99,7 @@ interface ReadyDiveProps {
   onChoose: () => void;
 }
 
-function ReadyDive({ dive, tab, log, onDelete, onAbandon, onChoose }: ReadyDiveProps) {
+function ReadyDive({ titleRef, dive, tab, log, onDelete, onAbandon, onChoose }: ReadyDiveProps) {
   const router = useRouter();
   const insights = useMemo(() => describeDiveInLog(log, dive), [log, dive]);
   const { iosTitle, onHeadLayout, scrollProps } = useHeadTitle(dive.site.name);
@@ -125,6 +129,7 @@ function ReadyDive({ dive, tab, log, onDelete, onAbandon, onChoose }: ReadyDiveP
         {...scrollProps}
       >
         <DiveDetail
+          titleRef={titleRef}
           dive={dive}
           insights={insights}
           onEdit={edit}

@@ -1,9 +1,20 @@
 // What the pickers of the form share: a search, its rows, the action of a creation.
 import { useEffect, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type TextInput,
+} from 'react-native';
 
+import { useIsLargeText } from '@/shared/lib/useIsLargeText';
 import { Icon, type IconName } from '@/shared/ui/Icon';
 import { IconButton } from '@/shared/ui/IconButton';
+import { NamedTextInput } from '@/shared/ui/NamedTextInput';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
 /** Android opens no keyboard for a window that does not have the focus yet, even once shown. */
@@ -32,6 +43,10 @@ export function useFirstFocus(input: RefObject<ComponentRef<typeof TextInput> | 
   }, [input]);
 }
 
+/** After the focus moves to the field, whose name does not hold the error yet; there already, it says nothing. */
+export const announceError = (message: string) =>
+  AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
+
 interface PickerSearchProps {
   inputRef: Ref<ComponentRef<typeof TextInput>>;
   label: string;
@@ -52,9 +67,9 @@ export function PickerSearch({
   return (
     <View style={styles.search}>
       <Icon name="search" size={theme.iconSize.xl} />
-      <TextInput
+      <NamedTextInput
         ref={inputRef}
-        accessibilityLabel={label}
+        name={label}
         value={query}
         onChangeText={onQuery}
         placeholder={placeholder}
@@ -94,6 +109,8 @@ export function PickerRow({
   isDisabled = false,
   onPress,
 }: PickerRowProps) {
+  // Beside the texts, it would leave them too narrow: words cut in two.
+  const isAsideBelow = useIsLargeText();
   return (
     <Pressable
       accessibilityRole="button"
@@ -108,8 +125,9 @@ export function PickerRow({
       <View style={styles.rowTexts}>
         {title}
         {detail === null ? null : <Text style={styles.rowDetail}>{detail}</Text>}
+        {isAsideBelow ? aside : null}
       </View>
-      {aside}
+      {isAsideBelow ? null : aside}
     </Pressable>
   );
 }
@@ -122,10 +140,10 @@ export function PickerIcon({ name }: { name: IconName }) {
   );
 }
 
-/** « Créer »: drawn in the header of the sheet, read last. Put it after the fields. */
+/** « Créer », at the end of the header of the sheet: under the title when both do not fit. */
 export function SheetAction({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <View style={styles.actionArea} pointerEvents="box-none">
+    <View style={styles.actionArea}>
       <Pressable
         accessibilityRole="button"
         android_ripple={RIPPLE}
@@ -207,10 +225,10 @@ const styles = StyleSheet.create({
     color: theme.color.textMed,
   },
   actionArea: {
-    position: 'absolute',
-    // The top of the header, under the grabber of iOS.
-    top: Platform.OS === 'ios' ? theme.space[5] : theme.space[2],
-    right: theme.space[5],
+    flexGrow: 1,
+    alignItems: 'flex-end',
+    // Closer to the title than the header puts it: « Nouveau plongeur » fits beside it at 393 pt.
+    marginLeft: -theme.space[3],
   },
   action: {
     minHeight: theme.hitTarget,

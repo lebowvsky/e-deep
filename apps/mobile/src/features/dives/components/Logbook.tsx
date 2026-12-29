@@ -8,8 +8,16 @@ import {
   type LoggedDive,
 } from '@e-deep/client/dives';
 import { Stack, useIsFocused, useRouter, type NativeStackNavigationOptions } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Platform, RefreshControl, StyleSheet } from 'react-native';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type Ref,
+} from 'react';
+import { FlatList, Platform, RefreshControl, StyleSheet, type Text } from 'react-native';
 
 import type { SignedInSession } from '@/features/auth/session/SessionProvider';
 import { SyncLine } from '@/features/sync/components/SyncLine';
@@ -18,6 +26,7 @@ import type { Sync } from '@/features/sync/SyncProvider';
 import { useRequestedSync } from '@/features/sync/useRequestedSync';
 import { useUpdateNotice } from '@/features/sync/useUpdateNotice';
 import type { LostChange, MergedSite } from '@/shared/lib/localStore/logbook';
+import { speakFrom } from '@/shared/lib/speakFrom';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { iosSymbolOf } from '@/shared/ui/Icon';
@@ -89,7 +98,19 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
     mergedSites,
     isFocused && !isSearching && !isUpdateRequired && !isSyncOpen && sheet === null,
   );
-  useCountAnnouncement(selection.query, foundDives(selection.summary.count));
+  const skipCount = useCountAnnouncement(selection.query, foundDives(selection.summary.count));
+
+  /** What stays when a filter or a notice goes: the count, or the title of the empty log. */
+  const landing = useRef<ComponentRef<typeof Text>>(null);
+  const isFilterGone = useRef(false);
+  useEffect(() => {
+    // Once the count is the new one: it follows the query a little later.
+    if (!isFilterGone.current) return;
+    isFilterGone.current = false;
+    // It says the count.
+    skipCount();
+    speakFrom(landing.current);
+  }, [selection.query, skipCount]);
 
   const router = useRouter();
   // `navigate`, not `push`: two quick taps open the dive once.
@@ -136,10 +157,12 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
   }
 
   const removeFilter = (filter: DivesFilterKey) => {
+    isFilterGone.current = true;
     if (filter === 'q') closeSearch();
     else updateQuery(withoutFilter(query, filter));
   };
   const reset = () => {
+    isFilterGone.current = true;
     closeSearch();
     setQuery(withoutFilters);
   };
@@ -184,7 +207,12 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
               />
             )}
             {isSearching ? null : (
-              <LogNotices session={session} lostChanges={lostChanges} mergedSites={mergedSites} />
+              <LogNotices
+                session={session}
+                lostChanges={lostChanges}
+                mergedSites={mergedSites}
+                onLastRead={() => speakFrom(landing.current)}
+              />
             )}
             {hasDives ? (
               <>
@@ -203,6 +231,7 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
                   onRemove={removeFilter}
                 />
                 <ResultsLine
+                  ref={landing}
                   summary={selection.summary}
                   isSearch={q.trim() !== ''}
                   sort={sort}
@@ -223,7 +252,7 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
             />
           ) : // Nothing is said to be empty before the first read.
           data === undefined ? undefined : (
-            <EmptyLog onAdd={addDive} />
+            <EmptyLog titleRef={landing} onAdd={addDive} />
           )
         }
         refreshControl={
@@ -266,9 +295,16 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
 }
 
 /** Screen 14. */
-function EmptyLog({ onAdd }: { onAdd: () => void }) {
+function EmptyLog({
+  titleRef,
+  onAdd,
+}: {
+  titleRef: Ref<ComponentRef<typeof Text>>;
+  onAdd: () => void;
+}) {
   return (
     <EmptyState
+      titleRef={titleRef}
       icon="logbook"
       title="Ton carnet est vide"
       message="Ajoute ta première plongée. Pas besoin de réseau."

@@ -71,7 +71,9 @@ describe('DeviceGate', () => {
     await user.press(await screen.findByRole('button', { name: 'Réessayer' }));
 
     expect(screen.getByRole('header', { name: 'Démarrage impossible' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeBusy();
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toHaveAccessibilityValue({
+      text: 'en cours',
+    });
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeDisabled();
 
     finish();

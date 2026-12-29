@@ -3,7 +3,6 @@ import { AccessibilityInfo, Keyboard } from 'react-native';
 
 import { currentPasswordError, emailError, serverFieldError } from '@e-deep/client/session';
 
-import { announce } from '@/shared/lib/announce';
 import { confirmDiverChange } from '../dataLossAlerts';
 import { useSession } from '../session/SessionProvider';
 import {
@@ -20,6 +19,10 @@ export type SignInField = 'email' | 'password';
 
 export const SIGNING_IN = 'Connexion en cours';
 export const CAN_RETRY = 'Tu peux réessayer';
+
+/** Queued, after the field that takes the focus: its name does not hold the error yet. */
+const say = (message: string) =>
+  AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
 
 /** The message above the fields: see `AlertBanner`. */
 export interface SignInAlert {
@@ -104,7 +107,7 @@ export function useSignInForm(focusField: (field: SignInField) => void) {
     const firstError = next.email ?? next.password;
     if (firstError !== null) {
       focusField(next.email !== null ? 'email' : 'password');
-      announce(firstError);
+      say(firstError);
       return;
     }
 
@@ -131,6 +134,12 @@ export function useSignInForm(focusField: (field: SignInField) => void) {
       // Unless it was corrected in the meantime.
       if (refused.code === 'invalid-credentials') {
         setPasswordValue((current) => (current === submitted.password ? '' : current));
+      }
+      if (refused.code === 'invalid-fields') {
+        const message =
+          serverFieldError(refused, 'email', submitted.email) ??
+          serverFieldError(refused, 'password', submitted.password);
+        if (message !== null) say(message);
       }
       if (refused.code === 'too-many-attempts' && refused.until !== null && refused.until > now) {
         const seconds = Math.ceil((refused.until - now) / 1000);

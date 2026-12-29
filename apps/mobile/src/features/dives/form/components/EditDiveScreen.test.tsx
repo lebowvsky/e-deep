@@ -171,6 +171,13 @@ it('opens on what the dive holds, with its number (screen 38)', async () => {
   expect(jest.mocked(usePreventRemove).mock.lastCall?.[0]).toBe(false);
 });
 
+it('shows its title large on a long press, the bar not growing with the text', async () => {
+  await open();
+  const title = screen.getByRole('header', { name: /, numéro 3$/ });
+  expect(title).toHaveProp('accessibilityShowsLargeContentViewer', true);
+  expect(title).toHaveProp('accessibilityLargeContentTitle', expect.stringMatching(/, n° 3$/));
+});
+
 it('saves the change on the version it started from, and leaves the rest as it is', async () => {
   await open();
   await type(/^Profondeur max/, '30');
@@ -282,8 +289,8 @@ it('keeps what is typed, on its own version, when the dive changes elsewhere mea
 it('opens on the section to complete', async () => {
   await open('e2', 'conditions');
 
-  expect(button(/^Conditions, section 5 sur 6/)).toBeExpanded();
-  expect(button(/^Déroulé, section 2 sur 6/)).toBeCollapsed();
+  expect(button(/^Conditions, section 5 sur 6/)).toHaveAccessibilityValue({ text: 'développée' });
+  expect(button(/^Déroulé, section 2 sur 6/)).toHaveAccessibilityValue({ text: 'réduite' });
   expect(speakFrom).toHaveBeenCalled();
 });
 
@@ -324,7 +331,9 @@ describe('a dive the server refused (screen 36)', () => {
     await open();
 
     expect(screen.getByLabelText(SUMMARY)).toBeOnTheScreen();
-    expect(button('Palanquée, section 3 sur 6, à corriger, 3 plongeurs')).toBeExpanded();
+    expect(button('Palanquée, section 3 sur 6, à corriger, 3 plongeurs')).toHaveAccessibilityValue({
+      text: 'développée',
+    });
     expect(screen.getByLabelText('Membre introuvable')).toBeOnTheScreen();
     expect(
       button(
@@ -332,7 +341,9 @@ describe('a dive the server refused (screen 36)', () => {
       ),
     ).toBeOnTheScreen();
 
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
     await press('Retirer le membre introuvable');
+    expect(announce).toHaveBeenLastCalledWith('Membre introuvable retiré', { queue: true });
     expect(screen.queryByLabelText(SUMMARY)).not.toBeOnTheScreen();
     await save();
 

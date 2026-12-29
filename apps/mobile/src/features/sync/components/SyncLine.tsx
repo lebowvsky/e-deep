@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { LocalChanges } from '@/shared/lib/localStore/logbook';
@@ -22,6 +23,9 @@ interface SyncLineProps {
 export function SyncLine({ sync, changes, onRetry, onOpen }: SyncLineProps) {
   const now = useNow();
   const status = syncStatusOf(sync, now, changes);
+  // Its button stays while it runs: the focus of the screen readers is on it.
+  const [isRetrying, setIsRetrying] = useState(false);
+  if (isRetrying && !sync.isRunning && status?.canRetry !== true) setIsRetrying(false);
   if (status === null) return null;
   const { detail, note, spoken, canRetry } = status;
 
@@ -38,12 +42,17 @@ export function SyncLine({ sync, changes, onRetry, onOpen }: SyncLineProps) {
           {detail !== null ? <Text style={styles.detail}>{detail}</Text> : null}
           <Icon name="open" />
         </Pressable>
-        {canRetry ? (
+        {canRetry || isRetrying ? (
           <Pressable
-            style={styles.retry}
+            style={[styles.retry, !canRetry && styles.disabled]}
+            disabled={!canRetry}
+            accessibilityState={{ disabled: !canRetry }}
             accessibilityRole="button"
             accessibilityLabel="Réessayer la synchronisation"
-            onPress={onRetry}
+            onPress={() => {
+              setIsRetrying(true);
+              onRetry();
+            }}
           >
             <Text style={styles.retryLabel}>Réessayer</Text>
           </Pressable>
@@ -78,6 +87,9 @@ const styles = StyleSheet.create({
     minHeight: theme.hitTarget,
     minWidth: theme.hitTarget,
     justifyContent: 'center',
+  },
+  disabled: {
+    opacity: theme.opacity.disabled,
   },
   retryLabel: {
     ...nativeTextVariant('label'),
