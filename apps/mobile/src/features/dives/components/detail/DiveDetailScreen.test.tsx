@@ -78,6 +78,7 @@ const session: Session = {
   signIn: jest.fn(),
   signOut: jest.fn(),
   signOutEverywhere: jest.fn(),
+  deleteAccount: jest.fn(),
   eraseDevice: jest.fn(),
   retry: jest.fn(),
 };

@@ -187,6 +187,12 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   un 401 ne purge rien. Pendant l'appel, `localWrites` refuse avec `WritesPausedError` : la session peut continuer,
   l'écran dit de réessayer (contrairement à `ConnectionClosingError`, muette). Après le 204, purge en échec =
   « Déconnexion inachevée ». `signed-out` porte alors `done`, dit par la connexion jusqu'à la première saisie.
+- `deleteAccount` (écran 74) : `DELETE /api/me`, purge entière après le 204 seulement (`done: 'account-deleted'`). Ne passe
+  pas `onUnauthenticated` : un `401 invalid-credentials` est un mot de passe refusé. Pendant l'appel, le 401 d'une
+  autre requête attend sa réponse. `deletionTrace` classe les échecs ; après `unconfirmed`, un 401 purge au lieu de
+  verrouiller (`device-erased`) ; après `failed` (réseau, 500, 503), seulement si le plongeur redemande la suppression. Oublié
+  dès que l'API reconnaît la session ou que le plongeur écrit. Tout changement ici : compléter
+  `SessionProvider.test.tsx`, « deleting the account ».
 - `signIn` : une garde `useRef` dans `useSignInForm` ; deux appuis dans le même rendu ne lancent
   qu'un login (un second ouvrirait une session serveur jamais révoquée).
 - 401 : tout appel authentifié lit le token par `readToken()` et passe `session.onUnauthenticated`
@@ -242,6 +248,8 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   mocker `react-native-safe-area-context` par son `jest/mock`, sinon elle reste vide.
 - Menu « … » : `headerMenu()` (`shared/ui/headerMenu.tsx`), du système sur iOS, dessiné par l'app sur Android
   (`Stack.Toolbar.Menu` y demande `@expo/ui`, non installé).
+- Champs : `shared/ui/Field.tsx` et `fieldText.ts` (nom lu d'un seul tenant) ; mot de passe avec l'œil :
+  `features/auth/components/PasswordField.tsx`. Bouton destructif : `variant="danger"`, jamais sur `surface2`.
 - Icônes : `shared/ui/Icon.tsx` (`expo-symbols`), noms de la critique § 3.4 ; toujours décoratives, le
   texte voisin dit la même chose.
   Jamais `SymbolView` directement : sur Android il agrandit l'icône avec le texte, dans une boîte qui la rogne.

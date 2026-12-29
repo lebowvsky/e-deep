@@ -16,10 +16,10 @@ import { IconButton } from '@/shared/ui/IconButton';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
 import type { FormFields } from '../../formFields';
-import { spokenField } from '../../formText';
+import { spokenField } from '@/shared/ui/fieldText';
 import type { TeamChoices } from '../../teamChoices';
 import { FieldSlot } from '../BoundFields';
-import { FieldNote } from '../Field';
+import { FieldNote } from '@/shared/ui/Field';
 import { memberOf, type NewMember } from '../TeamPicker';
 
 const ADD = 'Ajouter un plongeur';

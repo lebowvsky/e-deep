@@ -2,7 +2,7 @@
 import { isRecord, isString } from '@e-deep/client/guards';
 import { ApiError } from '@e-deep/client/http';
 import { AuthError, toAuthFailure } from '@e-deep/client/session';
-import type { MobileLoginRequest } from '@e-deep/shared';
+import type { DeleteAccountRequest, MobileLoginRequest } from '@e-deep/shared';
 
 import { createAppApiClient } from '@/shared/lib/apiClient/apiClient';
 import { isSessionToken } from '@/shared/lib/sessionToken';
@@ -15,6 +15,12 @@ export const LOGOUT_TIMEOUT_MS = 3_000;
 // The body is checked below, by `isLoginSession`: a session opened by an answer off contract must
 // still be revoked.
 const isAnyBody = (_value: unknown): _value is unknown => true;
+
+/** An expected refusal as an `AuthError`, anything else as it is. */
+function toRefusal(error: unknown): unknown {
+  const failure = error instanceof ApiError ? toAuthFailure(error) : null;
+  return failure === null ? error : new AuthError(failure, { cause: error });
+}
 
 /**
  * `POST /api/mobile/auth/login`. An expected refusal (`401 invalid-credentials`, `429`) becomes an
@@ -29,9 +35,7 @@ export async function login(credentials: MobileLoginRequest): Promise<LoginSessi
   try {
     body = await client.post('mobile/auth/login', credentials, isAnyBody);
   } catch (error) {
-    const failure = error instanceof ApiError ? toAuthFailure(error) : null;
-    if (failure !== null) throw new AuthError(failure, { cause: error });
-    throw error;
+    throw toRefusal(error);
   }
   if (isLoginSession(body)) return body;
   if (isRecord(body) && isString(body.token) && isSessionToken(body.token)) {
@@ -69,4 +73,19 @@ export async function logoutEverywhere(
   onUnauthenticated: () => void,
 ): Promise<void> {
   await createAppApiClient({ token, onUnauthenticated }).postNoContent('auth/logout-all');
+}
+
+/**
+ * `DELETE /api/me` (204), the password typed again. Two `401`s are told apart by their code: a wrong
+ * password (`invalid-credentials`), and a session that is over (`unauthenticated`); neither calls a
+ * session handler, the caller decides.
+ * @throws AuthError, ApiError, ApiConfigurationError
+ */
+export async function deleteAccount(token: string, password: string): Promise<void> {
+  const body: DeleteAccountRequest = { password };
+  try {
+    await createAppApiClient({ token }).delete('me', { body });
+  } catch (error) {
+    throw toRefusal(error);
+  }
 }

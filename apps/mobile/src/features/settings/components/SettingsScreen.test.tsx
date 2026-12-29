@@ -27,7 +27,8 @@ jest.mock('react-native-safe-area-context', () => {
   );
   return mock;
 });
-jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: jest.fn() }) }));
+const mockNavigate = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: mockNavigate }) }));
 jest.mock('@/shared/config/version', () => ({ appVersion: () => '1.2.3' }));
 jest.mock('@/features/auth/session/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/sync/SyncProvider', () => ({ useSync: jest.fn() }));
@@ -61,6 +62,7 @@ const SESSION: Session = {
   signIn: jest.fn(),
   signOut,
   signOutEverywhere,
+  deleteAccount: jest.fn(),
   eraseDevice: jest.fn(),
   retry: jest.fn(),
 };
@@ -322,6 +324,12 @@ describe('the screen (70)', () => {
     jest.mocked(useSync).mockReturnValue({ ...syncWith('client-outdated'), hasLog: false });
     await render(page());
     expect(screen.getByText(APP_OUTDATED)).toBeOnTheScreen();
+  });
+
+  it('leads to the deletion of the account, which it does not start', async () => {
+    await render(page());
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Supprimer mon compte' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/delete-account');
   });
 
   it('offers no sync to an outdated app', async () => {

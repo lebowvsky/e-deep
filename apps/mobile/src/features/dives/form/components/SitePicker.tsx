@@ -15,7 +15,7 @@ import { nativeTextVariant, theme } from '@/theme/theme';
 
 import { useCountAnnouncement } from '../../hooks/useCountAnnouncement';
 import type { SiteChoices } from '../siteChoices';
-import { InputField } from './Field';
+import { InputField } from '@/shared/ui/Field';
 import {
   KEYBOARD_DELAY_MS,
   PickerIcon,

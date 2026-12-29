@@ -1,6 +1,7 @@
 // The session steps on the device (D51, D57), without React: what is stored, in which order, and
 // what is purged when something fails.
-import { isApiHttpError } from '@e-deep/client/http';
+import { ApiError, isApiHttpError } from '@e-deep/client/http';
+import { AuthError, isAuthFailure } from '@e-deep/client/session';
 
 import type { SqlConnection } from '@/shared/lib/db/connection';
 import { DatabaseKeyMismatchError, openDiverDatabase } from '@/shared/lib/db/database';
@@ -21,7 +22,7 @@ import {
   writeToken,
 } from '@/shared/lib/secureStore/secureStore';
 
-import { fetchMe, login, logout, logoutEverywhere } from '../api/authApi';
+import { deleteAccount, fetchMe, login, logout, logoutEverywhere } from '../api/authApi';
 import { isSessionMe, toStoredProfile, type SessionMe } from '../api/sessionMe';
 import {
   lockSession,
@@ -301,11 +302,13 @@ export async function checkSession(session: SessionToCheck): Promise<CheckedSess
  * Signs out: the API is told when it can be (short timeout; a network failure or a 401 is ignored),
  * then everything of the diver is purged from the device. A token that cannot be read stops here,
  * nothing purged (it could not be revoked); a malformed one has nothing to revoke and is purged.
- * `isRevoked`: the API has already ended the session, it is not told again.
- * @throws SignOutError when the token may still be on the device (see `purgeSession`).
+ * `isRevoked`: the API has already ended the session, it is not told again. The purge must then be
+ * whole: the sign-in screen is about to say so.
+ * @throws SignOutError when the token may still be on the device (see `purgeSession`);
+ * DatabasePurgeError, SecureStoreError when `isRevoked`.
  */
 export async function signOutDiver(isRevoked = false): Promise<void> {
-  if (isRevoked) return purgeSession();
+  if (isRevoked) return purgeLocalData();
   let token: string | null;
   try {
     token = await readToken();
@@ -336,5 +339,51 @@ export async function revokeEverySession(onUnauthenticated: () => void): Promise
   } catch (error) {
     if (isApiHttpError(error, 401)) return false;
     throw error;
+  }
+}
+
+/**
+ * Asks the API to delete the account; nothing is purged here. Resolves to `false` when the session was
+ * over already, which says nothing of the account.
+ * @throws AuthError (wrong password, too many attempts), ApiError, ApiConfigurationError,
+ * SecureStoreError, MalformedSecureValueError. See `deletionTrace` for what is known of the account.
+ */
+export async function requestAccountDeletion(password: string): Promise<boolean> {
+  const token = await readToken();
+  if (token === null) return false;
+  try {
+    await deleteAccount(token, password);
+    return true;
+  } catch (error) {
+    if (isAuthFailure(error, 'unauthenticated')) return false;
+    throw error;
+  }
+}
+
+/**
+ * What a failed `requestAccountDeletion` says of the account:
+ * - `refused`: the API answered this session, the account is there;
+ * - `unconfirmed`: the request left and its answer never came, the account may be gone;
+ * - `failed`: no connection or an error of the API; the account is there, unless the connection was cut
+ *   right after the deletion;
+ * - `not-sent`: nothing new.
+ */
+export type DeletionTrace = 'refused' | 'unconfirmed' | 'failed' | 'not-sent';
+
+/** A proxy that lost the API while it worked. */
+const LOST_ANSWER = [502, 504];
+
+export function deletionTrace(error: unknown): DeletionTrace {
+  if (error instanceof AuthError) return 'refused';
+  if (!(error instanceof ApiError)) return 'not-sent';
+  switch (error.kind) {
+    case 'network':
+      return 'failed';
+    case 'timeout':
+    case 'invalid-response':
+      return 'unconfirmed';
+    case 'http':
+      if (error.status === undefined || error.status < 500) return 'refused';
+      return LOST_ANSWER.includes(error.status) ? 'unconfirmed' : 'failed';
   }
 }

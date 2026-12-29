@@ -15,7 +15,7 @@ import { useChoiceMenu } from '@/shared/ui/choiceMenu';
 import type { FormFields } from '../../formFields';
 import { FIELD_NAMES } from '../../formText';
 import { ChoiceField, choicesOf, FieldSlot, LineInput, NumberInput, Pair } from '../BoundFields';
-import { ButtonField } from '../Field';
+import { ButtonField } from '@/shared/ui/Field';
 
 const ENTRIES = choicesOf(ENTRY_TYPES, ENTRY_TYPE_LABELS);
 const MOMENTS = choicesOf(TIMES_OF_DAY, TIME_OF_DAY_LABELS);

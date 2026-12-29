@@ -15,7 +15,7 @@ import {
 } from '../../formText';
 import type { MomentField } from '../../pickedMoment';
 import { FieldSlot, NumberInput, Pair } from '../BoundFields';
-import { ButtonField } from '../Field';
+import { ButtonField } from '@/shared/ui/Field';
 import { SectionNumber, sectionStyles } from '../FormSection';
 
 const NEW_SITE_HINT = 'Nouveau site : il sera créé à l’enregistrement.';

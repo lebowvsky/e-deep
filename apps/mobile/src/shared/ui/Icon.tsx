@@ -36,11 +36,14 @@ const SYMBOLS = {
   done: { ios: 'checkmark.circle', android: 'check_circle' },
   empty: { ios: 'circle', android: 'radio_button_unchecked' },
   partial: { ios: 'circle.lefthalf.filled', android: 'contrast' },
+  buddies: { ios: 'person.2', android: 'group' },
   addDiver: { ios: 'person.badge.plus', android: 'person_add' },
   // Not in the table of the critique (`user-x` in the mockups).
   missingDiver: { ios: 'person.slash', android: 'person_off' },
   edit: { ios: 'pencil', android: 'edit' },
   allDevices: { ios: 'laptopcomputer.and.iphone', android: 'devices' },
+  show: { ios: 'eye', android: 'visibility' },
+  hide: { ios: 'eye.slash', android: 'visibility_off' },
   signOut: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
 } as const satisfies Record<string, Exclude<SymbolViewProps['name'], string>>;
 

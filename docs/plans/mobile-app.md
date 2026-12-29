@@ -587,6 +587,14 @@ Règles communes à toutes les phases :
   retour à la session ; une réponse arrivée après une nouvelle connexion est ignorée. Une réponse perdue est dite
   comme un échec : l'appel suivant reçoit un 401 et garde les données.
 
+- **Lot 2, choix** : seul un 204 fait dire « Compte supprimé », une fois l'appareil effacé en entier. Mot de passe
+  refusé et session refusée sont deux 401, distingués par leur code. Suppression sans réponse (délai dépassé, 502, 504) :
+  l'app dit que le compte est peut-être supprimé, et une session ensuite refusée efface l'appareil, sans affirmer que le
+  compte a disparu. Après un simple échec réseau, rien n'est annoncé : seule une nouvelle demande de suppression
+  efface alors l'appareil, un autre 401 garde les données (des plongées non synchronisées seraient sinon perdues sans
+  prévenir). Ce souvenir est en mémoire seulement : app arrêtée entre-temps, les données restent chiffrées et
+  verrouillées, effaçables depuis la connexion.
+
 ### M6 : accessibilité et finitions
 
 - **Objectif** : niveau de qualité d'une app native avant la bêta externe.

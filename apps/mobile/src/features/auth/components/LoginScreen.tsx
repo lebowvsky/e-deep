@@ -16,18 +16,38 @@ import { nativeTextVariant, textVariant, theme } from '@/theme/theme';
 import { useSignInForm, type SignInField } from '../hooks/useSignInForm';
 import { confirmErase } from '../dataLossAlerts';
 import { useSignOut } from '../hooks/useSignOut';
-import { useSession } from '../session/SessionProvider';
+import { useSession, type SignOutReport } from '../session/SessionProvider';
 import { AlertBanner } from './AlertBanner';
 import { NoticeBanner } from './NoticeBanner';
 import { SessionExpiredBanner } from './SessionExpiredBanner';
 
 export const ERASE_FAILED = 'L’effacement n’a pas abouti. Réessaie.';
 
+const REPORTS = {
+  'signed-out-everywhere': {
+    tone: 'success',
+    title: 'Tous tes appareils sont déconnectés',
+    message: 'Reconnecte-toi pour continuer sur cet appareil.',
+  },
+  'account-deleted': {
+    tone: 'success',
+    title: 'Compte supprimé',
+    message: 'Ton compte et ton carnet ont été effacés, ainsi que les données de cet appareil.',
+  },
+  // Without mockup. Nothing says that the account is gone.
+  'device-erased': {
+    tone: 'info',
+    title: 'Données de cet appareil effacées',
+    message:
+      'La suppression de ton compte n’a pas été confirmée. Si tu peux encore te connecter, il existe toujours.',
+  },
+} as const satisfies Record<SignOutReport, ComponentProps<typeof NoticeBanner>>;
+
 type TextInputHandle = ComponentRef<typeof TextInput>;
 
 /**
- * The sign-in (D51), with the notice of an expired session (screen 52) or of a sign-out
- * everywhere (screen 73, until the diver types), and « Effacer les données de
+ * The sign-in (D51), with the notice of an expired session (screen 52) or of how
+ * the session ended (screens 73 and 74, until the diver types), and « Effacer les données de
  * cet appareil » (screen 75). The rest is still to be redrawn from screen 51.
  */
 export function LoginScreen() {
@@ -61,13 +81,7 @@ export function LoginScreen() {
           </Text>
 
           {lock !== null ? <SessionExpiredBanner unsyncedCount={lock.unsyncedCount} /> : null}
-          {done !== undefined && !hasTyped ? (
-            <NoticeBanner
-              tone="success"
-              title="Tous tes appareils sont déconnectés"
-              message="Reconnecte-toi pour continuer sur cet appareil."
-            />
-          ) : null}
+          {done !== undefined && !hasTyped ? <NoticeBanner {...REPORTS[done]} /> : null}
           {erasure.failure !== null ? <AlertBanner message={erasure.failure} /> : null}
           {form.message !== null ? <AlertBanner message={form.message} /> : null}
 

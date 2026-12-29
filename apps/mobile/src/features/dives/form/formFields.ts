@@ -2,7 +2,7 @@ import type { DiveFormField, DiveFormValues } from '@e-deep/client/dive-form';
 import type { ComponentRef, RefCallback } from 'react';
 import type { TextInput, View } from 'react-native';
 
-import type { FieldIssues } from './formText';
+import type { FieldIssues } from '@/shared/ui/fieldText';
 import type { TypedField } from './numberFields';
 import type { DiveForm } from './useDiveForm';
 
