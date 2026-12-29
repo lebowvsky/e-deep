@@ -3,7 +3,7 @@
 import { ApiError } from '@e-deep/client/http';
 import { syncEvent, syncParticipation, syncSite } from '@e-deep/client/testing';
 import type { MeResponse, SyncPullResponse } from '@e-deep/shared';
-import { act, render, userEvent, waitFor } from '@testing-library/react-native';
+import { act, render, userEvent, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { Alert, AppState, Text, type AppStateStatus } from 'react-native';
@@ -546,14 +546,52 @@ describe('launch with a stored profile', () => {
     await renderRouter(APP_ROOT, { initialUrl: '/' });
 
     expect(await screen.findByRole('header', { name: 'Session' })).toBeOnTheScreen();
-    expect(await screen.findByText('Le téléchargement n’a pas abouti')).toBeOnTheScreen();
+    // The log and the sites, mounted together.
+    expect(await screen.findAllByText('Le téléchargement n’a pas abouti')).toHaveLength(2);
     expect(device.token).toBe(TOKEN);
     expect(purgeLocalData).not.toHaveBeenCalled();
 
     answer({ 'GET me': respond(200, meResponse()), ...pulls });
-    await userEvent.setup().press(screen.getByRole('button', { name: 'Réessayer' }));
+    const [retry] = screen.getAllByRole('button', { name: 'Réessayer' });
+    if (retry !== undefined) await userEvent.setup().press(retry);
 
     expect(await findLogUpToDate()).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['/sites', '/sites/site', '/sites/dives/event'],
+    ['/dives', '/dives/sites/site', '/dives/event'],
+  ])('opens a site and its dive without leaving the tab (%s)', async (home, sitePath, divePath) => {
+    answer({
+      'GET me': respond(200, meResponse()),
+      ...pulls,
+      'GET sync/pull?v=1': respond(200, {
+        ...EMPTY_PAGE,
+        sites: [syncSite('site', { name: 'Pointe de la Revellata' })],
+        events: [syncEvent('event', 'site')],
+        participations: [syncParticipation('participation', 'event')],
+      }),
+    });
+    await renderRouter(APP_ROOT, { initialUrl: home });
+    const user = userEvent.setup();
+    if (home === '/dives') {
+      await user.press(await screen.findByRole('button', { name: /^Plongée 1,/ }));
+      await user.press(await screen.findByRole('header', { name: /^Plongée 1,/ }));
+    } else {
+      await user.press(
+        await screen.findByRole('button', { name: /^Pointe de la Revellata.*1 plongée$/ }),
+      );
+    }
+    expect(screen).toHavePathname(sitePath);
+
+    const detail = within(await screen.findByTestId('site-detail'));
+    await user.press(detail.getByRole('button', { name: /^Plongée 1,/ }));
+    expect(screen).toHavePathname(divePath);
+
+    await act(() => router.back());
+    expect(screen).toHavePathname(sitePath);
+    await act(() => router.dismissTo(home === '/dives' ? '/dives' : '/sites'));
+    expect(screen).toHavePathname(home);
   });
 
   it('shows the pulled dives, and reads them again after each sync', async () => {
@@ -569,7 +607,7 @@ describe('launch with a stored profile', () => {
       'GET sync/pull?v=1': respond(200, { ...EMPTY_PAGE, ...dive }),
     });
     await renderRouter(APP_ROOT, { initialUrl: '/' });
-    expect(await screen.findByText('Pointe de la Revellata')).toBeOnTheScreen();
+    await waitFor(() => expect(screen.getAllByText('Pointe de la Revellata')).toHaveLength(2));
     expect(screen.getByLabelText('1 plongée, 42 minutes')).toBeOnTheScreen();
 
     const renamed = { ...site, name: 'Punta Revellata' };
@@ -582,7 +620,8 @@ describe('launch with a stored profile', () => {
       changeAppState('active');
     });
 
-    expect(await screen.findByText('Punta Revellata')).toBeOnTheScreen();
+    // In the log and in the sites.
+    await waitFor(() => expect(screen.getAllByText('Punta Revellata')).toHaveLength(2));
   });
 
   it('syncs again back from the background only', async () => {

@@ -243,10 +243,13 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 
 ## Navigation et écrans
 
-- `(app)/(tabs)/` : onglets natifs (`expo-router/native-tabs`, D91), Carnet et Réglages jusqu'à M4 ;
+- `(app)/(tabs)/` : onglets natifs (`expo-router/native-tabs`, D91), Carnet, Sites et Réglages ;
   chaque onglet a sa pile et l'en-tête système de `shared/ui/tabStackOptions.ts`. Sur iOS l'écran doit
   défiler avec `contentInsetAdjustmentBehavior="automatic"`, et l'en-tête reste **sans fond** (iOS 26
   cache sinon le grand titre). Le thème sombre des barres vient du `ThemeProvider` du layout racine.
+- Une plongée et un site s'ouvrent depuis Carnet et Sites, chacun dans sa pile : l'écran reçoit `tab` et prend ses
+  adresses dans `LOG_ROUTES` (`features/dives/logRoutes.ts`), jamais une route en dur. Les onglets sont montés
+  ensemble : une annonce ou un message bref attend `useIsFocused()`.
 - `(app)/_layout` : pile au-dessus des onglets, pour les tâches en plein écran (`(app)/dives/new`, `(app)/dives/[id]/edit`), en-tête et
   « Annuler » de `shared/ui/modalOptions.tsx`.
 - Sheet : `shared/ui/Sheet.tsx`, une `Modal` de React Native (`pageSheet` sur iOS), avec son propre
@@ -269,6 +272,8 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 - Icônes : `shared/ui/Icon.tsx` (`expo-symbols`), noms de la critique § 3.4 ; toujours décoratives, le
   texte voisin dit la même chose.
   Jamais `SymbolView` directement : sur Android il agrandit l'icône avec le texte, dans une boîte qui la rogne.
+- `features/sites/` : `useLocalSiteList` (sites de la base et plongées du carnet, joints en mémoire), `localSites.ts`
+  (régions, recherche), `siteText.ts` (textes affichés et lus). Lecture seule : un site se modifie sur le web.
 - `features/dives/` : `useLogbook` (base locale → `LogbookDive`, la plongée entière), seule lecture du carnet :
   le détail (`components/detail/`) y prend la sienne, sans autre requête. `LogGate` : rien du carnet
   avant le premier téléchargement complet. `diveText.ts` et `detailText.ts` : textes affichés et lus.

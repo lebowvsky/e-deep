@@ -2,6 +2,7 @@
 // `SitesRepository` port (the HTTP adapter stays in each app).
 export { findMatchingSite, SAME_SITE_MAX_KM, type MatchableSite } from './findMatchingSite';
 export { SITE_TYPE_LABELS } from './labels';
+export { regionGroupOf } from './regionGroup';
 export { searchSites, searchWords, type SearchableSite } from './searchSites';
 export {
   createSite,

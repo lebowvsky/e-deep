@@ -23,12 +23,19 @@ import { ConnectionClosingError } from '@/shared/lib/db/transaction';
 import { queryClient } from '@/shared/lib/query/queryClient';
 
 import { DiveNoticeProvider, DiveNoticeToast } from '../../DiveNotice';
+import type { LogTab } from '../../logRoutes';
 import { FULL_DIVE, LOCAL_DIVES } from '../../testing/localDives';
 import { DiveDetailScreen } from './DiveDetailScreen';
 
-const mockRouter = { replace: jest.fn(), push: jest.fn(), dismissTo: jest.fn() };
+const mockRouter = {
+  navigate: jest.fn(),
+  replace: jest.fn(),
+  push: jest.fn(),
+  dismissTo: jest.fn(),
+};
 jest.mock('expo-router', () => ({
   Stack: { Screen: jest.fn(() => null) },
+  useIsFocused: () => true,
   useRouter: () => mockRouter,
 }));
 jest.mock('react-native-safe-area-context', () => {
@@ -85,11 +92,11 @@ const session: Session = {
   retry: jest.fn(),
 };
 
-const show = (id: string) =>
+const show = (id: string, tab: LogTab = 'dives') =>
   render(
     <QueryClientProvider client={queryClient}>
       <DiveNoticeProvider>
-        <DiveDetailScreen id={id} />
+        <DiveDetailScreen id={id} tab={tab} />
         <DiveNoticeToast kind="deleted" />
       </DiveNoticeProvider>
     </QueryClientProvider>,
@@ -195,7 +202,7 @@ it('offers to edit and delete, and nothing to complete in a full dive', async ()
   if (edit?.type === 'action') edit.onPress();
   expect(mockRouter.push).toHaveBeenCalledWith({
     pathname: '/dives/[id]/edit',
-    params: { id: 'e3' },
+    params: { id: 'e3', tab: 'dives' },
   });
 });
 
@@ -209,7 +216,7 @@ it('leads to the section to complete (screen 21)', async () => {
 
   expect(mockRouter.push).toHaveBeenCalledWith({
     pathname: '/dives/[id]/edit',
-    params: { id: 'e2', section: 'conditions' },
+    params: { id: 'e2', tab: 'dives', section: 'conditions' },
   });
 });
 
@@ -298,7 +305,7 @@ describe('a dive the server refused (screen 23)', () => {
 
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/dives/[id]/edit',
-      params: { id: 'e3' },
+      params: { id: 'e3', tab: 'dives' },
     });
   });
 
@@ -563,5 +570,52 @@ describe('a dive changed elsewhere (screen 62)', () => {
     expect(announce).toHaveBeenLastCalledWith('Les versions ont changé, rien n’a été fait');
     expect(device.snapshot().outbox).toEqual([]);
     expect(screen.getByText('Deux versions différentes')).toBeOnTheScreen();
+  });
+});
+
+describe('the site of the dive', () => {
+  it.each([
+    ['dives', '/dives/sites/[id]'],
+    ['sites', '/sites/[id]'],
+  ] as const)('opens from its title, in the stack of the tab (%s)', async (tab, pathname) => {
+    await show('e3', tab);
+    const heading = await screen.findByRole('header', {
+      name: 'Plongée 3, Pointe de la Revellata',
+    });
+    expect(heading).toHaveProp('accessibilityHint', 'Ouvre la fiche du site');
+    await userEvent.press(heading);
+    expect(mockRouter.navigate).toHaveBeenCalledWith({ pathname, params: { id: 's1' } });
+  });
+
+  it('opens nothing while the device does not hold it', async () => {
+    read.mockResolvedValue([{ ...FULL_DIVE, site: null }]);
+    await show('e3');
+    const heading = await screen.findByRole('header', { name: 'Plongée 3, Site à synchroniser' });
+    await userEvent.press(heading);
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe('a dive opened from its site', () => {
+  it('leads back to the sites once deleted', async () => {
+    await show('e3', 'sites');
+    await screen.findByRole('header', { name: 'Plongée 3, Pointe de la Revellata' });
+    await chooseDelete('Supprimer');
+    await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/sites'));
+  });
+
+  it('leads back to the sites when it does not exist any more', async () => {
+    await show('gone', 'sites');
+    await userEvent.press(await screen.findByRole('button', { name: 'Retour aux sites' }));
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/sites');
+  });
+
+  it('opens its neighbour in the same tab', async () => {
+    await show('e3', 'sites');
+    await userEvent.press(await screen.findByRole('button', { name: /^Plongée précédente/ }));
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: '/sites/dives/[id]',
+      params: { id: 'e2' },
+    });
   });
 });

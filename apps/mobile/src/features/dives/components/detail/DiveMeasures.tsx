@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useIsLargeText } from '@/shared/lib/useIsLargeText';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
-import { measuresOf } from '../../detailText';
+import { measuresOf, type Measure } from '../../detailText';
 import type { LogbookDive } from '../../toLoggedDive';
 
 interface DiveMeasuresProps {
@@ -16,27 +16,12 @@ interface DiveMeasuresProps {
 export function DiveMeasures({ dive, isRecord }: DiveMeasuresProps) {
   const isLargeText = useIsLargeText();
   const [depth, duration, water, visibility] = measuresOf(dive, isRecord).map((measure, index) => (
-    <View
+    <MeasureTile
       key={measure.label}
-      style={[styles.tile, !isLargeText && styles.half]}
-      accessible
-      accessibilityLabel={measure.spoken}
-    >
-      <Text style={styles.label}>{measure.label}</Text>
-      <Text
-        style={[
-          styles.value,
-          index === 0 && isRecord && styles.record,
-          measure.isMissing === true && styles.missing,
-        ]}
-      >
-        {measure.value}
-        {measure.unit !== undefined ? (
-          <Text style={styles.unit}>{`\u00A0${measure.unit}`}</Text>
-        ) : null}
-      </Text>
-      {measure.caption !== undefined ? <Text style={styles.caption}>{measure.caption}</Text> : null}
-    </View>
+      measure={measure}
+      isRecord={index === 0 && isRecord}
+      isHalf={!isLargeText}
+    />
   ));
   const pair = isLargeText ? styles.column : styles.row;
   return (
@@ -49,6 +34,40 @@ export function DiveMeasures({ dive, isRecord }: DiveMeasuresProps) {
         {water}
         {visibility}
       </View>
+    </View>
+  );
+}
+
+interface MeasureTileProps {
+  measure: Measure;
+  /** The record of the diver, in the accent colour. */
+  isRecord?: boolean;
+  /** Beside another one. */
+  isHalf: boolean;
+}
+
+/** A figure with its label and what it means, read as one element. */
+export function MeasureTile({ measure, isRecord = false, isHalf }: MeasureTileProps) {
+  return (
+    <View
+      style={[styles.tile, isHalf && styles.half]}
+      accessible
+      accessibilityLabel={measure.spoken}
+    >
+      <Text style={styles.label}>{measure.label}</Text>
+      <Text
+        style={[
+          styles.value,
+          isRecord && styles.record,
+          measure.isMissing === true && styles.missing,
+        ]}
+      >
+        {measure.value}
+        {measure.unit !== undefined ? (
+          <Text style={styles.unit}>{`\u00A0${measure.unit}`}</Text>
+        ) : null}
+      </Text>
+      {measure.caption !== undefined ? <Text style={styles.caption}>{measure.caption}</Text> : null}
     </View>
   );
 }

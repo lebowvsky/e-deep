@@ -48,6 +48,7 @@ import { useDiveNotice } from '../../DiveNotice';
 import type { LogbookDive } from '../../toLoggedDive';
 import { createFieldNodes } from '../fieldNodes';
 import type { FormFields } from '../formFields';
+import { LOG_ROUTES, type LogTab } from '../../logRoutes';
 import { editedDiveSubject, type FormSubject } from '../formSubject';
 import { announcedField, type SectionState } from '../formText';
 import {
@@ -87,6 +88,8 @@ export interface DiveFormProps {
   /** The log, latest first. */
   log: readonly LogbookDive[];
   siteChoices: SiteChoices;
+  /** The tab that shows the dive once saved. */
+  tab?: LogTab;
 }
 
 type FoldingSection = Exclude<DiveFormSection, 'essential'>;
@@ -107,6 +110,7 @@ export function DiveForm({
   sync,
   log,
   siteChoices,
+  tab = 'dives',
 }: DiveFormProps) {
   const router = useRouter();
   const { setNotice } = useDiveNotice();
@@ -340,7 +344,7 @@ export function DiveForm({
     await sync.sendLocalWrite();
     setNotice({ kind: 'saved', number });
     allowLeaving();
-    router.dismissTo({ pathname: '/dives/[id]', params: { id: outcome.id } });
+    router.dismissTo({ pathname: LOG_ROUTES[tab].dive, params: { id: outcome.id } });
   };
 
   // ── Drawing ───────────────────────────────────────────────────────────────────────────────

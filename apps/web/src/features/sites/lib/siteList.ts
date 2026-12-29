@@ -2,7 +2,7 @@
 import type { SiteEntry, SiteType, SiteZone } from '@e-deep/client/model';
 import type { MapSite } from '@/shared/ui/MapView';
 import { SITE_ZONES } from '@e-deep/client/model';
-import { searchSites } from '@e-deep/client/sites';
+import { regionGroupOf, searchSites } from '@e-deep/client/sites';
 
 export const SITE_SORTS = ['dives', 'name', 'last', 'depth'] as const;
 export type SiteSort = (typeof SITE_SORTS)[number];
@@ -39,16 +39,6 @@ export const DEFAULT_SITE_LIST_QUERY: SiteListQuery = {
   toComplete: false,
   sort: 'dives',
 };
-
-/** « Calvi · Corse » → « Corse »: the broadest part of the region, for the filter and the count. */
-export function regionGroupOf(region: string | null): string | null {
-  if (region === null) return null;
-  const parts = region
-    .split('·')
-    .map((part) => part.trim())
-    .filter((part) => part !== '');
-  return parts.at(-1) ?? null;
-}
 
 /** Region groups of the sites, by name. */
 export function regionGroups(entries: readonly SiteEntry[]): string[] {

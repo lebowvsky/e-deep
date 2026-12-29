@@ -550,6 +550,14 @@ Règles communes à toutes les phases :
 - **Revue** : §6.1. Pas de revue sécurité dédiée (aucune écriture).
 - **RGPD** : les tuiles ne portent pas de donnée de santé, mais la position des sites est envoyée
   au fournisseur de tuiles par les requêtes de zone : à mentionner dans la politique (M7).
+- **Lots** (validés par le porteur le 2026-12-29) : 1. sites hors ligne : onglet, liste et recherche (43), fiche (44)
+  sans carte, accès depuis le détail d'une plongée ; 2. 🔒 carte et groupes (40), aperçu (41), « Carte indisponible »
+  (42), cache de tuiles purgé avec le reste et exclu d'iCloud, revue sécurité ; 3. mini-cartes (fiche, détail), avis
+  « Site fusionné » (63), clôture. Fond de carte : OpenFreeMap (§8.5) ; le web change dans une petite PR à part.
+- **Lot 1, choix** : une plongée et un site s'ouvrent depuis les deux onglets, chacun dans sa pile
+  (`features/dives/logRoutes.ts`) : « retour » mène d'où l'on vient. La règle des régions quitte `apps/web` pour
+  `@e-deep/client/sites` (`regionGroupOf`), seule modification du web admise dans ce lot. Pas de « Carte / Liste » avant
+  la carte. Fin de l'écart provisoire à D91 : trois onglets. Aucun build natif. Écarts de maquette : design § 9.
 
 ### M5 🔒 : compte
 
@@ -786,6 +794,9 @@ enregistrement, contournement de l'`OriginGuard`, rejeu, tailles) et, pour l'app
   ligne de la V2, mais demande un style sombre et un stockage ; à défaut, (b) avec une clé
   restreinte à l'app. La clé d'un fournisseur reste visible dans le bundle : la restreindre par
   identifiant d'app.
+- **Tranché le 2026-12-29** (D96) : (d) **OpenFreeMap**, pour l'app et pour le web : ni clé, ni quota, usage commercial
+  admis, données OpenStreetMap. Sans garantie de service : l'adresse du style devra pouvoir changer sans publier l'app
+  (à prévoir avant les stores, M7). (c) reste la voie des cartes hors ligne de la V2.
 
 ### 8.6 Report des décisions des fondations au §10
 

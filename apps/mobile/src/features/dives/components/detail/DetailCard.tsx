@@ -15,16 +15,18 @@ export interface Completion {
 
 interface DetailCardProps {
   title: string;
+  /** What the screen readers say instead of the title. */
+  spokenTitle?: string | undefined;
   completion?: Completion | undefined;
   children: ReactNode;
 }
 
 /** A section of the dive, its title read as a heading. */
-export function DetailCard({ title, completion, children }: DetailCardProps) {
+export function DetailCard({ title, spokenTitle, completion, children }: DetailCardProps) {
   return (
     <View style={styles.card}>
       <View style={styles.head}>
-        <Text style={styles.title} accessibilityRole="header">
+        <Text style={styles.title} accessibilityRole="header" accessibilityLabel={spokenTitle}>
           {title}
         </Text>
         {completion === undefined ? null : (
