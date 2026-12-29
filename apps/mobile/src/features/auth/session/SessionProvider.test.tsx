@@ -2,8 +2,9 @@
 // device storage the mocked phase 5 modules (fakeDevice).
 import { ApiError } from '@e-deep/client/http';
 import { syncEvent, syncParticipation, syncSite } from '@e-deep/client/testing';
-import type { SyncPullResponse } from '@e-deep/shared';
+import type { MeResponse, SyncPullResponse } from '@e-deep/shared';
 import { act, render, userEvent, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { Alert, AppState, Text, type AppStateStatus } from 'react-native';
 
@@ -80,7 +81,10 @@ const UNREADABLE = 'Les données de l’app sur cet appareil sont illisibles.';
 const LOSS =
   'Se déconnecter efface les données de cet appareil, y compris les modifications pas encore synchronisées. Le reste est sur ton compte.';
 const SIGN_OUT_FAILED = 'La déconnexion n’a pas abouti. Réessaie.';
-const FINISH_ON_THE_WEB = 'Termine ton inscription sur edeep-diving.com, puis reviens ici.';
+const FINISH_ON_THE_WEB = 'Termine la création de ton compte sur le web';
+const POLICY_CHANGED = 'Notre politique a changé';
+const consentRequired = (change: Partial<MeResponse> = {}) =>
+  meResponse({ onboarding: 'consent-required', ...change });
 
 let device: FakeDevice;
 let fetchSpy: jest.SpiedFunction<typeof fetch>;
@@ -312,24 +316,179 @@ describe('session at launch', () => {
     expect(device).toEqual({ token: null, diverId: null, dbKey: false, isLocked: false });
   });
 
-  it.each([
-    ['the profile is not done', { onboarding: 'profile-required', consent: null }],
-    ['the consent is missing', { onboarding: 'consent-required', consent: null }],
-    [
-      'the consent is for an older policy',
-      {
-        consent: { policyVersion: '2026-11', grantedAt: '2026-11-20T10:00:00.000Z' },
-        currentPolicyVersion: '2027-01',
-      },
-    ],
-  ])('asks to finish on the web when %s', async (_case, change) => {
+  it('asks to finish on the web when the profile is not done (screen 54)', async () => {
     device = installFakeDevice({ token: TOKEN, diverId: DIVER_ID });
-    answer({ 'GET me': respond(200, { ...meResponse(), ...change }) });
+    answer({
+      'GET me': respond(200, meResponse({ onboarding: 'profile-required', consent: null })),
+    });
 
-    await renderRouter(APP_ROOT, { initialUrl: '/' });
+    await renderRouter(APP_ROOT, { initialUrl: '/dives/new' });
 
-    expect(await screen.findByText(FINISH_ON_THE_WEB)).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: FINISH_ON_THE_WEB })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeOnTheScreen();
+  });
+});
+
+describe('a consent asked for again (screen 71)', () => {
+  const launch = (stored: MeResponse, initialUrl = '/') => {
+    device = installFakeDevice({ token: TOKEN, diverId: DIVER_ID }, toStoredProfile(stored));
+    return renderRouter(APP_ROOT, { initialUrl });
+  };
+  const findBox = () => screen.findByRole('checkbox', { name: /données de santé/ });
+
+  it.each(['/', '/dives/new', '/dives/any/edit', '/settings'])(
+    'keeps the log out of reach without a network (%s)',
+    async (url) => {
+      answer({});
+      await launch(consentRequired(), url);
+
+      expect(await screen.findByRole('header', { name: POLICY_CHANGED })).toBeOnTheScreen();
+      expect(screen.getAllByRole('header')).toHaveLength(1);
+      expect(purgeLocalData).not.toHaveBeenCalled();
+    },
+  );
+
+  it('closes an open entry, and leaves one log behind once the diver agrees', async () => {
+    let me = consentRequired();
+    answer({
+      'GET me': () => Promise.resolve(jsonResponse(200, me)),
+      'POST me/consents': () => {
+        me = meResponse();
+        return Promise.resolve(jsonResponse(201, me));
+      },
+    });
+    device = installFakeDevice({ token: TOKEN, diverId: DIVER_ID }, toStoredProfile(meResponse()));
+    await renderRouter(APP_ROOT, { initialUrl: '/dives' });
+    await act(() => router.push('/dives/new'));
+    const user = userEvent.setup();
+    await user.press(await findBox());
+    expect(screen).toHavePathname('/dives');
+    await user.press(screen.getByRole('button', { name: 'Accepter et continuer' }));
+
+    expect(await screen.findByRole('header', { name: 'Session' })).toBeOnTheScreen();
+    expect(router.canGoBack()).toBe(false);
+  });
+
+  it('takes the place of the log as soon as the API asks, and stays at the next launch', async () => {
+    answer({ 'GET me': respond(200, consentRequired()) });
+    await launch(meResponse());
+    expect(await screen.findByRole('header', { name: POLICY_CHANGED })).toBeOnTheScreen();
+    await screen.unmount();
+
+    answer({});
+    await renderRouter(APP_ROOT, { initialUrl: '/' });
+    expect(await screen.findByRole('header', { name: POLICY_CHANGED })).toBeOnTheScreen();
+  });
+
+  it('opens the log again once the diver agrees, for good', async () => {
+    let me = consentRequired();
+    answer({
+      'GET me': () => Promise.resolve(jsonResponse(200, me)),
+      'POST me/consents': () => {
+        me = meResponse();
+        return Promise.resolve(jsonResponse(201, me));
+      },
+    });
+    await launch(consentRequired());
+    const user = userEvent.setup();
+    await user.press(await findBox());
+    await user.press(screen.getByRole('button', { name: 'Accepter et continuer' }));
+
+    expect(await screen.findByRole('header', { name: 'Session' })).toBeOnTheScreen();
+    expect(screen.queryByText(POLICY_CHANGED)).toBeNull();
+    const sent = fetchSpy.mock.calls.find(([, init]) => init?.method === 'POST')?.[1]?.body;
+    expect(sent).toBe(
+      JSON.stringify({ purpose: 'health_data_processing', policyVersion: '2026-11' }),
+    );
+    await screen.unmount();
+
+    answer({});
+    await renderRouter(APP_ROOT, { initialUrl: '/' });
+    expect(await screen.findByRole('header', { name: 'Session' })).toBeOnTheScreen();
+  });
+
+  it('opens the deletion from « Refuser », and comes back from it', async () => {
+    answer({ 'GET me': respond(200, consentRequired()) });
+    await launch(consentRequired());
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole('button', { name: 'Refuser' }));
+
+    expect(screen).toHavePathname('/delete-account');
+    expect(fetchSpy.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET')).toBe(true);
+    // « Annuler », drawn by the system on iOS.
+    await act(() => router.back());
+    expect(await screen.findByRole('header', { name: POLICY_CHANGED })).toBeOnTheScreen();
+  });
+
+  it('keeps a screen under the deletion when it is asked for meanwhile', async () => {
+    let me = meResponse();
+    answer({ 'GET me': () => Promise.resolve(jsonResponse(200, me)) });
+    await launch(meResponse(), '/settings');
+    await act(() => router.push('/delete-account'));
+    me = consentRequired();
+    await act(() => changeAppState('background'));
+    await act(() => changeAppState('active'));
+
+    expect(screen).toHavePathname('/delete-account');
+    expect(router.canGoBack()).toBe(true);
+    await act(() => router.back());
+    expect(await screen.findByRole('header', { name: POLICY_CHANGED })).toBeOnTheScreen();
+  });
+
+  it('is not put off by a sync refused before the check gets an answer', async () => {
+    let isChecked = false;
+    answer({
+      'GET me': () => {
+        if (isChecked) return Promise.reject(new TypeError('Network request failed'));
+        isChecked = true;
+        return Promise.resolve(jsonResponse(200, meResponse()));
+      },
+      'GET sync/pull?v=1': respond(403, { code: 'consent-required' }),
+    });
+    await launch(meResponse());
+    expect(await screen.findByRole('header', { name: POLICY_CHANGED })).toBeOnTheScreen();
+    await screen.unmount();
+
+    answer({});
+    await renderRouter(APP_ROOT, { initialUrl: '/' });
+    expect(await screen.findByRole('header', { name: POLICY_CHANGED })).toBeOnTheScreen();
+  });
+
+  it('is not undone by a check asked before the diver agreed', async () => {
+    const pending: (() => void)[] = [];
+    let me = consentRequired();
+    answer({
+      'GET me': () => {
+        const asked = me;
+        return new Promise((resolve) => pending.push(() => resolve(jsonResponse(200, asked))));
+      },
+      'POST me/consents': () => {
+        me = meResponse();
+        return Promise.resolve(jsonResponse(201, me));
+      },
+    });
+    await launch(consentRequired());
+    const user = userEvent.setup();
+    await user.press(await findBox());
+    await waitFor(() => expect(pending).toHaveLength(1));
+    await user.press(screen.getByRole('button', { name: 'Accepter et continuer' }));
+    expect(await screen.findByRole('header', { name: 'Session' })).toBeOnTheScreen();
+
+    // The answer from before is asked again, never shown.
+    await act(() => pending[0]?.());
+    await waitFor(() => expect(pending).toHaveLength(2));
+    expect(screen.queryByText(POLICY_CHANGED)).toBeNull();
+    await act(() => pending[1]?.());
+    expect(screen.queryByText(POLICY_CHANGED)).toBeNull();
+  });
+
+  it('leaves for the web when the app does not have the text of the policy', async () => {
+    answer({});
+    await launch({ ...consentRequired(), currentPolicyVersion: '2027-01' as '2026-11' });
+
+    expect(await screen.findByRole('header', { name: POLICY_CHANGED })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Ouvrir edeep-diving.com' })).toBeOnTheScreen();
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 });
 

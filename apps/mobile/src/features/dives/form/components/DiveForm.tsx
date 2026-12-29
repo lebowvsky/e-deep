@@ -40,12 +40,13 @@ import {
 import type { SignedInSession } from '@/features/auth/session/SessionProvider';
 import type { Sync } from '@/features/sync/SyncProvider';
 import { ConnectionClosingError } from '@/shared/lib/db/transaction';
+import { speakFrom } from '@/shared/lib/speakFrom';
 import { theme } from '@/theme/theme';
 
 import { readLog } from '../../hooks/useLogbook';
 import { useDiveNotice } from '../../DiveNotice';
 import type { LogbookDive } from '../../toLoggedDive';
-import { createFieldNodes, speakFrom } from '../fieldNodes';
+import { createFieldNodes } from '../fieldNodes';
 import type { FormFields } from '../formFields';
 import { editedDiveSubject, type FormSubject } from '../formSubject';
 import { announcedField, type SectionState } from '../formText';

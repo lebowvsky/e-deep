@@ -598,6 +598,14 @@ Règles communes à toutes les phases :
   mot de passe, attente comptée à l'écran et dite une seule fois, serveur indisponible distingué du réseau. « Mot de
   passe oublié ? » ouvre `/forgot-password` sur le web, qui donne le contact de la bêta (D39). Restent pour la PR du
   logo : icônes de l'app et écran de démarrage (dépendance `expo-splash-screen` et nouveau build natif).
+- **Lot 3, choix** : l'API seule dit ce qui manque (`onboarding`), l'app ne recompare plus les versions. Tant que
+  quelque chose manque, l'écran correspondant prend la place des onglets et ferme les formulaires ouverts, liens
+  profonds compris ; seule la suppression du compte reste ouverte (« Refuser »). Le profil stocké le
+  retient : l'écran revient à chaque lancement, sans réseau aussi. Une saisie en cours reste en brouillon. Un refus
+  reçu pendant la sync bloque aussitôt, puis fait relire le compte. Un accord donné n'est pas défait par une vérification partie avant lui.
+  Politique plus récente que l'app (texte inconnu) : l'accord se donne sur le web, jamais sur un texte que l'app n'a pas.
+- **M5 terminé** (lots 1 à 3 et écran de connexion). Reportés : écran 76 (carte au M4, licences au M7), textes légaux
+  sur le web, à écrire avant toute nouvelle version de la politique, contrôles VoiceOver, TalkBack et appareils réels (M6).
 
 ### M6 : accessibilité et finitions
 

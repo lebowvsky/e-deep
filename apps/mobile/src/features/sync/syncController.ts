@@ -3,8 +3,9 @@
 import { ApiError } from '@e-deep/client/http';
 import { createHttpSyncApi, syncCycle } from '@e-deep/client/sync';
 
-import { needsWebOnboarding } from '@/features/auth/api/sessionMe';
+import { accountStepOf } from '@/features/auth/api/sessionMe';
 import type { SignedInSession } from '@/features/auth/session/SessionProvider';
+import type { CheckedSession } from '@/features/auth/session/sessionService';
 import { createAppApiClient } from '@/shared/lib/apiClient/apiClient';
 import { readToken } from '@/shared/lib/secureStore/secureStore';
 
@@ -15,8 +16,8 @@ export const SYNC_TIMEOUT_MS = 30_000;
 export type SyncIssue =
   /** No usable answer from the API: the next cycle may work. */
   | 'unreachable'
-  /** The profile or the consent is to be completed on the web. */
-  | 'finish-on-web'
+  /** The API asks for something first (`accountStepOf`): its screen takes the place of the log. */
+  | 'account-step'
   /** The API no longer speaks this version of the protocol: the app must be updated. */
   | 'client-outdated'
   /** Too many calls: automatic cycles wait for the delay the API gave. */
@@ -46,7 +47,7 @@ export type SyncTrigger = 'automatic' | 'manual' | 'write';
 
 export type SyncSession = Pick<
   SignedInSession,
-  'store' | 'downloadMark' | 'check' | 'onUnauthenticated'
+  'store' | 'downloadMark' | 'check' | 'requireStep' | 'onUnauthenticated'
 >;
 
 export interface SyncController {
@@ -114,15 +115,30 @@ export function createSyncController(now: () => number = Date.now): SyncControll
     return 'throttled';
   };
 
+  /** Why a check does not let a cycle go on. */
+  const unverified = (checked: CheckedSession): SyncIssue | null => {
+    switch (checked.status) {
+      case 'throttled':
+        return throttle(checked.retryAfterS);
+      case 'unreachable':
+        return 'unreachable';
+      case 'verified':
+        // Nothing asked any more: done meanwhile, the next cycle goes through.
+        return accountStepOf(checked.me) === null ? 'failed' : 'account-step';
+      case 'session-ended':
+      case 'other-diver':
+        return null;
+    }
+  };
+
   /** One cycle; `null` when it completed, or when the session ended (its screens are left). */
   const attempt = async (session: SyncSession): Promise<SyncIssue | null> => {
     publish({ receivedDives: 0, ...(await readLogState(session)) });
     // Asked before every cycle: another diver's rows must never reach this database.
     const checked = await session.check();
-    if (checked.status === 'throttled') return throttle(checked.retryAfterS);
-    if (checked.status === 'unreachable') return 'unreachable';
-    if (checked.status !== 'verified') return null;
-    if (needsWebOnboarding(checked.me)) return 'finish-on-web';
+    if (checked.status !== 'verified' || accountStepOf(checked.me) !== null) {
+      return unverified(checked);
+    }
 
     const token = await readToken();
     if (token === null) {
@@ -148,7 +164,11 @@ export function createSyncController(now: () => number = Date.now): SyncControll
         return null;
       case 'consent-required':
       case 'onboarding-required':
-        return 'finish-on-web';
+        // Asked since the check: the log is left at once, whatever the next check gets.
+        await session.requireStep(
+          outcome.kind === 'consent-required' ? 'consent-required' : 'profile-required',
+        );
+        return unverified(await session.check());
       case 'client-outdated':
         return 'client-outdated';
       case 'throttled':
@@ -160,17 +180,18 @@ export function createSyncController(now: () => number = Date.now): SyncControll
     attempt(session).catch(issueOf);
 
   const cycle = async (session: SyncSession): Promise<void> => {
-    askedMeanwhile = false;
     publish({ isRunning: true, issue: null });
     let issue: SyncIssue | null;
     let logState: Partial<SyncSnapshot>;
     do {
+      askedMeanwhile = false;
       writtenMeanwhile = false;
       issue = await settle(session);
       if (issue === 'unreachable' && askedMeanwhile) issue = await settle(session);
       logState = await readLogState(session).catch(() => ({}));
       // Nothing is awaited between this test and the end of the cycle: no write is missed.
-    } while (writtenMeanwhile && issue === null);
+      // Asked again while the API was waiting for the diver: they may have just agreed.
+    } while ((writtenMeanwhile && issue === null) || (askedMeanwhile && issue === 'account-step'));
     if (issue !== 'throttled') throttlesInARow = 0;
     running = null;
     publish({ isRunning: false, issue, ...logState });

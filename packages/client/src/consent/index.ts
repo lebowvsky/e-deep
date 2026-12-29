@@ -1,1 +1,1 @@
-export { healthConsentText } from './healthConsent';
+export { healthConsentText, isKnownHealthPolicyVersion } from './healthConsent';

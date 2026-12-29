@@ -1,4 +1,5 @@
 import type { LocalStore } from '@e-deep/client/sync';
+import type { HealthPolicyVersion } from '@e-deep/shared';
 import {
   createContext,
   use,
@@ -26,10 +27,12 @@ import {
   deletionTrace,
   type DeletionTrace,
   requestAccountDeletion,
+  requestConsent,
   restoreSession,
   revokeEverySession,
   signInDiver,
   signOutDiver,
+  storeProfile,
   type CheckedSession,
   type OpenSession,
   type UnavailableReason,
@@ -64,6 +67,17 @@ export interface SignedInSession {
    * @throws SecureStoreError, MalformedSecureValueError when the token cannot be read.
    */
   check: () => Promise<CheckedSession>;
+  /**
+   * The API has just refused a request until `onboarding` is done: `me` says so from now on, even if
+   * the check that follows gets no answer.
+   */
+  requireStep: (onboarding: Exclude<SessionMe['onboarding'], 'complete'>) => Promise<void>;
+  /**
+   * Agrees to the policy the API asks for, and refreshes `me`: the log is open again. Resolves
+   * without a change when the session ended meanwhile.
+   * @throws what `requestConsent` throws.
+   */
+  grantConsent: (policyVersion: HealthPolicyVersion) => Promise<void>;
   /**
    * To pass as `onUnauthenticated` to every authenticated call of this session: a 401 hides
    * the data, kept on the device, and returns to the sign-in. Bound to this session: a 401 arriving after it has ended (a
@@ -183,6 +197,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // The end of a session in progress, which a sign-out joins: a second one would settle later, and
   // could purge the next session.
   const ending = useRef<Promise<SessionState> | null>(null);
+  /** How many times the diver agreed to a policy: a check asked before is out of date. */
+  const consentCount = useRef(0);
 
   // Ends the current session: `end` gives what is shown next.
   const endWith = useCallback((end: () => Promise<SessionState>): Promise<SessionState> => {
@@ -238,12 +254,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     ({ me, connection }: OpenSession, onUnauthenticated: () => void): SessionState => {
       const own = generation.current;
       openConnection.current = connection;
+      let latest = me;
+      /** Shows the profile, once kept for the next launch. */
+      const showProfile = (next: SessionMe) => {
+        latest = next;
+        setState((previous) =>
+          previous.status === 'signed-in' ? { ...previous, me: next } : previous,
+        );
+      };
+      const requireStep: SignedInSession['requireStep'] = async (onboarding) => {
+        const refused = { ...latest, onboarding };
+        await storeProfile(connection, refused);
+        if (generation.current === own) showProfile(refused);
+      };
       const check = async (): Promise<CheckedSession> => {
         const deletions = deletionCount.current;
         const checked = await checkSession({
           connection,
           diverId: me.diver.id,
           onUnauthenticated,
+          profileVersion: () => consentCount.current,
         });
         // A sign-out, or a 401 of another call, ended the session meanwhile.
         if (generation.current !== own) return { status: 'session-ended' };
@@ -252,12 +282,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           if (deletionCount.current === deletions && deletingGeneration.current !== own) {
             unsettledDeletion.current = null;
           }
-          setState((previous) =>
-            previous.status === 'signed-in' ? { ...previous, me: checked.me } : previous,
-          );
+          showProfile(checked.me);
         }
         if (checked.status === 'other-diver') await purgeAndEnd();
         return checked;
+      };
+      const grantConsent = async (policyVersion: HealthPolicyVersion): Promise<void> => {
+        const deletions = deletionCount.current;
+        const agreed = await requestConsent(policyVersion, onUnauthenticated);
+        if (agreed === null || generation.current !== own) return;
+        if (agreed.diver.id !== me.diver.id) {
+          // Another diver's token: the check revokes it and purges.
+          await check();
+          return;
+        }
+        consentCount.current += 1;
+        // Asked after the last deletion: the account is there.
+        if (deletionCount.current === deletions && deletingGeneration.current !== own) {
+          unsettledDeletion.current = null;
+        }
+        await storeProfile(connection, agreed);
+        if (generation.current === own) showProfile(agreed);
       };
       const store = createSqliteLocalStore(connection);
       const refuseOnceEnded = () => {
@@ -288,6 +333,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             ? countUnsynced(connection)
             : Promise.reject(new ConnectionClosingError()),
         check,
+        requireStep,
+        grantConsent,
         onUnauthenticated,
       };
     },

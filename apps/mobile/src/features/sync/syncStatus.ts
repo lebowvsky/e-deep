@@ -6,7 +6,6 @@ import type { IconName } from '@/shared/ui/Icon';
 
 import type { SyncIssue, SyncSnapshot } from './syncController';
 
-export const FINISH_ON_THE_WEB = 'Termine ton inscription sur edeep-diving.com, puis reviens ici.';
 export const APP_OUTDATED = 'Cette version de l’app est trop ancienne pour synchroniser.';
 
 export interface SyncStatus {
@@ -61,7 +60,6 @@ function keptNote({ waiting, blocked }: LocalChanges): string | null {
 
 /** What the diver can do about a failed sync; `null` when trying again is all there is. */
 export function noteOf(issue: SyncIssue): string | null {
-  if (issue === 'finish-on-web') return FINISH_ON_THE_WEB;
   return issue === 'client-outdated' ? APP_OUTDATED : null;
 }
 

@@ -1,15 +1,11 @@
 import type { ComponentRef } from 'react';
-import { AccessibilityInfo, type ScrollView, type TextInput, type View } from 'react-native';
+import type { ScrollView, TextInput, View } from 'react-native';
 
+import { speakFrom } from '@/shared/lib/speakFrom';
 import { theme } from '@/theme/theme';
 
 type ViewNode = ComponentRef<typeof View>;
 type InputNode = ComponentRef<typeof TextInput>;
-
-/** Moves the focus of the screen readers. */
-export function speakFrom(node: ViewNode | null | undefined): void {
-  if (node) AccessibilityInfo.sendAccessibilityEvent(node, 'focus');
-}
 
 /** What the form reaches on screen: its fields, and the list they scroll in. One per form. */
 export function createFieldNodes<Field extends string>() {

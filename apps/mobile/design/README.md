@@ -456,6 +456,14 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   tokens les plus proches (48 / 24 au lieu de 44 / 28 sur iOS), réduites sur Android et en texte agrandi, pas à
   l'ouverture du clavier. Sans maquette : « Impossible d'ouvrir le navigateur », « Va sur edeep-diving.com pour
   retrouver l'accès à ton compte. »
+- **M5, lot 3 : nouvel accord (71)** : « Refuser » garde le contour du bouton secondaire de l'app. En texte agrandi, les
+  actions suivent le texte au lieu d'être fixées en bas. Sans maquette : bouton occupé « Enregistrement… » ; échecs
+  dans le bandeau de la connexion, au-dessus du bouton, avec ses textes ; « La politique vient encore de changer.
+  Relis-la avant d'accepter. » ; pas de navigateur, « La politique est sur edeep-diving.com/privacy. »
+- **M5, lot 3 : à finir sur le web (54)** : bouton vers la connexion du web, qui mène à l'étape restante. Sans maquette :
+  politique plus récente que l'app, même écran avec « Notre politique a changé » et « Relis-la et confirme ton accord sur
+  edeep-diving.com pour continuer à utiliser ton carnet. Reviens ici ensuite. » ; pas de navigateur, « Va sur
+  edeep-diving.com pour continuer. » ; vérification en échec au retour du web, bandeau de la connexion et « Réessayer ».
 - **Boutons partagés** : un bouton occupé garde ses couleurs ; désactivé, le bouton principal passe sur `surface1` avec
   un libellé `textMed`, pas `textMuted` (`71`), car ce libellé porte parfois l'attente (`51`).
 - **Texte agrandi** : les icônes gardent leur taille sur les deux plateformes (critique, A6).

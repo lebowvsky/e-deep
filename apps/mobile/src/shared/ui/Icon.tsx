@@ -44,6 +44,7 @@ const SYMBOLS = {
   allDevices: { ios: 'laptopcomputer.and.iphone', android: 'devices' },
   show: { ios: 'eye', android: 'visibility' },
   hide: { ios: 'eye.slash', android: 'visibility_off' },
+  openOutside: { ios: 'arrow.up.right.square', android: 'open_in_new' },
   signOut: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
 } as const satisfies Record<string, Exclude<SymbolViewProps['name'], string>>;
 

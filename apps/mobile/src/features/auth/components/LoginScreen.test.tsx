@@ -11,7 +11,9 @@ import { writeToken } from '@/shared/lib/secureStore/secureStore';
 import { CAN_RETRY, SIGNING_IN, useSignInForm } from '../hooks/useSignInForm';
 import { SERVER_DOWN, UNREACHABLE } from '../signInFailure';
 import { SessionProvider } from '../session/SessionProvider';
-import { ERASE_FAILED, NO_BROWSER } from './LoginScreen';
+import { NO_BROWSER } from '@/shared/lib/openWebPage';
+
+import { ERASE_FAILED, WHERE_TO_RESET } from './LoginScreen';
 import { installFakeDevice, type FakeDevice } from '../testing/fakeDevice';
 import {
   API_BASE_URL,
@@ -305,7 +307,7 @@ describe('LoginScreen', () => {
 
     openUrl.mockRejectedValueOnce(new Error('no browser'));
     await user.press(screen.getByRole('link', { name: 'Mot de passe oublié ?' }));
-    expect(alert).toHaveBeenCalledWith(NO_BROWSER.title, NO_BROWSER.message);
+    expect(alert).toHaveBeenCalledWith(NO_BROWSER, WHERE_TO_RESET);
     openUrl.mockRestore();
     alert.mockRestore();
   });

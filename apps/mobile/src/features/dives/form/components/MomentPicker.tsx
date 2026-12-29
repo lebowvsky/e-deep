@@ -2,9 +2,9 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { speakFrom } from '@/shared/lib/speakFrom';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
-import { speakFrom } from '../fieldNodes';
 import type { MomentField } from '../pickedMoment';
 
 const TITLES: Record<MomentField, string> = {

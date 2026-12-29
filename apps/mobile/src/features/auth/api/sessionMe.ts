@@ -103,14 +103,21 @@ export function isLoginSession(value: unknown): value is LoginSession {
   );
 }
 
-/**
- * The profile or the consent is not done, or the consent is for an older policy: in M1 the app does
- * neither, the diver finishes on the web.
- */
-export function needsWebOnboarding(me: SessionMe): boolean {
-  return (
-    me.onboarding !== 'complete' ||
-    me.consent === null ||
-    me.consent.policyVersion !== me.currentPolicyVersion
-  );
+/** What the API asks of the diver before it serves their log again. */
+export type AccountStep =
+  /** The profile or the first consent: on the web only (D59). */
+  | 'finish-profile'
+  /** The policy has changed since they agreed to it (screen 71). */
+  | 'consent';
+
+/** `null` when nothing is asked. The API alone decides (`onboarding`), nothing is computed again here. */
+export function accountStepOf(me: SessionMe): AccountStep | null {
+  switch (me.onboarding) {
+    case 'complete':
+      return null;
+    case 'profile-required':
+      return 'finish-profile';
+    case 'consent-required':
+      return 'consent';
+  }
 }

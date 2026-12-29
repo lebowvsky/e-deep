@@ -2,9 +2,9 @@ import type { MobileLoginResponse } from '@e-deep/shared';
 
 import { loginResponse, meResponse, TOKEN } from '../testing/sessionFixtures';
 import {
+  accountStepOf,
   isLoginSession,
   isSessionMe,
-  needsWebOnboarding,
   toStoredProfile,
   type LoginSession,
   type SessionMe,
@@ -113,19 +113,11 @@ describe('toStoredProfile', () => {
   });
 });
 
-describe('needsWebOnboarding', () => {
-  const complete: SessionMe = meResponse();
-
-  it('is false for a complete profile with the current consent', () => {
-    expect(needsWebOnboarding(complete)).toBe(false);
-  });
-
-  it.each<[string, Partial<SessionMe>]>([
-    ['the profile is required', { onboarding: 'profile-required' }],
-    ['the consent is required', { onboarding: 'consent-required' }],
-    ['there is no consent', { consent: null }],
-    ['the consent is for an older policy', { currentPolicyVersion: '2027-01' }],
-  ])('is true when %s', (_case, change) => {
-    expect(needsWebOnboarding({ ...complete, ...change })).toBe(true);
-  });
+it.each<[SessionMe['onboarding'], ReturnType<typeof accountStepOf>]>([
+  ['complete', null],
+  ['profile-required', 'finish-profile'],
+  ['consent-required', 'consent'],
+])('takes the word of the API on what is left to do (%s)', (onboarding, step) => {
+  // The versions decide nothing here: the API has compared them.
+  expect(accountStepOf(meResponse({ onboarding }))).toBe(step);
 });

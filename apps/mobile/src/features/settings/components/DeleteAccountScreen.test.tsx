@@ -58,6 +58,8 @@ beforeEach(() => {
     downloadMark: { read: jest.fn(), write: jest.fn() },
     countUnsynced: jest.fn(),
     check: jest.fn(),
+    requireStep: jest.fn(),
+    grantConsent: jest.fn(),
     onUnauthenticated: jest.fn(),
     signIn: jest.fn(),
     signOut: jest.fn(),

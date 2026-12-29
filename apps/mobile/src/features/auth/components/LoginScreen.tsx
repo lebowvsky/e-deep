@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
-  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -14,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FORGOT_PASSWORD_URL } from '@/shared/config/web';
+import { openWebPage } from '@/shared/lib/openWebPage';
 import { useIsLargeText } from '@/shared/lib/useIsLargeText';
 import { BrandLogo } from '@/shared/ui/BrandLogo';
 import { Button } from '@/shared/ui/Button';
@@ -191,17 +190,10 @@ export function LoginScreen() {
   );
 }
 
-/** Without mockup: no browser to open the page with. */
-export const NO_BROWSER = {
-  title: 'Impossible d’ouvrir le navigateur',
-  message: 'Va sur edeep-diving.com pour retrouver l’accès à ton compte.',
-};
+/** Without mockup. */
+export const WHERE_TO_RESET = 'Va sur edeep-diving.com pour retrouver l’accès à ton compte.';
 
-function openForgotPassword() {
-  Linking.openURL(FORGOT_PASSWORD_URL).catch(() =>
-    Alert.alert(NO_BROWSER.title, NO_BROWSER.message),
-  );
-}
+const openForgotPassword = () => openWebPage(FORGOT_PASSWORD_URL, WHERE_TO_RESET);
 
 const SUBMIT = 'Se connecter';
 
