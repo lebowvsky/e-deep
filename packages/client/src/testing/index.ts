@@ -23,6 +23,8 @@ export {
   siteChange,
   siteTombstone,
   syncBuddy,
+  syncDiveBuddy,
+  syncDiveWrite,
   syncEvent,
   syncLevel,
   syncPage,

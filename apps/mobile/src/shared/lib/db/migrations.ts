@@ -85,8 +85,13 @@ const VERSION_3 = `
   );
 `;
 
+/** Version 4: when each local write was made, for the diver to tell the versions of a conflict apart. */
+const VERSION_4 = `
+  ALTER TABLE outbox ADD COLUMN written_at INTEGER;
+`;
+
 /** In order; a script already released is never edited, a change is a new one at the end. */
-const MIGRATIONS: readonly string[] = [VERSION_1, VERSION_2, VERSION_3];
+const MIGRATIONS: readonly string[] = [VERSION_1, VERSION_2, VERSION_3, VERSION_4];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 

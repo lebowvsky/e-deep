@@ -1,20 +1,23 @@
 import {
   createMemoryLocalStore,
+  diveChange,
   diveDeleteChange,
+  syncDiveWrite,
   T1,
   type MemoryLocalStore,
 } from '@e-deep/client/testing';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Stack, type NativeStackNavigationOptions } from 'expo-router';
-import { Alert } from 'react-native';
+import { AccessibilityInfo, Alert } from 'react-native';
 
 import { useSession, type Session } from '@/features/auth/session/SessionProvider';
 import { meResponse } from '@/features/auth/testing/sessionFixtures';
 import { useSync, type Sync } from '@/features/sync/SyncProvider';
 import type { OutboxServerCopy } from '@e-deep/client/sync';
+import type { SyncChange } from '@e-deep/shared';
 import type { FormDrafts } from '@/shared/lib/localStore/formDrafts';
-import type { LocalChanges, LocalDive } from '@/shared/lib/localStore/logbook';
+import type { LocalChanges, LocalConflict, LocalDive } from '@/shared/lib/localStore/logbook';
 import { MalformedLocalRowError } from '@/shared/lib/localStore/rows';
 import { ConnectionClosingError } from '@/shared/lib/db/transaction';
 import { queryClient } from '@/shared/lib/query/queryClient';
@@ -38,6 +41,7 @@ jest.mock('@/features/auth/session/SessionProvider', () => ({ useSession: jest.f
 jest.mock('@/features/sync/SyncProvider', () => ({ useSync: jest.fn() }));
 
 const read = jest.fn<Promise<LocalDive[]>, []>();
+const readConflict = jest.fn<Promise<LocalConflict | null>, [string]>();
 const countChanges = jest.fn<Promise<LocalChanges>, []>();
 const SYNC: Sync = {
   isRunning: false,
@@ -61,8 +65,9 @@ const session: Session = {
     read,
     countChanges,
     readSites: jest.fn(),
-    readLevels: jest.fn(),
+    readLevels: () => Promise.resolve([]),
     readUnlistedChanges: jest.fn(),
+    readConflict,
   },
   drafts,
   downloadMark: { read: jest.fn(), write: jest.fn() },
@@ -435,5 +440,123 @@ describe('deleting a dive (screen 39)', () => {
     await chooseDelete('Supprimer');
 
     expect(alert).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a dive changed elsewhere (screen 62)', () => {
+  const { event, participation } = FULL_DIVE;
+  /** The version of this device, built on an older one of the server. */
+  const change = diveChange('e3', event.siteId, T1, {
+    participation: { ...syncDiveWrite('e3', 's1', T1).participation, maxDepthM: 28.6 },
+  });
+  const inConflict = (draft: SyncChange) => {
+    device = createMemoryLocalStore({
+      tables: { events: [event], participations: [participation] },
+      conflictDrafts: [
+        {
+          id: 'e3',
+          change: draft,
+          reason: 'conflict',
+          current: { kind: 'dive', event, participation },
+          writtenAt: null,
+        },
+      ],
+    });
+    read.mockResolvedValue([{ ...FULL_DIVE, unsent: 'changed-elsewhere' }]);
+  };
+  const compare = async () => {
+    await show('e3');
+    await userEvent
+      .setup()
+      .press(await screen.findByRole('button', { name: 'Choisir une version' }));
+    await screen.findByText('Rien n’est perdu tant que tu n’as pas choisi.');
+  };
+  const press = (name: string) => userEvent.setup().press(screen.getByRole('button', { name }));
+  const mine: LocalDive = {
+    ...FULL_DIVE,
+    participation: { ...participation, maxDepthM: 28.6, notes: 'Un congre dans la cale.' },
+  };
+
+  it('shows only what differs, on both sides', async () => {
+    inConflict(change);
+    const at = new Date();
+    at.setHours(0, 5, 0, 0);
+    readConflict.mockResolvedValue({ mine, writtenAt: at.getTime(), givenLevels: [] });
+    await compare();
+
+    expect(
+      screen.getByRole('header', { name: 'Ma version, modifiée aujourd’hui à 0 heure 5' }),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole('header', { name: /^Version du serveur, modifiée / }),
+    ).toBeOnTheScreen();
+    const [theirs, own] = [
+      screen.getAllByLabelText(/^Profondeur max, 32,4 mètres$/),
+      screen.getAllByLabelText(/^Profondeur max, 28,6 mètres$/),
+    ];
+    expect([theirs.length, own.length]).toEqual([1, 1]);
+    expect(screen.getByLabelText('Notes, Un congre dans la cale.')).toBeOnTheScreen();
+  });
+
+  it('reapplies the version of this device', async () => {
+    inConflict(change);
+    readConflict.mockResolvedValue({ mine, writtenAt: null, givenLevels: [] });
+    await compare();
+    await press('Réappliquer ma version');
+
+    const { outbox, conflictDrafts, tables } = device.snapshot();
+    expect(outbox).toHaveLength(1);
+    expect(conflictDrafts.size).toBe(0);
+    expect([...tables.participations.values()]).toMatchObject([{ maxDepthM: 28.6 }]);
+    expect(SYNC.sendLocalWrite).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Deux versions différentes')).not.toBeOnTheScreen();
+  });
+
+  it('keeps the version of the server', async () => {
+    inConflict(change);
+    readConflict.mockResolvedValue({ mine, writtenAt: null, givenLevels: [] });
+    await compare();
+    await press('Garder la version du serveur');
+
+    const { outbox, conflictDrafts, tables } = device.snapshot();
+    expect([outbox.length, conflictDrafts.size]).toEqual([0, 0]);
+    expect([...tables.participations.values()]).toEqual([participation]);
+  });
+
+  it('deletes the dive all the same, and goes back to the log', async () => {
+    inConflict(diveDeleteChange('e3', T1));
+    readConflict.mockResolvedValue({ mine: null, writtenAt: null, givenLevels: [] });
+    await compare();
+    expect(screen.getByRole('header', { name: 'Ma version' })).toBeOnTheScreen();
+    expect(screen.getByText('Plongée supprimée')).toBeOnTheScreen();
+    await press('Supprimer quand même');
+
+    expect(device.snapshot().tables.events.size).toBe(0);
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/dives');
+    expect(screen.getByText('Plongée n° 3 supprimée')).toBeOnTheScreen();
+  });
+
+  it('says when the choice could not be written, and loses nothing', async () => {
+    inConflict(change);
+    readConflict.mockResolvedValue({ mine, writtenAt: null, givenLevels: [] });
+    await compare();
+    const write = jest.spyOn(device, 'transaction').mockRejectedValue(new Error('disk full'));
+    await press('Réappliquer ma version');
+    write.mockRestore();
+
+    expect(alert.mock.lastCall?.[0]).toBe('Ton choix n’a pas abouti');
+    expect(device.snapshot().conflictDrafts.size).toBe(1);
+    expect(screen.getByText('Deux versions différentes')).toBeOnTheScreen();
+  });
+  it('does nothing, and says so, when the versions have changed since', async () => {
+    inConflict(change);
+    readConflict.mockResolvedValue({ mine, writtenAt: 1000, givenLevels: [] });
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await compare();
+    await press('Réappliquer ma version');
+
+    expect(announce).toHaveBeenLastCalledWith('Les versions ont changé, rien n’a été fait');
+    expect(device.snapshot().outbox).toEqual([]);
+    expect(screen.getByText('Deux versions différentes')).toBeOnTheScreen();
   });
 });

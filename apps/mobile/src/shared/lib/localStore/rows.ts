@@ -1,6 +1,6 @@
 // The JSON columns of the local base, checked when read: a row written by an older version of the
 // app must fail here rather than further in a screen.
-import { isRecord, isString } from '@e-deep/client/guards';
+import { isNumber, isRecord, isString } from '@e-deep/client/guards';
 import {
   isLiveOr,
   isSyncBuddyRecord,
@@ -110,12 +110,21 @@ export function isStoredServerCopy(value: unknown): value is NonNullable<OutboxS
   return value.kind === 'unknown' || isDiveServerCopy(value);
 }
 
-export function isStoredDraft(value: unknown): value is ConflictDraft {
+/** A draft stored before its date was kept has none. */
+type StoredDraft = Omit<ConflictDraft, 'writtenAt'> & { writtenAt?: number | null };
+
+function isStoredDraft(value: unknown): value is StoredDraft {
   return (
     isRecord(value) &&
     isString(value.id) &&
     isStoredChange(value.change) &&
     (value.reason === 'conflict' || value.reason === 'stale-restore') &&
-    (value.current === null || isSyncRecord(value.current))
+    (value.current === null || isSyncRecord(value.current)) &&
+    (value.writtenAt === undefined || value.writtenAt === null || isNumber(value.writtenAt))
   );
+}
+
+export function toConflictDraft(row: unknown, column: string): ConflictDraft {
+  const draft = jsonOf(row, column, isStoredDraft);
+  return { ...draft, writtenAt: draft.writtenAt ?? null };
 }

@@ -21,6 +21,11 @@ export interface ApplyPageOptions {
    * resync, once its rebase is done). `true` by default.
    */
   retainState?: boolean | undefined;
+  /**
+   * The cursor the pull started from. The state is not retained once it has changed: a write of the
+   * diver asked meanwhile for a full resync (`INITIAL_SYNC_STATE`), which must still take place.
+   */
+  startCursor?: string | null | undefined;
 }
 
 type Row = { deletedAt: string | null };
@@ -55,7 +60,7 @@ function splitRows<R extends Row>(
 export function applyPage(
   store: LocalStore,
   page: SyncPullResponse,
-  { retainState = true }: ApplyPageOptions = {},
+  { retainState = true, startCursor }: ApplyPageOptions = {},
 ): Promise<AppliedPageCounts> {
   const sites = splitRows(page.sites);
   const buddies = splitRows(page.buddies);
@@ -166,7 +171,9 @@ export function applyPage(
     if (page.levels !== null) await tx.replaceLevels(page.levels);
 
     const retained = retainState ? retainedStateAfter(page) : null;
-    if (retained !== null) await tx.writeSyncState(retained);
+    const isAwaited =
+      startCursor === undefined || (await tx.readSyncState()).cursor === startCursor;
+    if (retained !== null && isAwaited) await tx.writeSyncState(retained);
 
     return { ...counts, levelsReplaced: page.levels !== null };
   });

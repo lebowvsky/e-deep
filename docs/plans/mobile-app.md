@@ -517,6 +517,11 @@ Règles communes à toutes les phases :
 - **Lot 1, choix** : la liste vient du carnet déjà lu (`unsent`) et de `logbook.readUnlistedChanges()` pour ce qui
   n'y est plus (suppressions, plongée supprimée ailleurs) : ses totaux sont ceux de la ligne d'état. Après un
   429, `SyncProvider` relance un cycle à la fin de l'attente (1 s au moins).
+- **Lot 2, choix** : règles dans `packages/client/src/sync/conflicts.ts`. Un choix ne vaut que pour les deux
+  versions affichées (`SeenVersions`) : la base du push est la version du serveur vue, donc une version arrivée
+  depuis redonne un conflit, jamais un écrasement. Un contact ou un site supprimé ailleurs et nommé par ma version
+  est restauré par le serveur, comme pour toute plongée enregistrée (D-12 b). Un pull en cours n'écrase plus une
+  demande de resynchronisation complète. Reste au lot 3 : la plongée supprimée ailleurs.
 
 ### M4 : carte et sites
 

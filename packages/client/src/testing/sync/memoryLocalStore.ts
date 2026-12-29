@@ -109,9 +109,12 @@ function deleteRow(tables: Tables, table: SyncTable, id: string): void {
  * A `LocalStore` in memory, for the tests of the protocol: rows, entries and drafts keyed by
  * `syncIdKey` (ids compared without case, as the port asks); each transaction works on a copy,
  * committed when `work` resolves and dropped when it rejects (a real rollback); transactions run
- * one at a time, and a handle used after its transaction ended throws.
+ * one at a time, and a handle used after its transaction ended throws. `now` dates the entries.
  */
-export function createMemoryLocalStore(seed: MemoryLocalSeed = {}): MemoryLocalStore {
+export function createMemoryLocalStore(
+  seed: MemoryLocalSeed = {},
+  now: () => number | null = () => null,
+): MemoryLocalStore {
   const outbox = seed.outbox ?? [];
   let committed: MemoryState = {
     tables: tablesOf(seed.tables),
@@ -198,7 +201,7 @@ export function createMemoryLocalStore(seed: MemoryLocalSeed = {}): MemoryLocalS
       putOutbox: (entry) =>
         within(() => {
           const seq = nextSeq();
-          draft.outbox.set(key(entry.id), { ...entry, seq, blocked: null });
+          draft.outbox.set(key(entry.id), { ...entry, seq, blocked: null, writtenAt: now() });
           return seq;
         }),
       removeOutbox: (id, seq) => ifSeq(id, seq, () => draft.outbox.delete(key(id))),

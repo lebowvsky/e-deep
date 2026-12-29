@@ -1,7 +1,7 @@
 import { formatTimeAgo } from '@e-deep/client/format';
 import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { SignedInSession } from '@/features/auth/session/SessionProvider';
@@ -19,6 +19,7 @@ import { useAbandonChange } from '../hooks/useAbandonChange';
 import { useUnlistedChanges } from '../hooks/useLogbook';
 import { syncDetailsOf, type BlockedItem, type SyncItem } from '../syncDetails';
 import type { LogbookDive } from '../toLoggedDive';
+import { ConflictChoice } from './ConflictChoice';
 
 const NO_CHANGES: UnlistedChange[] = [];
 
@@ -38,7 +39,19 @@ export function SyncDetailsSheet({ session, sync, dives, onSync, onClose }: Sync
   const abandon = useAbandonChange(session);
   const { blocked, waiting } = syncDetailsOf(dives, unlisted ?? NO_CHANGES);
 
+  const [choosingId, setChoosingId] = useState<string | null>(null);
+  const [isBack, setIsBack] = useState(false);
+  const backToList = () => {
+    setChoosingId(null);
+    setIsBack(true);
+  };
+  const choosing = dives.find(({ id }) => id === choosingId);
+
   const act = ({ id, action }: BlockedItem) => {
+    if (action === 'choose') {
+      setChoosingId(id);
+      return;
+    }
     if (action === 'abandon') {
       abandon(id);
       return;
@@ -50,9 +63,23 @@ export function SyncDetailsSheet({ session, sync, dives, onSync, onClose }: Sync
     });
   };
 
+  if (choosing !== undefined) {
+    return (
+      // Android: back leaves the choice first, not the sheet.
+      <Sheet key="sheet" onClose={Platform.OS === 'android' ? backToList : onClose}>
+        <ConflictChoice
+          session={session}
+          dive={choosing}
+          isReplacing
+          onClose={backToList}
+          onChosen={backToList}
+        />
+      </Sheet>
+    );
+  }
   return (
-    <Sheet onClose={onClose}>
-      <SheetHeader title="Synchronisation">
+    <Sheet key="sheet" onClose={onClose}>
+      <SheetHeader title="Synchronisation" isReplacing={isBack}>
         <SheetCloseButton onPress={onClose} />
       </SheetHeader>
       <ScrollView style={styles.body} contentContainerStyle={styles.content}>
@@ -140,6 +167,10 @@ const ACTIONS = {
   abandon: {
     label: 'Abandonner cette modification',
     spoken: (dive: string) => `Abandonner cette modification, ${dive}`,
+  },
+  choose: {
+    label: 'Choisir une version',
+    spoken: (dive: string) => `Choisir une version, ${dive}`,
   },
   open: { label: 'Voir la plongée', spoken: (dive: string) => `Voir la ${dive}` },
 } as const;

@@ -21,7 +21,8 @@ import type { LogbookDive } from '../../toLoggedDive';
 import { canEdit } from '../../unsentText';
 import { DiveNotFound } from '../DiveNotFound';
 import { LogGate } from '../LogGate';
-import { DiveNoticeToast } from '../../DiveNotice';
+import { ConflictSheet } from '../ConflictChoice';
+import { DiveNoticeToast, useDiveNotice } from '../../DiveNotice';
 import { Page, pageStyles } from '../Page';
 import { UnreadableLog } from '../UnreadableLog';
 import { DiveDetail } from './DiveDetail';
@@ -41,6 +42,9 @@ function LoadedDive({ id, session }: { id: string; session: SignedInSession }) {
     onFailure: () => setLeavingLog(null),
   });
   const askAbandon = useAbandonChange(session);
+  const router = useRouter();
+  const { setNotice } = useDiveNotice();
+  const [isChoosing, setIsChoosing] = useState(false);
   if (isError && leavingLog === null) {
     return (
       <Page>
@@ -50,15 +54,32 @@ function LoadedDive({ id, session }: { id: string; session: SignedInSession }) {
   }
   if (log === undefined) return <Page>{null}</Page>;
   const dive = log.find((entry) => entry.id === id);
-  return dive === undefined ? (
-    <DiveNotFound />
-  ) : (
-    <ReadyDive
-      dive={dive}
-      log={log}
-      onDelete={() => askDelete(dive)}
-      onAbandon={() => askAbandon(dive.id)}
-    />
+  if (dive === undefined) return <DiveNotFound />;
+  const onChosen = (isDeletion: boolean) => {
+    setIsChoosing(false);
+    if (!isDeletion) return;
+    setLeavingLog(log);
+    router.dismissTo('/dives');
+    setNotice({ kind: 'deleted', number: dive.number });
+  };
+  return (
+    <>
+      <ReadyDive
+        dive={dive}
+        log={log}
+        onDelete={() => askDelete(dive)}
+        onAbandon={() => askAbandon(dive.id)}
+        onChoose={() => setIsChoosing(true)}
+      />
+      {isChoosing ? (
+        <ConflictSheet
+          session={session}
+          dive={dive}
+          onClose={() => setIsChoosing(false)}
+          onChosen={onChosen}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -67,9 +88,10 @@ interface ReadyDiveProps {
   log: LogbookDive[];
   onDelete: () => void;
   onAbandon: () => void;
+  onChoose: () => void;
 }
 
-function ReadyDive({ dive, log, onDelete, onAbandon }: ReadyDiveProps) {
+function ReadyDive({ dive, log, onDelete, onAbandon, onChoose }: ReadyDiveProps) {
   const router = useRouter();
   const insights = useMemo(() => describeDiveInLog(log, dive), [log, dive]);
   const { top } = useSafeAreaInsets();
@@ -110,6 +132,7 @@ function ReadyDive({ dive, log, onDelete, onAbandon }: ReadyDiveProps) {
           insights={insights}
           onEdit={edit}
           onAbandon={onAbandon}
+          onChoose={onChoose}
           onHeadLayout={({ nativeEvent: { layout } }) => setHeadBottom(layout.y + layout.height)}
           // In place of this one: « back » leads to the log from any dive.
           onOpen={(id) => router.replace({ pathname: '/dives/[id]', params: { id } })}

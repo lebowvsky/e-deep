@@ -176,6 +176,7 @@ describe('createMemoryLocalStore', () => {
       id: 's1',
       change: siteChange('s1', T1),
       reason: 'conflict' as const,
+      writtenAt: null,
       current: null,
     };
 
@@ -207,6 +208,7 @@ describe('createMemoryLocalStore', () => {
         id: upper,
         change: siteChange('s1', T1),
         reason: 'conflict',
+        writtenAt: null,
         current: null,
       });
       await tx.removeConflictDraft(upper.toLowerCase());

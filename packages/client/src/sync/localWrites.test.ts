@@ -257,7 +257,13 @@ describe('deleteDiveLocally', () => {
     const store = createMemoryLocalStore({
       ...servedDive(),
       conflictDrafts: [
-        { id: 'e1', change: diveChange('e1', 's1', T1), reason: 'conflict', current: null },
+        {
+          id: 'e1',
+          change: diveChange('e1', 's1', T1),
+          reason: 'conflict',
+          writtenAt: null,
+          current: null,
+        },
       ],
     });
     await deleteDiveLocally(store, 'e1');
