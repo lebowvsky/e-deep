@@ -683,8 +683,9 @@ Règles communes à toutes les phases :
 ### M7 : préparation des stores
 
 - **Objectif** : builds signés, fiches de confidentialité, bêta TestFlight et test interne Play.
-- **Prérequis** : M6 ; **politique de confidentialité publiée** (`/privacy`, aujourd'hui
-  placeholder) ; comptes Apple Developer et Google Play Console du porteur.
+- **Reprise** : `docs/plans/mobile-m7-prompt.md` (état au 2026-12-30, questions, phases).
+- **Prérequis** : M6 ; politique de confidentialité publiée (`/privacy`, fait, PR #115) ; comptes Apple Developer et
+  Google Play Console du porteur (à ouvrir).
 - **Périmètre** :
   - web : page `/privacy` (notice complète : carnet, mise en relation, app mobile, stockage local
     chiffré, purge, aucune sauvegarde cloud, fournisseur de tuiles) — PR séparée par
