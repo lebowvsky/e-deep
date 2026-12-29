@@ -398,8 +398,8 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   création proposée quand un site porte déjà exactement ce nom.
 - **M2, lot 3 : sans maquette** : échec de l'enregistrement local (« L'enregistrement n'a pas abouti »,
   « Ta saisie est toujours là. Réessaie. »).
-- **M2, lot 3 : sélecteurs (35)** : ceux du système. Sur Android, sans titre, et dessinés en clair sur
-  l'émulateur API 35, comme les alertes.
+- **M2, lot 3 : sélecteurs (35)** : ceux du système. Sur Android, sans titre ; sombres, comme les alertes,
+  même quand le téléphone est en clair (M6, lot 2).
 - **M2, lot 4 : sections 2 à 6 (30)** : replier une section retire ses champs de l'écran, la saisie reste.
   « Autre » (gaz) ouvre un champ « % O₂ » (« Nitrox : 22 à 40 % »). Mer : « Peu agitée », libellé partagé
   avec le web, au lieu de « Belle ». Aucune suggestion de structure ni d'espèce.
@@ -492,9 +492,11 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   lisent après son titre, pas en dernier ; ils passent dessous quand le texte est agrandi ou l'écran étroit (375 pt). À 200 %, le nombre de
   plongées passe sous le nom.
 - **M6, lot 1 : recherche (11)** : le nom trouvé est en `textHigh` sur son fond, `textLow` y étant illisible (3,64:1).
+- **M6, lot 2 : choix segmenté (12, 40)** : le segment choisi porte une coche, comme les filtres : son fond seul (1,69:1) ne
+  suffisait pas à le reconnaître.
+- **M6, lot 2 : portrait seulement** : choix du porteur pour la V1, écart assumé avec WCAG 1.3.4.
 - **Boutons partagés** : un bouton occupé garde ses couleurs ; désactivé, le bouton principal passe sur `surface1` avec
   un libellé `textMed`, pas `textMuted` (`71`), car ce libellé porte parfois l'attente (`51`).
 - **Texte agrandi** : les icônes gardent leur taille sur les deux plateformes (critique, A6).
 - **M1, lot 3 : Android** : les couleurs de la barre d'onglets sont fixées par l'app (sinon Material prend
-  celles de l'appareil, claires). Ouvert : l'alerte de déconnexion s'affiche en clair sur l'émulateur
-  API 35, malgré le thème sombre.
+  celles de l'appareil, claires).

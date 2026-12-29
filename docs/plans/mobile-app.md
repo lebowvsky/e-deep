@@ -653,8 +653,15 @@ Règles communes à toutes les phases :
   correctifs Expo 58, donc nouveau build natif) ; lot 3, téléphones réels et clôture. Icônes teintées : M7.
 - **Lot 1, choix** : audit du code, texte à 200 % sur émulateur et simulateur, TalkBack sur émulateur ; rapport dans la PR.
   Trois P1 corrigés, dont un trouvé avec TalkBack : un champ rempli ne disait ni son nom ni son erreur. Reportés :
-  segment choisi reconnaissable par son seul fond (1,69:1, visuel à valider), app bloquée en portrait (WCAG 1.3.4), français non
-  déclaré dans `app.config.ts` (langue de la voix d'iOS à vérifier).
+  segment choisi reconnaissable par son seul fond (1,69:1), app bloquée en portrait (WCAG 1.3.4), français non déclaré
+  dans `app.config.ts` : tranchés au lot 2.
+- **Lot 2, choix** (validés 2026-12-29) : coche sur le segment choisi ; portrait seul en V1, écart assumé ; français déclaré sur
+  iOS ; correctifs Expo 58.1. Thème Android au parent sombre : alertes et sélecteurs restent sombres quand le téléphone est en
+  clair. Démarrage : le splash natif attend le carnet lu ; sur Android 12+, l'animation de sortie d'`expo-splash-screen` est
+  retirée (elle faisait clignoter le symbole), au prix d'environ 0,3 s de fond sombre avant le carnet.
+- **Lot 2, mesures à 1 000 plongées** (2026-12-29, build de release Android, émulateur API 35 avec le GPU du poste) : démarrage à
+  froid jusqu'au carnet affiché, médiane 1,28 s sur 10 (1,23 à 1,66 s) ; défilement rapide, image médiane 17 à 21 ms, 99e
+  centile 32 à 34 ms, images en retard 1 à 3 %. Rien à corriger ; à refaire sur un téléphone d'entrée de gamme (lot 3).
 - **Lot 3, à vérifier sur téléphone** :
   - VoiceOver : voix française ; « case cochée », « développée », « en cours » ; fermeture d'une sheet en grattant à
     deux doigts ; focus à l'ouverture et à la fermeture des sheets, après la connexion et l'accord ; loupe des boutons icône ;

@@ -3,6 +3,7 @@ import {
   AndroidConfig,
   type ConfigPlugin,
   withAndroidManifest,
+  withAndroidStyles,
   withDangerousMod,
   XML,
 } from 'expo/config-plugins';
@@ -83,13 +84,32 @@ const withNoDataExtraction: ConfigPlugin = (expoConfig) => {
   });
 };
 
+/**
+ * D17: the theme Expo generates follows the light or dark setting of the phone when the activity is
+ * created; expo-system-ui sets it dark just after, too late for the alerts. Its dark parent instead.
+ */
+export function darkAppTheme(
+  styles: AndroidConfig.Resources.ResourceXML,
+): AndroidConfig.Resources.ResourceXML {
+  const appTheme = styles.resources.style?.find(({ $ }) => $.name === 'AppTheme');
+  if (appTheme === undefined) throw new Error('AppTheme is missing from styles.xml.');
+  appTheme.$.parent = 'Theme.AppCompat.NoActionBar';
+  return styles;
+}
+
+const withDarkTheme: ConfigPlugin = (expoConfig) =>
+  withAndroidStyles(expoConfig, (modConfig) => {
+    modConfig.modResults = darkAppTheme(modConfig.modResults);
+    return modConfig;
+  });
+
 // Required by Expo to read the app config.
 export default ({ config }: ConfigContext): ExpoConfig => {
   const variant = variantOf(process.env.APP_VARIANT);
   const isDev = variant === 'development';
   // The development variant has its own identifier, to live next to the beta on one phone (D88).
   const id = isDev ? 'com.edeepdiving.app.dev' : 'com.edeepdiving.app';
-  return withNoDataExtraction({
+  const appConfig: ExpoConfig = {
     ...config,
     name: isDev ? 'E-Deep (dev)' : 'E-Deep',
     slug: 'e-deep',
@@ -112,6 +132,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
       supportsTablet: false,
       infoPlist: {
+        // The only language of the app: VoiceOver reads it with a French voice, and the texts of the
+        // system in it (« Retour », « Copier ») are French.
+        CFBundleDevelopmentRegion: 'fr',
+        CFBundleLocalizations: ['fr'],
         // D88: cleartext only for development (LAN API, Metro); preview and production: HTTPS only.
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: false, NSAllowsLocalNetworking: isDev },
       },
@@ -141,5 +165,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ],
     ],
     extra: { variant },
-  });
+  };
+  return withDarkTheme(withNoDataExtraction(appConfig));
 };

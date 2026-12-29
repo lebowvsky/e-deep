@@ -127,6 +127,8 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   localisation de MapLibre, inutile à la carte). `DETECT_SCREEN_CAPTURE` reste :
   permission normale accordée à l'installation, exigée sur Android 14+ par le module
   expo-screen-capture (callback enregistré au lancement, sans `catch`) ; bloquée, l'app plante.
+- `app.config.ts`, `withDarkTheme` : le thème Android généré suit sinon le réglage clair ou sombre du téléphone, et les alertes et
+  sélecteurs du système s'affichent en clair. `CFBundleLocalizations: ['fr']` : le français est la seule langue de l'app.
 - **`modules/device-privacy/`** : module Expo local (Swift, Kotlin), autolié depuis `./modules`.
   `excludeFromBackup` (iOS), `hideRecentsPreview` (Android). Tout changement dedans demande un
   nouveau dev build. En test, `jest.mock('<chemin>/modules/device-privacy')` charge son
@@ -271,9 +273,10 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   `speakFrom()`.
 - Images : `apps/mobile/assets/` (1x à 4x), importées comme un module (`src/assets.d.ts`). Logo : `shared/ui/BrandLogo.tsx`.
   Icônes de l'app et splash natif : `app.config.ts` (D95), à changer avec un nouveau build natif. `shared/ui/StartupScreen.tsx`
-  (écran 50) suit le splash : même image, même taille, même fond. Le splash natif reste jusqu'à ce que la session soit connue
-  (`useNativeSplash`, `StartupEnd`). Il se contrôle sur un build de release. Ouvert : sur l'émulateur Android, le symbole
-  s'éteint 30 à 70 ms quand le splash natif part (fond toujours sombre, cause non trouvée).
+  (écran 50) suit le splash : même image, même taille, même fond. Le splash natif reste jusqu'à ce qu'il y ait
+  quelque chose à montrer : la session connue (`StartupEnd`), et, connecté, le carnet lu (`LogStartupEnd`, 3 s au plus). Il se
+  contrôle sur un build de release. Sur Android 12+, `SplashExitPackage` (module `device-privacy`) retire l'animation de sortie
+  d'`expo-splash-screen`, qui faisait clignoter le symbole.
 - Connexion (écran 51) : `useSignInForm` rend `alert`, affiché par `AlertBanner`. Un échec y prend le focus du lecteur
   d'écran ; l'attente d'un 429 (`spoken`) est annoncée une fois, jamais à chaque seconde.
 - Icônes : `shared/ui/Icon.tsx` (`expo-symbols`), noms de la critique § 3.4 ; toujours décoratives, le
