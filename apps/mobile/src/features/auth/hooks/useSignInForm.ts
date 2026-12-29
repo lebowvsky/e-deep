@@ -1,14 +1,53 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Keyboard } from 'react-native';
 
 import { currentPasswordError, emailError, serverFieldError } from '@e-deep/client/session';
 
 import { announce } from '@/shared/lib/announce';
 import { confirmDiverChange } from '../dataLossAlerts';
 import { useSession } from '../session/SessionProvider';
-import { signInMessage, toSignInFailure, type SignInFailure } from '../signInFailure';
+import {
+  formatWait,
+  signInMessage,
+  spokenWaitMessage,
+  toSignInFailure,
+  waitMessage,
+  type SignInFailure,
+} from '../signInFailure';
 import { useCountdown } from './useCountdown';
 
 export type SignInField = 'email' | 'password';
+
+export const SIGNING_IN = 'Connexion en cours';
+export const CAN_RETRY = 'Tu peux réessayer';
+
+/** The message above the fields: see `AlertBanner`. */
+export interface SignInAlert {
+  message: string;
+  tone: 'danger' | 'warning';
+  spoken?: string;
+  takesFocus: boolean;
+}
+
+/** `retryLeft`: seconds before a new try, `0` without a wait. `wait`: how long it was at first. */
+function alertOf(
+  failure: SignInFailure | null,
+  retryLeft: number,
+  wait: number,
+): SignInAlert | null {
+  if (retryLeft > 0) {
+    return {
+      message: waitMessage(retryLeft),
+      spoken: spokenWaitMessage(wait),
+      tone: 'warning',
+      takesFocus: false,
+    };
+  }
+  const message = signInMessage(failure, 0);
+  if (message === null) return null;
+  const tone = failure?.code === 'too-many-attempts' ? 'warning' : 'danger';
+  return { message, tone, takesFocus: true };
+}
 
 /**
  * The sign-in form: values, checks before sending (as on the web), submission and its failure.
@@ -34,14 +73,19 @@ export function useSignInForm(focusField: (field: SignInField) => void) {
   const until = failure?.code === 'too-many-attempts' ? failure.until : null;
   const retryLeft = useCountdown(until);
   const isLocked = retryLeft > 0;
-  const message = signInMessage(failure, retryLeft);
+  /** The whole wait, in seconds: what is said of it does not change every second. */
+  const [wait, setWait] = useState(0);
+
+  const wasLocked = useRef(false);
+  useEffect(() => {
+    if (wasLocked.current && !isLocked) AccessibilityInfo.announceForAccessibility(CAN_RETRY);
+    wasLocked.current = isLocked;
+  }, [isLocked]);
 
   // A check is shown until its field changes; a server refusal while its value is the one refused.
   const fieldError = (field: SignInField, value: string) =>
     checks[field] ??
-    (failure !== null && failure.code !== 'not-encrypted'
-      ? serverFieldError(failure, field, value)
-      : null);
+    (failure?.code === 'invalid-fields' ? serverFieldError(failure, field, value) : null);
 
   const setEmail = (value: string) => {
     setEmailValue(value);
@@ -54,6 +98,7 @@ export function useSignInForm(focusField: (field: SignInField) => void) {
 
   const submit = async () => {
     if (isSubmittingRef.current || isLocked) return;
+    setFailure(null);
     const next = { email: emailError(email), password: currentPasswordError(password) };
     setChecks(next);
     const firstError = next.email ?? next.password;
@@ -64,8 +109,10 @@ export function useSignInForm(focusField: (field: SignInField) => void) {
     }
 
     isSubmittingRef.current = true;
-    setFailure(null);
     setIsSubmitting(true);
+    // The message of a failure is above the fields: the keyboard would leave it out of sight.
+    Keyboard.dismiss();
+    AccessibilityInfo.announceForAccessibility(SIGNING_IN);
     const submitted = { email: email.trim(), password };
     try {
       const isSignedIn = await signIn(submitted.email, submitted.password, () =>
@@ -76,12 +123,20 @@ export function useSignInForm(focusField: (field: SignInField) => void) {
       isSubmittingRef.current = false;
       setIsSubmitting(false);
     } catch (error) {
-      const refused = toSignInFailure(error, submitted, Date.now());
+      const now = Date.now();
+      const refused = toSignInFailure(error, submitted, now);
       setFailure(refused);
       isSubmittingRef.current = false;
       setIsSubmitting(false);
-      const text = signInMessage(refused, Number.POSITIVE_INFINITY);
-      if (text !== null) announce(text);
+      // Unless it was corrected in the meantime.
+      if (refused.code === 'invalid-credentials') {
+        setPasswordValue((current) => (current === submitted.password ? '' : current));
+      }
+      if (refused.code === 'too-many-attempts' && refused.until !== null && refused.until > now) {
+        const seconds = Math.ceil((refused.until - now) / 1000);
+        setWait(seconds);
+        AccessibilityInfo.announceForAccessibility(spokenWaitMessage(seconds));
+      }
     }
   };
 
@@ -92,7 +147,9 @@ export function useSignInForm(focusField: (field: SignInField) => void) {
     setPassword,
     emailError: fieldError('email', email.trim()),
     passwordError: fieldError('password', password),
-    message,
+    alert: alertOf(failure, retryLeft, wait),
+    /** « 0:42 » before a new try, `null` without a wait. */
+    wait: isLocked ? formatWait(retryLeft) : null,
     isSubmitting,
     isLocked,
     submit: () => void submit(),

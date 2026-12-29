@@ -2,15 +2,16 @@
 // storage the mocked phase 5 modules (fakeDevice).
 import { act, renderHook, userEvent } from '@testing-library/react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
-import { Alert } from 'react-native';
+import { AccessibilityInfo, Alert, Linking } from 'react-native';
 
 import { DatabaseNotEncryptedError, openDiverDatabase } from '@/shared/lib/db/database';
 import { purgeLocalData, switchDiver } from '@/shared/lib/db/purge';
 import { writeToken } from '@/shared/lib/secureStore/secureStore';
 
-import { useSignInForm } from '../hooks/useSignInForm';
+import { CAN_RETRY, SIGNING_IN, useSignInForm } from '../hooks/useSignInForm';
+import { SERVER_DOWN, UNREACHABLE } from '../signInFailure';
 import { SessionProvider } from '../session/SessionProvider';
-import { ERASE_FAILED } from './LoginScreen';
+import { ERASE_FAILED, NO_BROWSER } from './LoginScreen';
 import { installFakeDevice, type FakeDevice } from '../testing/fakeDevice';
 import {
   API_BASE_URL,
@@ -66,6 +67,7 @@ jest.mock('@/shared/lib/db/purge', () => ({
 jest.mock('../../../../modules/device-privacy');
 
 const APP_ROOT = './src/app';
+const WAITING = 'Se connecter, attends avant de réessayer';
 
 let device: FakeDevice;
 let fetchSpy: jest.SpiedFunction<typeof fetch>;
@@ -120,8 +122,10 @@ describe('LoginScreen', () => {
 
     await signIn('', '');
 
-    expect(screen.getByText('Saisis ton adresse e-mail.')).toBeOnTheScreen();
-    expect(screen.getByText('Saisis ton mot de passe.')).toBeOnTheScreen();
+    expect(screen.getByLabelText('E-mail, erreur, saisis ton adresse e-mail.')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Mot de passe, erreur, saisis ton mot de passe.'),
+    ).toBeOnTheScreen();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -149,6 +153,42 @@ describe('LoginScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('E-mail ou mot de passe incorrect.');
     expect(screen.getByRole('button', { name: 'Se connecter' })).toBeEnabled();
     expect(device).toEqual({ token: null, diverId: null, dbKey: false, isLocked: false });
+    // Typed again, the e-mail kept.
+    expect(screen.getByLabelText('E-mail')).toHaveDisplayValue(EMAIL);
+    expect(screen.getByLabelText('Mot de passe')).toHaveDisplayValue('');
+  });
+
+  it('keeps a password corrected while the refused one was being checked', async () => {
+    let refuse: (response: Response) => void = () => undefined;
+    answer({
+      'POST mobile/auth/login': () =>
+        new Promise<Response>((resolve) => {
+          refuse = resolve;
+        }),
+    });
+    await openSignIn();
+    await signIn();
+
+    await userEvent.setup().type(screen.getByLabelText('Mot de passe'), '2');
+    await act(() => refuse(jsonResponse(401, { code: 'invalid-credentials' })));
+
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Mot de passe')).toHaveDisplayValue(`${PASSWORD}2`);
+  });
+
+  it('drops the last failure once a field is refused', async () => {
+    answer({ 'POST mobile/auth/login': respond(401, { code: 'invalid-credentials' }) });
+    await openSignIn();
+    await signIn();
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+
+    // The password was emptied.
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Se connecter' }));
+
+    expect(screen.queryByRole('alert')).not.toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Mot de passe, erreur, saisis ton mot de passe.'),
+    ).toBeOnTheScreen();
   });
 
   it('waits the delay of Retry-After after too many attempts', async () => {
@@ -164,13 +204,20 @@ describe('LoginScreen', () => {
     await signIn();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Trop de tentatives. Réessaie dans 2 min.',
+      'Trop de tentatives. Réessaie dans 1:30.',
     );
-    expect(screen.getByRole('button', { name: 'Se connecter' })).toBeDisabled();
+    expect(
+      screen.getByRole('alert', {
+        name: 'Trop de tentatives. Réessaie dans 1 minute 30 secondes.',
+      }),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: WAITING })).toBeDisabled();
+    expect(screen.getByText('Se connecter · 1:30')).toBeOnTheScreen();
   });
 
   it('enables the button again once the delay is over', async () => {
     jest.useFakeTimers();
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     try {
       answer({
         'POST mobile/auth/login': respond(
@@ -184,26 +231,94 @@ describe('LoginScreen', () => {
       await user.type(await screen.findByLabelText('E-mail'), EMAIL);
       await user.type(screen.getByLabelText('Mot de passe'), PASSWORD);
       await user.press(screen.getByRole('button', { name: 'Se connecter' }));
-      expect(await screen.findByRole('button', { name: 'Se connecter' })).toBeDisabled();
+      expect(await screen.findByRole('button', { name: WAITING })).toBeDisabled();
 
-      await jest.advanceTimersByTimeAsync(3_000);
+      await act(() => jest.advanceTimersByTimeAsync(1_000));
+      expect(screen.getByText('Se connecter · 0:01')).toBeOnTheScreen();
+      await act(() => jest.advanceTimersByTimeAsync(2_000));
 
       expect(screen.getByRole('button', { name: 'Se connecter' })).toBeEnabled();
       expect(screen.queryByRole('alert')).not.toBeOnTheScreen();
+      // The countdown itself is never said.
+      expect(said.mock.calls.flat()).toEqual([
+        SIGNING_IN,
+        'Trop de tentatives. Réessaie dans 2 secondes.',
+        CAN_RETRY,
+      ]);
     } finally {
+      said.mockRestore();
       jest.useRealTimers();
     }
   });
 
   it('says the connection failed when the API cannot be reached', async () => {
+    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent');
     answer({});
     await openSignIn();
 
     await signIn();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Connexion impossible. Vérifie ta connexion et réessaie.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(UNREACHABLE);
+    expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus');
+    expect(screen.getByLabelText('Mot de passe')).toHaveDisplayValue(PASSWORD);
+    focus.mockRestore();
+  });
+
+  it('says that the server is down', async () => {
+    answer({ 'POST mobile/auth/login': respond(503) });
+    await openSignIn();
+
+    await signIn();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(SERVER_DOWN);
+  });
+
+  it('says that the sign-in is in progress', async () => {
+    answer({ 'POST mobile/auth/login': () => new Promise(() => undefined) });
+    await openSignIn();
+
+    await signIn();
+
+    expect(screen.getByRole('button', { name: SIGNING_IN })).toBeBusy();
+    expect(screen.getByText('Connexion…')).toBeOnTheScreen();
+  });
+
+  it('shows and hides the password', async () => {
+    await openSignIn();
+    const user = userEvent.setup();
+
+    await user.press(screen.getByRole('button', { name: 'Afficher le mot de passe' }));
+    expect(screen.getByLabelText('Mot de passe')).toHaveProp('secureTextEntry', false);
+    await user.press(screen.getByRole('button', { name: 'Masquer le mot de passe' }));
+    expect(screen.getByLabelText('Mot de passe')).toHaveProp('secureTextEntry', true);
+  });
+
+  it('opens the forgotten password page of the web, or says where to go', async () => {
+    const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await openSignIn();
+    const user = userEvent.setup();
+
+    await user.press(screen.getByRole('link', { name: 'Mot de passe oublié ?' }));
+    expect(openUrl).toHaveBeenCalledWith('https://edeep-diving.com/forgot-password');
+    expect(alert).not.toHaveBeenCalled();
+
+    openUrl.mockRejectedValueOnce(new Error('no browser'));
+    await user.press(screen.getByRole('link', { name: 'Mot de passe oublié ?' }));
+    expect(alert).toHaveBeenCalledWith(NO_BROWSER.title, NO_BROWSER.message);
+    openUrl.mockRestore();
+    alert.mockRestore();
+  });
+
+  it('shows the logo, and says that sign-ups are not open yet', async () => {
+    await openSignIn();
+
+    expect(screen.getByRole('image', { name: 'edeep-diving' })).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'Pas encore de compte ? Les inscriptions ouvriront bientôt sur edeep-diving.com.',
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('refuses to sign in without an encrypted database: purge, no token', async () => {

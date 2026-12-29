@@ -7,15 +7,15 @@ import { useSession } from '@/features/auth/session/SessionProvider';
 import { deletionTrace } from '@/features/auth/session/sessionService';
 import {
   GENERIC_MESSAGE,
+  SERVER_DOWN,
   signInMessage,
   toSignInFailure,
+  UNREACHABLE,
   type SignInFailure,
 } from '@/features/auth/signInFailure';
 import { announce } from '@/shared/lib/announce';
 
 export const WRONG_PASSWORD = 'Mot de passe incorrect.';
-export const UNREACHABLE = 'Impossible de joindre E-Deep. Vérifie ta connexion.';
-export const SERVER_DOWN = 'E-Deep est momentanément indisponible. Réessaie dans quelques minutes.';
 /** The API may have deleted the account: neither done, nor nothing done. */
 export const UNCONFIRMED =
   'E-Deep n’a pas confirmé la suppression : ton compte est peut-être déjà supprimé. Réessaie.';

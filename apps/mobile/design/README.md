@@ -313,7 +313,6 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
 - **S5, session expirée (52)** : la maquette suit le plan (fondations, § 2.5) : données et file gardées,
   masquées jusqu'à la reconnexion. Livré en M2, lot 1. Textes ajoutés : « tes données sont gardées sur
   l'appareil » (aucune modification, ou nombre inconnu) et « ta modification est gardée… » (une seule).
-  Le lien d'effacement suit le bouton, au lieu du bas de l'écran, tant que `51` n'est pas redessiné.
 - **S5, autre compte (53)** : la maquette demande avant d'effacer (livré en M2, lot 1). L'ancien compte
   n'est jamais nommé.
 - **M2, connexion impossible (55)** : porte aussi la note de `56` sur les données effacées, car la base peut
@@ -452,6 +451,13 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   réponse jamais reçue, « E-Deep n'a pas confirmé la suppression : ton compte est peut-être déjà supprimé. Réessaie. » ;
   sur la connexion ensuite, « Données de cet appareil effacées », « La suppression de ton compte n'a pas été
   confirmée. Si tu peux encore te connecter, il existe toujours. »
+- **M5, connexion (51)** : un mot de passe refusé vide le champ, les autres échecs le gardent (captures). Le bouton en
+  attente se nomme « Se connecter, attends avant de réessayer » (§ 8). L'écran remonte au message. Marges du logo aux
+  tokens les plus proches (48 / 24 au lieu de 44 / 28 sur iOS), réduites sur Android et en texte agrandi, pas à
+  l'ouverture du clavier. Sans maquette : « Impossible d'ouvrir le navigateur », « Va sur edeep-diving.com pour
+  retrouver l'accès à ton compte. »
+- **Boutons partagés** : un bouton occupé garde ses couleurs ; désactivé, le bouton principal passe sur `surface1` avec
+  un libellé `textMed`, pas `textMuted` (`71`), car ce libellé porte parfois l'attente (`51`).
 - **Texte agrandi** : les icônes gardent leur taille sur les deux plateformes (critique, A6).
 - **M1, lot 3 : Android** : les couleurs de la barre d'onglets sont fixées par l'app (sinon Material prend
   celles de l'appareil, claires). Ouvert : l'alerte de déconnexion s'affiche en clair sur l'émulateur

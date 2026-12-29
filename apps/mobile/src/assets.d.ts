@@ -1,0 +1,7 @@
+/** An image of `assets/`, bundled by Metro. */
+declare module '*.png' {
+  import type { ImageRequireSource } from 'react-native';
+
+  const source: ImageRequireSource;
+  export default source;
+}

@@ -11,7 +11,8 @@ import { useLogbook } from '@/features/dives/hooks/useLogbook';
 import { useSync } from '@/features/sync/SyncProvider';
 import { queryClient } from '@/shared/lib/query/queryClient';
 
-import { SERVER_DOWN, UNCONFIRMED, UNREACHABLE, WRONG_PASSWORD } from '../hooks/useDeleteAccount';
+import { SERVER_DOWN, UNREACHABLE } from '@/features/auth/signInFailure';
+import { UNCONFIRMED, WRONG_PASSWORD } from '../hooks/useDeleteAccount';
 import { DeleteAccountScreen } from './DeleteAccountScreen';
 
 jest.mock('../../../../modules/device-privacy');

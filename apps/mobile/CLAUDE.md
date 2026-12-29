@@ -250,6 +250,9 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   (`Stack.Toolbar.Menu` y demande `@expo/ui`, non installé).
 - Champs : `shared/ui/Field.tsx` et `fieldText.ts` (nom lu d'un seul tenant) ; mot de passe avec l'œil :
   `features/auth/components/PasswordField.tsx`. Bouton destructif : `variant="danger"`, jamais sur `surface2`.
+- Images : `apps/mobile/assets/` (1x à 4x), importées comme un module (`src/assets.d.ts`). Logo : `shared/ui/BrandLogo.tsx`.
+- Connexion (écran 51) : `useSignInForm` rend `alert`, affiché par `AlertBanner`. Un échec y prend le focus du lecteur
+  d'écran ; l'attente d'un 429 (`spoken`) est annoncée une fois, jamais à chaque seconde.
 - Icônes : `shared/ui/Icon.tsx` (`expo-symbols`), noms de la critique § 3.4 ; toujours décoratives, le
   texte voisin dit la même chose.
   Jamais `SymbolView` directement : sur Android il agrandit l'icône avec le texte, dans une boîte qui la rogne.
