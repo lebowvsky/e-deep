@@ -27,6 +27,8 @@ la fiche site (import dynamique de `MapView`).
 
 ### Tuiles : CARTO Dark Matter
 
+> Remplacé le 2026-12-29 par OpenFreeMap (D96, `ARCHITECTURE.md` §10).
+
 - Style vectoriel `https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json`, **sans clé
   API**.
 - Attribution obligatoire, affichée en permanence : « © OpenStreetMap contributors © CARTO »
