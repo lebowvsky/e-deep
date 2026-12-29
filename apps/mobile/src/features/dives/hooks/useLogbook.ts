@@ -13,6 +13,14 @@ export function useLocalChanges({ me, logbook }: Pick<SignedInSession, 'me' | 'l
   });
 }
 
+/** The changes whose dive is not in the log; read again like it. */
+export function useUnlistedChanges({ me, logbook }: Pick<SignedInSession, 'me' | 'logbook'>) {
+  return useQuery({
+    queryKey: [LOCAL_DATA, 'unlisted-changes', me.diver.id],
+    queryFn: () => logbook.readUnlistedChanges(),
+  });
+}
+
 /** Every dive of the local base, the latest first. */
 export async function readLog({
   me,

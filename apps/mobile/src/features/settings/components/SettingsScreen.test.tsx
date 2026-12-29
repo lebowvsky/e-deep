@@ -29,6 +29,7 @@ const SESSION: Session = {
     countChanges: jest.fn(),
     readSites: jest.fn(),
     readLevels: jest.fn(),
+    readUnlistedChanges: jest.fn(),
   },
   drafts: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
   downloadMark: { read: jest.fn(), write: jest.fn() },

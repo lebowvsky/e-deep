@@ -13,6 +13,8 @@ interface SyncLineProps {
   /** Not known before the first read. */
   changes: LocalChanges | undefined;
   onRetry: () => void;
+  /** Opens the details (screen 61). */
+  onOpen: () => void;
 }
 
 const TONE_COLOR = {
@@ -22,8 +24,8 @@ const TONE_COLOR = {
   danger: theme.color.danger,
 } as const satisfies Record<SyncStatus['tone'], string>;
 
-/** The state of the sync under the title of the log. Its details (screen 61) come with M3. */
-export function SyncLine({ sync, changes, onRetry }: SyncLineProps) {
+/** The state of the sync under the title of the log (screen 60). */
+export function SyncLine({ sync, changes, onRetry, onOpen }: SyncLineProps) {
   const now = useNow();
   const status = syncStatusOf(sync, now, changes);
   if (status === null) return null;
@@ -32,7 +34,12 @@ export function SyncLine({ sync, changes, onRetry }: SyncLineProps) {
   return (
     <View>
       <View style={styles.line}>
-        <View style={styles.status} accessible accessibilityLabel={spoken}>
+        <Pressable
+          style={styles.status}
+          accessibilityRole="button"
+          accessibilityLabel={spoken}
+          onPress={onOpen}
+        >
           <View style={[styles.badge, styles[tone]]}>
             <Icon name={icon} color={TONE_COLOR[tone]} />
             <Text style={[styles.label, styles[`${tone}Label`]]}>{label}</Text>
@@ -45,7 +52,8 @@ export function SyncLine({ sync, changes, onRetry }: SyncLineProps) {
             ) : null}
           </View>
           {detail !== null ? <Text style={styles.detail}>{detail}</Text> : null}
-        </View>
+          <Icon name="open" />
+        </Pressable>
         {canRetry ? (
           <Pressable
             style={styles.retry}
@@ -75,6 +83,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: theme.space[2],
+    minHeight: theme.hitTarget,
   },
   badge: {
     flexDirection: 'row',

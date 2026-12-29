@@ -299,6 +299,20 @@ describe('createSyncController', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(3);
   });
 
+  it('says how long is left to wait, never « now » right after a 429', async () => {
+    let time = 0;
+    const controller = createSyncController(() => time);
+    expect(controller.throttledForMs()).toBe(0);
+    const session = sessionOf(createMemoryLocalStore(), () =>
+      Promise.resolve<CheckedSession>({ status: 'throttled', retryAfterS: 0 }),
+    );
+
+    await controller.run(session, 'automatic');
+    expect(controller.throttledForMs()).toBe(1000);
+    time = 5000;
+    expect(controller.throttledForMs()).toBe(0);
+  });
+
   it('runs one cycle at a time, and again when one asked for meanwhile was cut', async () => {
     const checks: CheckedSession[] = [{ status: 'unreachable' }, verified];
     const check = jest.fn(() => Promise.resolve(checks.shift() ?? verified));

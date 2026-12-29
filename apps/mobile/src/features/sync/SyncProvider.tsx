@@ -28,12 +28,15 @@ export interface Sync extends SyncSnapshot {
   sendLocalWrite: () => Promise<void>;
 }
 
+/** Above, a timer fires at once (32 bits). */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 const SyncContext = createContext<Sync | null>(null);
 
 /**
- * Syncs the log of the signed-in diver: on launch or sign-in, and each time the app comes back from
- * the background, and after each local write. No network detection: a cycle without a network just fails. Under `SignedInGate`:
- * unmounted with the session.
+ * Syncs the log of the signed-in diver: on launch or sign-in, each time the app comes back from the
+ * background, after each local write, and at the end of the wait a 429 asked for. No network
+ * detection: a cycle without a network just fails. Under `SignedInGate`: unmounted with the session.
  */
 export function SyncProvider({ children }: { children: ReactNode }) {
   const session = useSession();
@@ -75,6 +78,21 @@ function SessionSync({ session, children }: { session: SignedInSession; children
       subscription.remove();
     };
   }, []);
+
+  // After a 429, what waits leaves by itself once the delay is over (a timer sleeps in the background,
+  // where the return to the app syncs anyway).
+  const isThrottled = snapshot.issue === 'throttled' && !snapshot.isRunning;
+  useEffect(() => {
+    if (!isThrottled) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      const delay = controller.throttledForMs();
+      if (delay === 0) syncNow();
+      else timer = setTimeout(wait, Math.min(delay, MAX_TIMER_MS));
+    };
+    wait();
+    return () => clearTimeout(timer);
+  }, [isThrottled, controller]);
 
   const refresh = useCallback(() => runCycle('manual'), [runCycle]);
   const sendLocalWrite = useCallback(async () => {

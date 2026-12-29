@@ -83,6 +83,7 @@ const session: Session = {
     countChanges: jest.fn(),
     readSites: () => Promise.resolve(SITES),
     readLevels: () => Promise.resolve([syncLevel('l-n2', { code: 'N2', agency: 'FFESSM' })]),
+    readUnlistedChanges: jest.fn(),
   },
   drafts,
   downloadMark: { read: jest.fn(), write: jest.fn() },

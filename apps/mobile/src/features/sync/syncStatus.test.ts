@@ -16,7 +16,7 @@ describe('syncStatusOf', () => {
       tone: 'success',
       label: 'À jour',
       detail: 'il y a 2 min',
-      spoken: 'À jour, synchronisé il y a 2 minutes',
+      spoken: 'À jour, il y a 2 minutes, voir le détail de la synchronisation',
       canRetry: false,
     });
   });
@@ -27,7 +27,11 @@ describe('syncStatusOf', () => {
     [{ waiting: 0, blocked: 1 }, 'warning', '1 bloquée', undefined],
   ])('is not « À jour » with changes to send (%j)', (changes, tone, label, blockedLabel) => {
     const status = syncStatusOf(idle, NOW, changes);
-    expect(status).toMatchObject({ tone, label, spoken: spokenChanges(changes) });
+    expect(status).toMatchObject({
+      tone,
+      label,
+      spoken: `${spokenChanges(changes)}, voir le détail de la synchronisation`,
+    });
     expect(status?.blockedLabel).toBe(blockedLabel);
   });
 

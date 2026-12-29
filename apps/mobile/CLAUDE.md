@@ -199,7 +199,7 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   relancé une fois si l'app est revenue au premier plan pendant un cycle coupé par le réseau. Ne
   rejette jamais : l'échec est `issue` (`unreachable`, `finish-on-web`, `client-outdated`,
   `throttled`, `failed`). Après un 429, les cycles automatiques attendent `Retry-After`
-  (60 s à défaut).
+  (60 s à défaut, 1 s au moins), puis `SyncProvider` en relance un à la fin de l'attente.
 - Cycle `'write'` (après une écriture locale) : pendant un cycle, il en demande un autre à la suite (son push
   a pu passer) ; après un 429, il attend comme un cycle automatique.
 - `hasLog` : `false` = carnet jamais téléchargé en entier, **ne pas l'afficher** (écran 15) ;
@@ -209,6 +209,9 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   avec des modifications à envoyer ou bloquées (`logbook.countChanges()`, conflits compris).
   `useRequestedSync` : la sync demandée par le plongeur, et ses annonces (début et succès seulement
   si elle a été demandée, échec toujours).
+- Détail de la sync (écran 61) : `features/dives/components/SyncDetailsSheet.tsx`, ouvert par la ligne d'état ;
+  `syncDetails.ts` le met en mots, depuis le carnet et `logbook.readUnlistedChanges()` (changements dont la plongée
+  n'est plus dans le carnet). Ses totaux doivent rester ceux de `countChanges()`.
 
 ## Navigation et écrans
 

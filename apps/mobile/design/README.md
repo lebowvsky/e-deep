@@ -417,6 +417,14 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   aussi l'eau au fond et la visibilité, « Notes et observations » seulement si rien n'est saisi ; jamais sur la palanquée.
 - **M2, lot 5 : modifier (38)** : pas de champ « N° de plongée », le numéro est calculé. Après
   l'enregistrement, retour au détail avec le message « Plongée n° X enregistrée ».
+- **M3, lot 1 : détail de la sync (61)** : sans maquette, « Suppression » (en attente) ; « Suppression refusée par
+  le serveur. L'abandonner remet la version du serveur. » ; « Modifiée ailleurs. Ta modification ou ta suppression
+  n'a pas été appliquée. » et nouvelle plongée refusée, avec « Voir la plongée » ; « Supprimée ailleurs. Ta
+  modification n'a pas été appliquée. » ; « Le serveur a refusé plusieurs valeurs. » ; « Certaines
+  modifications n'ont pas pu être lues. » ; « Échec de la synchronisation » sous la date. Une plongée sortie du
+  carnet est nommée par son site et sa date. « Synchroniser maintenant » est masqué quand l'app est trop
+  ancienne.
+- **Ouvert, Android** : avec un texte agrandi, les icônes sont rognées dans toute l'app.
 - **M1, lot 3 : Android** : les couleurs de la barre d'onglets sont fixées par l'app (sinon Material prend
   celles de l'appareil, claires). Ouvert : l'alerte de déconnexion s'affiche en clair sur l'émulateur
   API 35, malgré le thème sombre.

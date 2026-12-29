@@ -19,7 +19,7 @@ export interface SyncStatus {
   detail: string | null;
   /** Under the badge. */
   note: string | null;
-  /** What a screen reader says for the badge and its detail. */
+  /** What a screen reader says for the badge, its detail and what a press opens. */
   spoken: string;
   canRetry: boolean;
 }
@@ -31,6 +31,9 @@ export function spokenTimeAgo(timeAgo: string): string {
     return `${count} ${word}${Number(count) > 1 ? 's' : ''}`;
   });
 }
+
+const SEE_DETAILS = 'voir le détail';
+const SEE_SYNC_DETAILS = `${SEE_DETAILS} de la synchronisation`;
 
 const NO_CHANGES: LocalChanges = { waiting: 0, blocked: 0 };
 
@@ -74,13 +77,13 @@ export function syncStatusOf(
           ...status,
           label: 'Resynchronisation complète…',
           note: 'Plus longue que d’habitude. Tu peux lire ton carnet pendant ce temps.',
-          spoken: 'Resynchronisation complète en cours',
+          spoken: `Resynchronisation complète en cours, ${SEE_DETAILS}`,
         }
       : {
           ...status,
           label: 'Synchronisation…',
           note: null,
-          spoken: 'Synchronisation en cours',
+          spoken: `Synchronisation en cours, ${SEE_DETAILS}`,
         };
   }
   if (issue !== null) {
@@ -90,7 +93,7 @@ export function syncStatusOf(
       label: 'Échec de la synchronisation',
       detail: null,
       note: noteOf(issue) ?? keptNote(changes),
-      spoken: 'Échec de la synchronisation',
+      spoken: `Échec de la synchronisation, ${SEE_DETAILS}`,
       canRetry: issue !== 'client-outdated',
     };
   }
@@ -98,7 +101,7 @@ export function syncStatusOf(
     const status = {
       detail: null,
       note: null,
-      spoken: spokenChanges(changes),
+      spoken: `${spokenChanges(changes)}, ${SEE_SYNC_DETAILS}`,
       canRetry: false,
     } as const;
     const blocked = blockedText(changes.blocked);
@@ -121,7 +124,7 @@ export function syncStatusOf(
     label: 'À jour',
     detail: timeAgo,
     note: null,
-    spoken: `À jour, synchronisé ${spokenTimeAgo(timeAgo)}`,
+    spoken: `À jour, ${spokenTimeAgo(timeAgo)}, ${SEE_SYNC_DETAILS}`,
     canRetry: false,
   };
 }
