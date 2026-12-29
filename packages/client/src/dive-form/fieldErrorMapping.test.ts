@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { OutboxBlockReason } from '../sync';
 import { DIVE_FORM_FIELDS } from './model';
-import { ONE_DECIMAL_MESSAGE } from './validation';
-import { toDiveFormFieldErrors } from './fieldErrorMapping';
+import { MISSING_MEMBER_MESSAGE, ONE_DECIMAL_MESSAGE } from './validation';
+import { refusedFieldErrors, toDiveFormFieldErrors } from './fieldErrorMapping';
 
 const fieldOf = (path: string, codes: string[] = ['min']) =>
   Object.keys(toDiveFormFieldErrors({ [path]: codes }) ?? {});
@@ -136,5 +137,36 @@ describe('toDiveFormFieldErrors', () => {
     expect(toDiveFormFieldErrors({ buddies: ['too-many'] })).toEqual({
       team: 'Retire des plongeurs : la palanquée compte 50 plongeurs au plus, toi compris.',
     });
+  });
+});
+
+describe('refusedFieldErrors', () => {
+  const unknown = { kind: 'failed', code: 'invalid-reference' } as const;
+
+  it('points at the member the device no longer has', () => {
+    expect(refusedFieldErrors(unknown, 'missing')).toEqual({ team: MISSING_MEMBER_MESSAGE });
+  });
+
+  it('points at all that may be unknown otherwise', () => {
+    expect(Object.keys(refusedFieldErrors(unknown, 'known') ?? {})).toEqual(['site', 'team']);
+    expect(Object.keys(refusedFieldErrors(unknown, 'alone') ?? {})).toEqual(['site']);
+  });
+
+  it('reads the fields and the codes that name one', () => {
+    const fieldErrors = { 'participation.maxDepthM': ['max'] };
+    expect(refusedFieldErrors({ kind: 'invalid', fieldErrors }, 'alone')).toHaveProperty(
+      'maxDepthM',
+    );
+    expect(
+      refusedFieldErrors({ kind: 'failed', code: 'duplicate-observation' }, 'alone'),
+    ).toHaveProperty('species');
+  });
+
+  it.each<OutboxBlockReason>([
+    { kind: 'invalid', fieldErrors: { baseUpdatedAt: ['sync-instant'] } },
+    { kind: 'failed', code: 'identifier-conflict' },
+    { kind: 'too-large' },
+  ])('gives nothing to fix for %j', (reason) => {
+    expect(refusedFieldErrors(reason, 'known')).toBeNull();
   });
 });

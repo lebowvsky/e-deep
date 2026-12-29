@@ -1,3 +1,4 @@
+import type { DiveFormSection } from '@e-deep/client/dive-form';
 import {
   gasMixSpoken,
   observationLabel,
@@ -10,9 +11,19 @@ import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-
 import { Tag } from '@/shared/ui/Tag';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
-import { conditionsFacts, dateLine, equipmentFacts, MISSING, siteFacts } from '../../detailText';
+import {
+  COMPLETIONS,
+  conditionsFacts,
+  dateLine,
+  equipmentFacts,
+  incompleteSections,
+  MISSING,
+  siteFacts,
+  type CompletedSection,
+} from '../../detailText';
 import type { LogbookDive } from '../../toLoggedDive';
-import { DetailCard, FactRows } from './DetailCard';
+import { canEdit } from '../../unsentText';
+import { DetailCard, FactRows, type Completion } from './DetailCard';
 import { DiveMeasures } from './DiveMeasures';
 import { DivePager } from './DivePager';
 import { DiveRunCard } from './DiveRunCard';
@@ -26,24 +37,40 @@ interface DiveDetailProps {
   /** Opens a neighbour. */
   onOpen: (id: string) => void;
   onHeadLayout: (event: LayoutChangeEvent) => void;
+  /** Opens the form, on `section` if any. */
+  onEdit: (section?: DiveFormSection) => void;
+  /** Gives up the version the server refused. */
+  onAbandon: () => void;
 }
 
 /** Every field of a dive (screens 20 and 21), and what is left to send of it (screen 23). */
-export function DiveDetail({ dive, insights, onOpen, onHeadLayout }: DiveDetailProps) {
+export function DiveDetail({
+  dive,
+  insights,
+  onOpen,
+  onHeadLayout,
+  onEdit,
+  onAbandon,
+}: DiveDetailProps) {
+  const incomplete = canEdit(dive) ? incompleteSections(dive) : [];
+  const completionOf = (section: CompletedSection): Completion | undefined =>
+    incomplete.includes(section)
+      ? { spoken: COMPLETIONS[section], onPress: () => onEdit(section) }
+      : undefined;
   return (
     <>
       <Head dive={dive} onLayout={onHeadLayout} />
-      {dive.unsent !== null ? <UnsentBanner state={dive.unsent} /> : null}
+      <UnsentBanner dive={dive} onFix={() => onEdit()} onAbandon={onAbandon} />
       <DiveMeasures dive={dive} isRecord={insights.isPersonalBest} />
-      <DiveRunCard dive={dive} />
+      <DiveRunCard dive={dive} completion={completionOf('run')} />
       <DiveTeamCard team={dive.team} sharedDives={insights.sharedDives} />
-      <DetailCard title="Équipement et gaz">
+      <DetailCard title="Équipement et gaz" completion={completionOf('equipment')}>
         <FactRows facts={equipmentFacts(dive)} />
       </DetailCard>
-      <DetailCard title="Conditions">
+      <DetailCard title="Conditions" completion={completionOf('conditions')}>
         <FactRows facts={conditionsFacts(dive)} />
       </DetailCard>
-      <NotesCard dive={dive} />
+      <NotesCard dive={dive} completion={completionOf('notes')} />
       <DetailCard title="Site">
         <View accessible>
           <Text style={styles.siteName}>{dive.site.name}</Text>
@@ -107,10 +134,16 @@ function Head({
   );
 }
 
-function NotesCard({ dive: { notes, observations } }: { dive: LogbookDive }) {
+function NotesCard({
+  dive: { notes, observations },
+  completion,
+}: {
+  dive: LogbookDive;
+  completion: Completion | undefined;
+}) {
   const hasNotes = notes !== null && notes !== '';
   return (
-    <DetailCard title="Notes et observations">
+    <DetailCard title="Notes et observations" completion={completion}>
       {hasNotes ? <Text style={styles.notes}>{notes}</Text> : null}
       {observations.length > 0 ? (
         <View style={styles.tags}>

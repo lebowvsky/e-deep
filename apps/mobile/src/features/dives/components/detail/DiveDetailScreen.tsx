@@ -1,3 +1,4 @@
+import type { DiveFormSection } from '@e-deep/client/dive-form';
 import { describeDiveInLog } from '@e-deep/client/dives';
 import { Stack, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -10,14 +11,15 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { SignedInSession } from '@/features/auth/session/SessionProvider';
-import { Button } from '@/shared/ui/Button';
-import { EmptyState } from '@/shared/ui/EmptyState';
 import { headerMenu } from '@/shared/ui/headerMenu';
 import { theme } from '@/theme/theme';
 
+import { useAbandonChange } from '../../hooks/useAbandonChange';
 import { useDeleteDive } from '../../hooks/useDeleteDive';
 import { useLogbook } from '../../hooks/useLogbook';
 import type { LogbookDive } from '../../toLoggedDive';
+import { canEdit } from '../../unsentText';
+import { DiveNotFound } from '../DiveNotFound';
 import { LogGate } from '../LogGate';
 import { DiveNoticeToast } from '../../DiveNotice';
 import { Page, pageStyles } from '../Page';
@@ -38,6 +40,7 @@ function LoadedDive({ id, session }: { id: string; session: SignedInSession }) {
     onStart: () => setLeavingLog(data ?? null),
     onFailure: () => setLeavingLog(null),
   });
+  const askAbandon = useAbandonChange(session);
   if (isError && leavingLog === null) {
     return (
       <Page>
@@ -50,7 +53,12 @@ function LoadedDive({ id, session }: { id: string; session: SignedInSession }) {
   return dive === undefined ? (
     <DiveNotFound />
   ) : (
-    <ReadyDive dive={dive} log={log} onDelete={() => askDelete(dive)} />
+    <ReadyDive
+      dive={dive}
+      log={log}
+      onDelete={() => askDelete(dive)}
+      onAbandon={() => askAbandon(dive.id)}
+    />
   );
 }
 
@@ -58,9 +66,10 @@ interface ReadyDiveProps {
   dive: LogbookDive;
   log: LogbookDive[];
   onDelete: () => void;
+  onAbandon: () => void;
 }
 
-function ReadyDive({ dive, log, onDelete }: ReadyDiveProps) {
+function ReadyDive({ dive, log, onDelete, onAbandon }: ReadyDiveProps) {
   const router = useRouter();
   const insights = useMemo(() => describeDiveInLog(log, dive), [log, dive]);
   const { top } = useSafeAreaInsets();
@@ -69,14 +78,21 @@ function ReadyDive({ dive, log, onDelete }: ReadyDiveProps) {
   // iOS: the name of the site goes up into the bar once the page scrolls past it.
   const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) =>
     setIsHeadHidden(nativeEvent.contentOffset.y + top + theme.size.iconButton > headBottom);
+  const edit = (section?: DiveFormSection) =>
+    router.push({
+      pathname: '/dives/[id]/edit',
+      params: { id: dive.id, ...(section === undefined ? {} : { section }) },
+    });
   const iosTitle = isHeadHidden ? dive.site.name : '';
   return (
     <>
       <Stack.Screen
         options={{
           title: Platform.OS === 'ios' ? iosTitle : `Plongée n° ${dive.number}`,
-          // « Modifier » joins it with the edit of a dive (M2, lot 5).
           ...headerMenu([
+            ...(canEdit(dive)
+              ? [{ label: 'Modifier', icon: 'edit', onPress: () => edit() } as const]
+              : []),
             { label: 'Supprimer', icon: 'delete', destructive: true, onPress: onDelete },
           ]),
         }}
@@ -92,6 +108,8 @@ function ReadyDive({ dive, log, onDelete }: ReadyDiveProps) {
         <DiveDetail
           dive={dive}
           insights={insights}
+          onEdit={edit}
+          onAbandon={onAbandon}
           onHeadLayout={({ nativeEvent: { layout } }) => setHeadBottom(layout.y + layout.height)}
           // In place of this one: « back » leads to the log from any dive.
           onOpen={(id) => router.replace({ pathname: '/dives/[id]', params: { id } })}
@@ -103,19 +121,3 @@ function ReadyDive({ dive, log, onDelete }: ReadyDiveProps) {
 }
 
 const SCROLL_THROTTLE_MS = 32;
-
-/** Screen 22: deleted here or on the web, or a link to a dive that is not in this log. */
-function DiveNotFound() {
-  const router = useRouter();
-  return (
-    <Page>
-      <EmptyState
-        icon="search"
-        title="Plongée introuvable"
-        message="Cette plongée n’existe plus : elle a été supprimée, ici ou sur le web."
-      >
-        <Button label="Retour au carnet" onPress={() => router.dismissTo('/dives')} />
-      </EmptyState>
-    </Page>
-  );
-}

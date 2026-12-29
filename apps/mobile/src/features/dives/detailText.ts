@@ -190,6 +190,32 @@ export function conditionsFacts(dive: LogbookDive): Fact[] {
   ];
 }
 
+export const COMPLETIONS = {
+  run: 'Compléter le déroulé',
+  equipment: 'Compléter l’équipement et le gaz',
+  conditions: 'Compléter les conditions',
+  notes: 'Compléter les notes et observations',
+} as const;
+
+/** The sections of the detail that the form completes. */
+export type CompletedSection = keyof typeof COMPLETIONS;
+
+/** The sections that show a « — »; the measures « Eau au fond » and « Visibilité » are conditions. */
+export function incompleteSections(dive: LogbookDive): CompletedSection[] {
+  const hasGap = (facts: readonly Fact[]) => facts.some(({ isMissing }) => isMissing === true);
+  const gaps: Record<CompletedSection, boolean> = {
+    // Not « Plongée successive »: its switch cannot answer « non » to an unknown.
+    run: dive.safetyStop === null,
+    equipment: hasGap(equipmentFacts(dive)),
+    conditions:
+      hasGap(conditionsFacts(dive)) || dive.temperatureC === null || dive.visibilityM === null,
+    notes: (dive.notes ?? '') === '' && dive.observations.length === 0,
+  };
+  return SECTIONS.filter((section) => gaps[section]);
+}
+
+const SECTIONS = ['run', 'equipment', 'conditions', 'notes'] as const;
+
 /** The diver's figures on the site of the dive. */
 export function siteFacts({ diveCount, maxDepthM }: { diveCount: number; maxDepthM: number }) {
   const depth = formatMeasure(maxDepthM);

@@ -4,7 +4,12 @@
 // never more lenient than the API (its `CHECK`s and column types): what the form lets through, the
 // API stores. Every message says what to do, in the spec's « tu ».
 import { formatCharacterCount, formatMeasure, isSameText, parseNumberInput } from '../format';
-import { DIVE_FORM_FIELDS, type DiveFormField, type DiveFormValues } from './model';
+import {
+  DIVE_FORM_FIELDS,
+  isMissingMember,
+  type DiveFormField,
+  type DiveFormValues,
+} from './model';
 import { durationFromTimes, parseClock, parseDay } from './timeLink';
 
 export interface ValidationContext {
@@ -87,6 +92,10 @@ const within = (value: number, { min, max }: Range) => value >= min && value <= 
 const DECIMAL_SCALE = 1;
 
 export const ONE_DECIMAL_MESSAGE = 'Garde une seule décimale (par exemple 12,5).';
+
+/** Deleted elsewhere: only the id is left. */
+export const MISSING_MEMBER_MESSAGE =
+  'Un membre de la palanquée n’existe plus : retire-le ou choisis-en un autre.';
 
 const hasExtraDecimals = (value: number) => Number(value.toFixed(DECIMAL_SCALE)) !== value;
 
@@ -222,6 +231,7 @@ const RULES: Partial<Record<DiveFormField, Rule>> = {
   },
 
   team: ({ team }) => {
+    if (team.some(isMissingMember)) return error(MISSING_MEMBER_MESSAGE);
     const incomplete = team.find(
       (member) => member.firstName.trim() === '' || member.lastName.trim() === '',
     );

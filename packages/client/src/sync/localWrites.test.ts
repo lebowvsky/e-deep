@@ -19,12 +19,16 @@ import {
   syncSite,
 } from '../testing/sync/syncFixtures';
 import {
+  abandonDiveLocally,
   deleteDiveLocally,
-  NEVER_SERVED,
   saveDiveLocally,
   type LocalDiveContext,
 } from './localWrites';
+import { INITIAL_SYNC_STATE } from './cursor';
+import type { LocalStore, OutboxServerCopy } from './localStore';
 import { pushOutbox } from './push';
+import { UNKNOWN_SERVER_COPY } from './serverCopy';
+import { NEVER_SERVED } from './syncInstants';
 
 const CONTEXT: LocalDiveContext = {
   participationId: 'p-local',
@@ -259,4 +263,117 @@ describe('deleteDiveLocally', () => {
     await deleteDiveLocally(store, 'e1');
     expect(store.snapshot().conflictDrafts.size).toBe(0);
   });
+});
+
+describe('abandonDiveLocally', () => {
+  /** The served dive, moved to a new site with a new buddy, then refused. */
+  async function refusedEdit() {
+    const store = createMemoryLocalStore(servedDive());
+    await saveDiveLocally(store, newDive('e1', { baseUpdatedAt: T2 }), CONTEXT);
+    const seq = store.snapshot().outbox[0]?.seq ?? 0;
+    await store.transaction((tx) =>
+      tx.markOutboxBlocked('e1', seq, { kind: 'failed', code: 'invalid-reference' }),
+    );
+    return store;
+  }
+
+  it('puts the version of the server back, without the contacts of the refused one', async () => {
+    const store = await refusedEdit();
+    expect(store.snapshot().tables.sites.has('s-new')).toBe(true);
+
+    await expect(abandonDiveLocally(store, 'E1')).resolves.toBe('restored');
+
+    const { tables, outbox } = store.snapshot();
+    const before = createMemoryLocalStore(servedDive()).snapshot().tables;
+    expect(outbox).toEqual([]);
+    expect(tables.events).toEqual(before.events);
+    expect(tables.participations).toEqual(before.participations);
+    expect([...tables.sites.keys(), ...tables.buddies.keys()]).toEqual(['s1', 'b1']);
+  });
+
+  it('leaves alone a version still to be sent, or a dive with none', async () => {
+    const store = createMemoryLocalStore(servedDive());
+    await expect(abandonDiveLocally(store, 'e1')).resolves.toBe('nothing');
+
+    await saveDiveLocally(store, newDive('e1', { baseUpdatedAt: T2 }), CONTEXT);
+    await expect(abandonDiveLocally(store, 'e1')).resolves.toBe('nothing');
+    expect(store.snapshot().outbox).toHaveLength(1);
+  });
+
+  it('has the level of a buddy served again when the refused version had changed it', async () => {
+    const store = createMemoryLocalStore({ ...servedDive(), syncState: SYNCED });
+    await refuse(store, withLevel('N3'));
+
+    await expect(abandonDiveLocally(store, 'e1')).resolves.toBe('restored');
+
+    expect(store.snapshot().syncState).toEqual(INITIAL_SYNC_STATE);
+  });
+
+  it('says when the version of the server has to be asked for', async () => {
+    const store = createMemoryLocalStore({ ...servedDive(), syncState: SYNCED });
+    await refuse(store, withLevel(null), UNKNOWN_SERVER_COPY);
+
+    await expect(abandonDiveLocally(store, 'e1')).resolves.toBe('awaiting-sync');
+
+    expect(store.snapshot().syncState).toEqual(INITIAL_SYNC_STATE);
+  });
+});
+
+const SYNCED = { ...INITIAL_SYNC_STATE, cursor: 'c', lastPulledAt: T1 };
+
+/** The served dive with its known buddy, whose level is changed or not. */
+const withLevel = (levelCode: string | null) =>
+  syncDiveWrite('e1', 's1', T2, { buddies: [{ ...syncDiveBuddy('b1'), levelCode }] });
+
+async function refuse(store: LocalStore, dive: SyncDiveWrite, serverCopy?: OutboxServerCopy) {
+  await saveDiveLocally(store, dive, CONTEXT);
+  await store.transaction(async (tx) => {
+    const entry = await tx.readOutbox('e1');
+    await tx.markOutboxBlocked('e1', entry?.seq ?? 0, {
+      kind: 'failed',
+      code: 'identifier-conflict',
+    });
+    if (serverCopy !== undefined) await tx.updateOutboxServerCopy('e1', serverCopy);
+  });
+}
+
+it('still sends the level given to a buddy when the dive is edited again before the push', async () => {
+  const store = createMemoryLocalStore(servedDive());
+  await saveDiveLocally(store, withLevel('N3'), CONTEXT);
+  await saveDiveLocally(store, withLevel(null), CONTEXT);
+
+  expect(store.snapshot().outbox).toMatchObject([
+    { change: { record: { buddies: [{ id: 'b1', levelCode: 'N3' }] } } },
+  ]);
+});
+
+it('deletes a creation refused after an attempt whose answer was lost', async () => {
+  const store = createMemoryLocalStore();
+  await saveDiveLocally(store, newDive('e1'), CONTEXT);
+  const current = {
+    kind: 'dive' as const,
+    event: syncEvent('e1', 's-new', { updatedAt: T1 }),
+    participation: syncParticipation('p9', 'e1', { updatedAt: T1 }),
+  };
+  const { api, pushes } = scriptedSyncApi({
+    pushes: [
+      // Stored by the server, its answer lost.
+      new Error('timeout'),
+      syncPushAnswer([{ status: 'invalid', id: 'e1', fieldErrors: { x: ['y'] } }]),
+      syncPushAnswer([{ status: 'rejected', id: 'e1', reason: 'conflict', current }]),
+      syncPushAnswer([{ status: 'applied', id: 'e1', updatedAt: T2 }]),
+    ],
+  });
+  const push = () => pushOutbox({ api, store, lastPulledAt: T1 });
+  await expect(push()).rejects.toThrow('timeout');
+  await saveDiveLocally(store, newDive('e1', { baseUpdatedAt: NEVER_SERVED }), CONTEXT);
+  await push();
+
+  await deleteDiveLocally(store, 'e1');
+  await push();
+
+  expect(pushes.at(-1)?.changes).toEqual([diveDeleteChange('e1', T1)]);
+  const { outbox, tables } = store.snapshot();
+  expect(outbox).toEqual([]);
+  expect([tables.events.size, tables.sites.size, tables.buddies.size]).toEqual([0, 0, 0]);
 });

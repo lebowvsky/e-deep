@@ -4,6 +4,7 @@ import { CONTEXT, validValues } from '../testing';
 import type { DiveFormField, DiveFormValues } from './model';
 import {
   BOUNDS,
+  MISSING_MEMBER_MESSAGE,
   ONE_DECIMAL_MESSAGE,
   validateDiveForm,
   validateField,
@@ -343,4 +344,9 @@ describe('bounds, never more lenient than the API', () => {
       'Retire des plongeurs : la palanquée compte 50 plongeurs au plus, toi compris.',
     );
   });
+});
+
+it('asks to remove a member who no longer exists', () => {
+  const gone = { key: 'b1', id: 'b1', firstName: '', lastName: '', level: '' };
+  expect(errorOf('team', { team: [gone] })).toBe(MISSING_MEMBER_MESSAGE);
 });

@@ -75,6 +75,15 @@ export function SelfAvatar() {
   );
 }
 
+/** A member who no longer exists. */
+export function MissingAvatar() {
+  return (
+    <View style={[styles.avatar, styles.large, styles.missing]}>
+      <Icon name="missingDiver" size={theme.iconSize.xl} color={theme.color.danger} />
+    </View>
+  );
+}
+
 const DIAMETER = theme.size.avatarSm + 2 * theme.size.avatarRing;
 
 const styles = StyleSheet.create({
@@ -102,6 +111,9 @@ const styles = StyleSheet.create({
   },
   self: {
     backgroundColor: theme.color.surface3,
+  },
+  missing: {
+    backgroundColor: theme.color.dangerSoft,
   },
   overlapping: {
     marginLeft: -theme.size.avatarOverlap,

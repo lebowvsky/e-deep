@@ -40,6 +40,18 @@ export interface DiveDraft {
   ids: DiveFormIds;
   /** Epoch milliseconds of the save. */
   savedAt: number;
+  origin?: DiveFormOrigin;
+}
+
+/**
+ * Of an edited dive: the version the edit started from, and what the form held then. Resumed after
+ * the dive has changed elsewhere, the edit must still be sent on that version, or it would
+ * overwrite the change unseen; the values tell such a change from the diver's own save reaching the
+ * server, which moves the version alone.
+ */
+export interface DiveFormOrigin {
+  values: DiveFormValues;
+  baseUpdatedAt: string;
 }
 
 /** Bumped when the draft changes shape: older drafts are then ignored. Same numbers as the web. */
@@ -193,9 +205,14 @@ export function parseDiveDraft(text: string, now: number): DiveDraft | null {
     return null;
   }
   if (!isRecord(data) || data.version !== DRAFT_VERSION) return null;
-  const { savedAt, values, ids } = data;
+  const { savedAt, values, ids, origin } = data;
   if (!isNumber(savedAt) || now - savedAt > DRAFT_MAX_AGE_MS) return null;
-  return isDiveFormValues(values) && isDiveFormIds(ids)
-    ? { savedAt, values: knownFieldsOf(values), ids }
-    : null;
+  if (!isDiveFormValues(values) || !isDiveFormIds(ids)) return null;
+  const draft = { savedAt, values: knownFieldsOf(values), ids };
+  if (origin === undefined) return draft;
+  if (!isRecord(origin) || !isString(origin.baseUpdatedAt) || !isDiveFormValues(origin.values)) {
+    return null;
+  }
+  const { baseUpdatedAt } = origin;
+  return { ...draft, origin: { baseUpdatedAt, values: knownFieldsOf(origin.values) } };
 }

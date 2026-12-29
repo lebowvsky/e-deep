@@ -369,23 +369,22 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
 - **M1, lot 4 : liste** : triée par profondeur ou par durée, elle n'a plus de mois et chaque date porte son
   année. Le turquoise reste sur la plongée la plus profonde du carnet, jamais de la sélection.
   Aucun résultat (13) : icône de recherche simple, sans croix (absente de la table des icônes).
-- **M1, lot 5 : détail (20, 21)** : lecture seule. Sans menu « … », « Compléter », mini-carte ni accès à la
-  fiche du site (chevrons) : M2 et M4. L'heure d'immersion est toujours connue, donc le déroulé garde ses
+- **M1, lot 5 : détail (20, 21)** : lecture seule. Sans mini-carte ni accès à la
+  fiche du site (chevrons) : M4. L'heure d'immersion est toujours connue, donc le déroulé garde ses
   trois heures et sa barre même sur une plongée partielle. « Paliers à vérifier » en `warning` quand les
   paliers n'ont pas été respectés, comme sur le web. À partir de 150 % de texte, mesures et plongées
   voisines passent sur une colonne. Le numéro est lu avec le titre, après la date (ordre visuel).
 - **M1, lot 5 : plongée voisine** : elle remplace la plongée affichée ; « Retour » mène toujours au carnet.
 - **M1, lot 5 : introuvable (22)** : icône de recherche simple, comme en 13.
-- **M2, lot 2 : plongée pas encore sur le serveur (10, 23)** : badge et bandeau sans « Corriger » ni « Abandonner
-  cette modification », ni le texte qui y invite : ils arrivent avec la modification (lot 5). Une plongée
-  bloquée peut être supprimée.
+- **M2, lot 2 : plongée pas encore sur le serveur (10, 23)** : une plongée
+  bloquée peut être supprimée. « Corriger » et « Abandonner cette modification » : livrés au lot 5.
 - **M2, lot 2 : sans maquette** : état « Modifiée ailleurs » (« Tu vois la version du serveur : ta
   modification ou ta suppression n'a pas été appliquée. »), jusqu'à l'écran de conflit du M3 ; nom
   provisoire « Site à synchroniser » d'un site pas encore reçu.
-- **M2, lot 2 : menu « … »** : « Supprimer » seul (« Modifier » : lot 5). Celui d'iOS est du système ; celui
+- **M2, lot 2 : menu « … »** : « Modifier » (lot 5), puis « Supprimer ». Celui d'iOS est du système ; celui
   d'Android est dessiné par l'app (celui d'Expo Router demande `@expo/ui`).
-- **M2, lot 3 : nouvelle plongée (30 à 37)** : « L'essentiel » seul, sans pastille « 1 » ; les sections 2 à
-  6 arrivent au lot 4, « Modifier » et les erreurs du serveur au lot 5. La durée n'a pas d'étoile mais reste exigée.
+- **M2, lot 3 : nouvelle plongée (30 à 37)** : « L'essentiel » seul, sans pastille « 1 »
+  (sections 2 à 6 : lot 4). La durée n'a pas d'étoile mais reste exigée.
 - **M2, lot 3 : quitter (38)** : le message de la maquette (« Ton brouillon reste sur cet appareil. »)
   contredit le choix du porteur : « Quitter » supprime le brouillon, l'alerte dit donc « Ta saisie et son
   brouillon seront supprimés. », bouton destructif.
@@ -405,6 +404,19 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   plongeur lui-même est affiché par son prénom seul.
 - **M2, lot 4 : touche « ± »** : dans la barre au-dessus du clavier, pour les températures seulement, lue
   « Changer de signe ».
+- **M2, lot 5 : corriger (23, 36)** : le bandeau dit ce qui est à corriger quand c'est une seule chose, sinon
+  « Le serveur a refusé plusieurs valeurs de cette plongée. ». Quand le serveur ne dit pas lequel du site
+  ou de la palanquée n'existe plus, les deux champs le disent au conditionnel (« n'est peut-être plus »).
+  Les sections à corriger sont ouvertes.
+- **M2, lot 5 : refusée (23)** : ni « Modifier » ni « Compléter », seulement abandonner ou supprimer. Sans
+  maquette : une nouvelle plongée refusée n'a pas de version du serveur où revenir ; elle se modifie ou
+  se supprime (« Le serveur a refusé cette plongée. Elle n'est que sur ce téléphone. »). Sans maquette aussi : échec de
+  l'abandon (« L'abandon n'a pas abouti », « Ta modification est toujours là. Réessaie. »), et version du
+  serveur absente de l'appareil (« La version du serveur reviendra à la prochaine synchronisation. »).
+- **M2, lot 5 : « Compléter » (21)** : sur une section qui montre au moins un « — » ; « Conditions » compte
+  aussi l'eau au fond et la visibilité, « Notes et observations » seulement si rien n'est saisi ; jamais sur la palanquée.
+- **M2, lot 5 : modifier (38)** : pas de champ « N° de plongée », le numéro est calculé. Après
+  l'enregistrement, retour au détail avec le message « Plongée n° X enregistrée ».
 - **M1, lot 3 : Android** : les couleurs de la barre d'onglets sont fixées par l'app (sinon Material prend
   celles de l'appareil, claires). Ouvert : l'alerte de déconnexion s'affiche en clair sur l'émulateur
   API 35, malgré le thème sombre.

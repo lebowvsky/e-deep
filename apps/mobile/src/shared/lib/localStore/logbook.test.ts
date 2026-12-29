@@ -1,4 +1,5 @@
-import type { LocalStore, OutboxBlockReason } from '@e-deep/client/sync';
+import { MISSING_MEMBER_MESSAGE } from '@e-deep/client/dive-form';
+import type { LocalStore, OutboxBlockReason, OutboxServerCopy } from '@e-deep/client/sync';
 import {
   diveChange,
   diveDeleteChange,
@@ -69,7 +70,8 @@ describe('createLogbook', () => {
   it('tells what the server does not have of each dive, and counts it', async () => {
     const reasons: Record<string, OutboxBlockReason | null> = {
       waiting: null,
-      invalid: { kind: 'invalid', fieldErrors: {} },
+      invalid: { kind: 'invalid', fieldErrors: { 'participation.maxDepthM': ['max'] } },
+      unnamed: { kind: 'invalid', fieldErrors: { 'event.id': ['uuid-v7'] } },
       reference: { kind: 'failed', code: 'invalid-reference' },
       failed: { kind: 'failed', code: 'identifier-conflict' },
       large: { kind: 'too-large' },
@@ -101,11 +103,12 @@ describe('createLogbook', () => {
       SENT: null,
       WAITING: 'waiting',
       INVALID: 'to-fix',
+      UNNAMED: 'refused',
       REFERENCE: 'to-fix',
       FAILED: 'refused',
       LARGE: 'refused',
     });
-    await expect(logbook.countChanges()).resolves.toEqual({ waiting: 2, blocked: 4 });
+    await expect(logbook.countChanges()).resolves.toEqual({ waiting: 2, blocked: 5 });
   });
 
   it('counts only the dives that have a participation', async () => {
@@ -126,6 +129,53 @@ describe('createLogbook', () => {
 
     expect(dive?.site?.id).toBe('site');
     expect(dive?.buddies.map(({ id }) => id)).toEqual(['buddy-1', 'buddy-2']);
+    expect(dive?.missingBuddyIds).toEqual(['unknown']);
+  });
+
+  it('says what to fix, and whether the server has a version to come back to', async () => {
+    await store.transaction(async (tx) => {
+      await tx.upsert('buddies', syncBuddy('b1'));
+      await tx.upsert('buddies', syncBuddy('b2'));
+    });
+    const refused = async (id: string, buddyIds: string[], serverCopy: OutboxServerCopy) => {
+      await addDive(id, '2026-04-09T12:00:00+02:00', buddyIds);
+      await store.transaction(async (tx) => {
+        const change = diveChange(id, 'site', null, {
+          buddies: buddyIds.map((buddyId) => ({
+            id: buddyId,
+            firstName: 'Lucas',
+            lastName: 'Martin',
+            levelCode: null,
+            isNew: false,
+          })),
+        });
+        const seq = await tx.putOutbox({
+          id,
+          change,
+          serverCopy,
+          sent: true,
+          deleteAfterCreation: false,
+        });
+        await tx.markOutboxBlocked(id, seq, { kind: 'failed', code: 'invalid-reference' });
+      });
+    };
+    await refused('gone', ['b1', 'B2'], { kind: 'unknown' });
+    // Takes them out of the participation too.
+    await store.transaction((tx) => tx.delete('buddies', 'b2'));
+    await refused('new', ['b1'], null);
+    await addDive('sent', '2026-04-09T12:00:00+02:00');
+
+    const read = await createLogbook(connection).read();
+    const byId = new Map(read.map((dive) => [dive.event.id, dive]));
+
+    expect(byId.get('gone')).toMatchObject({
+      missingBuddyIds: ['B2'],
+      toFix: { team: MISSING_MEMBER_MESSAGE },
+      isServed: true,
+    });
+    expect(Object.keys(byId.get('new')?.toFix ?? {})).toEqual(['site', 'team']);
+    expect(byId.get('new')?.isServed).toBe(false);
+    expect(byId.get('sent')).toMatchObject({ toFix: null, isServed: true });
   });
 
   it('gives their level to the diver and the buddies, `null` for one the device does not hold', async () => {

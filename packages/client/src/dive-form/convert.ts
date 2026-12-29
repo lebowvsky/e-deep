@@ -46,6 +46,19 @@ export function effectiveO2Percent(values: Pick<DiveFormValues, 'gas' | 'o2Perce
   return values.gas === 'AIR' ? AIR_O2_PERCENT : parseNumberInput(values.o2Percent);
 }
 
+export interface DiveFormUpdate {
+  kind: 'update';
+  diveId: string;
+  /** The dive keeps the offset of its place (D-10), whatever the device time zone. */
+  utcOffsetMinutes: number;
+  /** Counted species of the dive: the form edits labels only, the counts are kept. */
+  observationCounts: ReadonlyMap<string, number>;
+  /** « Successive » as stored: `null` (unknown) stays so while the switch is left off. */
+  isRepetitive: boolean | null;
+  /** `updatedAt` of the detail the edit starts from, sent back with the save (D-25). */
+  baseUpdatedAt: string;
+}
+
 /** What the form writes: a new dive, or the update of an existing one. */
 export type DiveFormTarget =
   | {
@@ -58,18 +71,7 @@ export type DiveFormTarget =
        */
       utcOffsetMinutes?: number;
     }
-  | {
-      kind: 'update';
-      diveId: string;
-      /** The dive keeps the offset of its place (D-10), whatever the device time zone. */
-      utcOffsetMinutes: number;
-      /** Counted species of the dive: the form edits labels only, the counts are kept. */
-      observationCounts: ReadonlyMap<string, number>;
-      /** « Successive » as stored: `null` (unknown) stays so while the switch is left off. */
-      isRepetitive: boolean | null;
-      /** `updatedAt` of the detail the edit starts from, sent back with the save (D-25). */
-      baseUpdatedAt: string;
-    };
+  | DiveFormUpdate;
 
 /**
  * Ids a new dive takes, drawn once per form (D22): a retry after a save that timed out sends the

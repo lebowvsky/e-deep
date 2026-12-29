@@ -93,6 +93,13 @@ export async function applyServerRecord(
   if (event.deletedAt !== null) await tx.delete('events', event.id);
 }
 
+/** Whether `copy` is enough to put the server's version back, without asking the server for it. */
+export function isRestorable(copy: OutboxServerCopy): boolean {
+  if (copy === null || copy.kind === 'site') return true;
+  if (copy.kind === 'unknown' || copy.event === null) return false;
+  return copy.event.deletedAt !== null || copy.participation !== null;
+}
+
 /**
  * Restores a complete dive copy over the local rows of `eventId`; `false` when the copy is not
  * complete (a part not served yet), nothing written then.

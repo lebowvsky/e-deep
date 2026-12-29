@@ -53,6 +53,13 @@ export function createFieldNodes<Field extends string>() {
       return { previous: shown[index - 1] ?? null, next: shown[index + 1] ?? null };
     },
     scrollToTop: () => scroller?.scrollTo({ y: 0, animated: true }),
+    /** Scrolls `node`, a part of the form, to the top. */
+    revealFromTop: (node: ViewNode) => {
+      if (content === null) return;
+      node.measureLayout(content, (_x, y) =>
+        scroller?.scrollTo({ y: Math.max(0, y - theme.space[4]), animated: true }),
+      );
+    },
     /** Scrolls just enough to show the whole field. */
     reveal: (field: Field) => {
       if (content === null) return;

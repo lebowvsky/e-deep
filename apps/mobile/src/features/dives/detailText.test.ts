@@ -1,4 +1,8 @@
-import { spokenTime, visibilityLabel } from './detailText';
+import { meResponse } from '@/features/auth/testing/sessionFixtures';
+
+import { incompleteSections, spokenTime, visibilityLabel } from './detailText';
+import { FULL_DIVE } from './testing/localDives';
+import { toLoggedDive, toSelfMember } from './toLoggedDive';
 
 it.each([
   ['10:12', '10 heures 12'],
@@ -18,4 +22,14 @@ it.each([
   [25, 'Excellente'],
 ])('qualifies a visibility of %i m as « %s »', (visibilityM, label) => {
   expect(visibilityLabel(visibilityM)).toBe(label);
+});
+
+it('asks to complete the dive only for what the form can answer', () => {
+  const dive = toLoggedDive(FULL_DIVE, toSelfMember(meResponse().diver));
+
+  expect(incompleteSections({ ...dive, isRepetitive: null })).toEqual([]);
+  expect(incompleteSections({ ...dive, safetyStop: null, visibilityM: null })).toEqual([
+    'run',
+    'conditions',
+  ]);
 });

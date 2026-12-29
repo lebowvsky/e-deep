@@ -3,17 +3,18 @@
 import { oxygenPercent, toRegionKey, type DiveDetailView } from '@e-deep/client/dives';
 import { formatInitials, placeLabel } from '@e-deep/client/format';
 import { toGeoPoint, type DiveMember } from '@e-deep/client/model';
+import { latestInstant } from '@e-deep/client/sync';
 
 import type { SessionMe } from '@/features/auth/api/sessionMe';
 import type { LocalBuddy, LocalDive, UnsentState } from '@/shared/lib/localStore/logbook';
 
 /**
  * A dive of the log with all its detail: the device holds it whole. Without what the sync leaves out:
- * the connection that proposed it and its technical instants.
+ * the connection that proposed it and when it was created. `updatedAt`: the version of the server it
+ * comes from, the base of a change (D-41).
  */
-export type LogbookDive = Omit<DiveDetailView, 'sharedBy' | 'createdAt' | 'updatedAt'> & {
-  unsent: UnsentState | null;
-};
+export type LogbookDive = Omit<DiveDetailView, 'sharedBy' | 'createdAt'> &
+  Pick<LocalDive, 'missingBuddyIds' | 'toFix' | 'isServed'> & { unsent: UnsentState | null };
 
 /** The diver in their own teams: the device only keeps their first name. */
 export function toSelfMember({ id, firstName }: SessionMe['diver']): DiveMember {
@@ -56,7 +57,7 @@ function toLoggedSite(siteId: string, site: LocalDive['site']): LogbookDive['sit
 }
 
 export function toLoggedDive(
-  { number, event, participation, site, buddies, diverLevel, unsent }: LocalDive,
+  { number, event, participation, site, buddies, diverLevel, ...local }: LocalDive,
   self: DiveMember,
 ): LogbookDive {
   const { safetyStopDurationMin: stopMin, safetyStopDepthM: stopM } = participation;
@@ -99,6 +100,7 @@ export function toLoggedDive(
       weightKg: participation.weightKg,
     },
     observations: participation.observations,
-    unsent,
+    updatedAt: latestInstant(event.updatedAt, participation.updatedAt),
+    ...local,
   };
 }

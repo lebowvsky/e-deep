@@ -1,17 +1,36 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { InlineLink } from '@/shared/ui/InlineLink';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
 import type { Fact } from '../../detailText';
 
+/** « Compléter », in the header of a section with something not entered. */
+export interface Completion {
+  /** « Compléter les conditions » */
+  spoken: string;
+  onPress: () => void;
+}
+
+interface DetailCardProps {
+  title: string;
+  completion?: Completion | undefined;
+  children: ReactNode;
+}
+
 /** A section of the dive, its title read as a heading. */
-export function DetailCard({ title, children }: { title: string; children: ReactNode }) {
+export function DetailCard({ title, completion, children }: DetailCardProps) {
   return (
     <View style={styles.card}>
-      <Text style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
+      <View style={styles.head}>
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+        {completion === undefined ? null : (
+          <InlineLink label="Compléter" spoken={completion.spoken} onPress={completion.onPress} />
+        )}
+      </View>
       {children}
     </View>
   );
@@ -53,6 +72,13 @@ const styles = StyleSheet.create({
     padding: theme.space[4],
     borderRadius: theme.radius.lg,
     backgroundColor: theme.color.surface1,
+  },
+  head: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: theme.space[4],
   },
   title: {
     ...nativeTextVariant('bodyStrong'),

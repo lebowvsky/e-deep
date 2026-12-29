@@ -1261,12 +1261,19 @@ describe('POST /api/sync/push (smoke)', () => {
           id: world.live.dive.event.id,
           baseUpdatedAt: syncInstantAt(new Date(Date.now() + DAY_MS)),
         },
+        // As a device without a base asks (`NEVER_SERVED`): B's version is not told.
+        {
+          kind: 'dive-delete',
+          id: world.live.dive.event.id,
+          baseUpdatedAt: '1970-01-01T00:00:00.000000Z',
+        },
         { kind: 'dive-delete', id: world.deleted.dive.event.id, baseUpdatedAt: world.deleted.base },
         { kind: 'dive-delete', id: unknown, baseUpdatedAt: world.live.base },
       ]);
 
       expect(results).toEqual(
         [
+          world.live.dive.event.id,
           world.live.dive.event.id,
           world.live.dive.event.id,
           world.deleted.dive.event.id,
@@ -1550,6 +1557,28 @@ describe('POST /api/sync/push (smoke)', () => {
         current: { kind: 'dive', participation: { notes: 'web', deletedAt: null } },
       });
       expect(await diveInstants(dive.event.id)).toEqual(before);
+    });
+
+    it('a dive-delete by a device that never had a base: the dive to build on, or not-found', async () => {
+      const owner = await device();
+      const { dive } = await pushedDive(owner);
+      const unknown = uuidV7();
+      // `NEVER_SERVED` of the client (`recordDiveDelete`).
+      const baseUpdatedAt = '1970-01-01T00:00:00.000000Z';
+
+      const { results } = await push(owner, [
+        { kind: 'dive-delete', id: dive.event.id, baseUpdatedAt },
+        { kind: 'dive-delete', id: unknown, baseUpdatedAt },
+      ]);
+
+      expect(results).toEqual([
+        expect.objectContaining({
+          status: 'rejected',
+          reason: 'conflict',
+          current: expect.objectContaining({ kind: 'dive' }) as unknown,
+        }),
+        { status: 'failed', id: unknown, code: 'not-found' },
+      ]);
     });
 
     it('a stale restore of a dive with a deleted contact: rejected, the contact’s tombstone unchanged', async () => {

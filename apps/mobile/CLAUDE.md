@@ -89,16 +89,19 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 - `localStore/logbook.ts` : lecture du carnet (plongée, site, binômes) et **numéro de plongée**, calculé
   en SQL dans l'ordre de l'API (instant, puis id, D26) ; exposé par `session.logbook`. Une feature
   n'écrit jamais de SQL. `LocalDive.unsent` : ce que le serveur n'a pas (`waiting`, `to-fix`, `refused`,
-  `changed-elsewhere` = brouillon de conflit) ; `site: null` = site pas encore reçu, entre un conflit et le
+  `changed-elsewhere` = brouillon de conflit) ; `toFix` : les champs refusés ; `isServed` : le serveur en a une
+  version où revenir ; `missingBuddyIds` : membres que l'appareil n'a plus, lus aussi dans la version refusée
+  (supprimer un contact le retire des plongées locales) ; `site: null` = site pas encore reçu, entre un conflit et le
   pull suivant : une ligne manquante ne doit jamais rendre tout le carnet illisible.
-- **Écriture locale** : `saveDiveLocally` et `deleteDiveLocally` (`@e-deep/client/sync`), sur
+- **Écriture locale** : `saveDiveLocally`, `deleteDiveLocally` et `abandonDiveLocally` (`@e-deep/client/sync`), sur
   `session.localWrites`, jamais sur `session.store` (réservé à la sync) : lignes et outbox en une
   transaction. `localWrites` refuse (`ConnectionClosingError`, tout est annulé) dès qu'une déconnexion ou une session
   expirée commence : garder la saisie dans ce cas. Ensuite `useSync().sendLocalWrite()`, qui relit le
   carnet et envoie : sa promesse se résout une fois le carnet relu, sans attendre l'envoi.
 - `localStore/formDrafts.ts`, par `session.drafts` : brouillons du formulaire (`form_drafts`), un par clé
-  (`NEW_DIVE_DRAFT`, puis un par plongée modifiée) ; format et contrôle dans `@e-deep/client/dive-form`. Un
-  brouillon illisible, trop vieux ou dont la plongée est déjà dans le carnet est supprimé à la lecture.
+  (`NEW_DIVE_DRAFT`, `editDraftKey(id)` par plongée modifiée, avec la version dont la saisie est partie) ; format et contrôle dans `@e-deep/client/dive-form`. Un
+  brouillon illisible, trop vieux, de création déjà dans le carnet ou de modification d'une plongée disparue
+  est supprimé à la lecture d'un brouillon, quel qu'il soit.
   Pas compté dans `countUnsynced`.
 - `query/queryClient.ts` : cache TanStack en mémoire seulement. Toute requête qui lit la base locale a
   une clé qui commence par `LOCAL_DATA`, avec l'id du plongeur : relue après chaque cycle de sync.
@@ -213,7 +216,7 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   chaque onglet a sa pile et l'en-tête système de `shared/ui/tabStackOptions.ts`. Sur iOS l'écran doit
   défiler avec `contentInsetAdjustmentBehavior="automatic"`, et l'en-tête reste **sans fond** (iOS 26
   cache sinon le grand titre). Le thème sombre des barres vient du `ThemeProvider` du layout racine.
-- `(app)/_layout` : pile au-dessus des onglets, pour les tâches en plein écran (`(app)/dives/new`), en-tête et
+- `(app)/_layout` : pile au-dessus des onglets, pour les tâches en plein écran (`(app)/dives/new`, `(app)/dives/[id]/edit`), en-tête et
   « Annuler » de `shared/ui/modalOptions.tsx`.
 - Sheet : `shared/ui/Sheet.tsx`, une `Modal` de React Native (`pageSheet` sur iOS), avec son propre
   `SafeAreaProvider`. Un champ actif dès l'ouverture prend le focus après `onShow` et un délai : sinon
@@ -226,9 +229,11 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 - `features/dives/` : `useLogbook` (base locale → `LogbookDive`, la plongée entière), seule lecture du carnet :
   le détail (`components/detail/`) y prend la sienne, sans autre requête. `LogGate` : rien du carnet
   avant le premier téléchargement complet. `diveText.ts` et `detailText.ts` : textes affichés et lus.
-  Suppression : `useDeleteDive` (alerte, puis retour au carnet), message bref par `DiveNoticeProvider`, dans
+  Suppression : `useDeleteDive` (alerte, puis retour au carnet) ; abandon d'une modification refusée :
+  `useAbandonChange` ; message bref par `DiveNoticeProvider`, dans
   `(app)/_layout`, qui survit au changement d'écran. `unsentText.ts` : états non envoyés.
-  `form/` : `useDiveForm` (règles de `@e-deep/client/dive-form`, brouillon, envoi unique), `saveNewDive.ts`,
+  `form/` : `useDiveForm` (règles de `@e-deep/client/dive-form`, brouillon, envoi unique), `formSubject.ts`
+  (nouvelle plongée ou plongée modifiée : la plongée est lue une fois, à l'ouverture), `saveDive.ts`,
   `formText.ts` (le nom d'un champ dit tout : valeur, unité, aide ou erreur ; libellé et message sont
   masqués aux lecteurs d'écran), `fieldNodes.ts` (focus et défilement vers un champ).
   Une section par fichier (`components/sections/`), qui reçoit `FormFields` (`formFields.ts`) ; un champ

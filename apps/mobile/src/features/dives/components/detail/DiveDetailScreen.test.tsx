@@ -12,6 +12,8 @@ import { Alert } from 'react-native';
 import { useSession, type Session } from '@/features/auth/session/SessionProvider';
 import { meResponse } from '@/features/auth/testing/sessionFixtures';
 import { useSync, type Sync } from '@/features/sync/SyncProvider';
+import type { OutboxServerCopy } from '@e-deep/client/sync';
+import type { FormDrafts } from '@/shared/lib/localStore/formDrafts';
 import type { LocalChanges, LocalDive } from '@/shared/lib/localStore/logbook';
 import { MalformedLocalRowError } from '@/shared/lib/localStore/rows';
 import { ConnectionClosingError } from '@/shared/lib/db/transaction';
@@ -21,7 +23,7 @@ import { DiveNoticeProvider, DiveNoticeToast } from '../../DiveNotice';
 import { FULL_DIVE, LOCAL_DIVES } from '../../testing/localDives';
 import { DiveDetailScreen } from './DiveDetailScreen';
 
-const mockRouter = { replace: jest.fn(), dismissTo: jest.fn() };
+const mockRouter = { replace: jest.fn(), push: jest.fn(), dismissTo: jest.fn() };
 jest.mock('expo-router', () => ({
   Stack: { Screen: jest.fn(() => null) },
   useRouter: () => mockRouter,
@@ -46,6 +48,7 @@ const SYNC: Sync = {
   refresh: jest.fn(),
   sendLocalWrite: jest.fn(),
 };
+const drafts: jest.Mocked<FormDrafts> = { load: jest.fn(), save: jest.fn(), clear: jest.fn() };
 let alert: jest.SpiedFunction<typeof Alert.alert>;
 /** Holds the dive e3, as the server has it. */
 let device: MemoryLocalStore;
@@ -55,7 +58,7 @@ const session: Session = {
   store: { transaction: jest.fn() },
   localWrites: { transaction: (work) => device.transaction(work) },
   logbook: { read, countChanges, readSites: jest.fn(), readLevels: jest.fn() },
-  drafts: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
+  drafts,
   downloadMark: { read: jest.fn(), write: jest.fn() },
   countUnsynced: () => Promise.resolve(0),
   check: jest.fn(),
@@ -88,8 +91,12 @@ function menuItems() {
 }
 /** Chooses « Supprimer » in the menu, then `button` in the system alert. */
 async function chooseDelete(button: string): Promise<void> {
-  const [item] = menuItems();
+  const item = menuItems().at(-1);
   if (item?.type === 'action') item.onPress();
+  await answer(button);
+}
+/** Presses `button` in the system alert. */
+async function answer(button: string): Promise<void> {
   const pressed = alert.mock.lastCall?.[2]?.find(({ text }) => text === button);
   await act(async () => {
     pressed?.onPress?.();
@@ -108,6 +115,7 @@ beforeEach(() => {
   read.mockResolvedValue(LOCAL_DIVES);
   alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   countChanges.mockResolvedValue({ waiting: 0, blocked: 0 });
+  drafts.clear.mockResolvedValue(undefined);
 });
 
 it('says every field of the dive, a value with its unit (screen 20)', async () => {
@@ -158,14 +166,35 @@ it('never reads the dash of a value that was not entered (screen 21)', async () 
   expect(screen.getByLabelText('Profondeur max, 18,6 mètres')).toBeOnTheScreen();
 });
 
-it('offers no action that does not work yet', async () => {
+it('offers to edit and delete, and nothing to complete in a full dive', async () => {
   await show('e3');
   await screen.findByRole('header', { name: 'Déroulé' });
 
   expect(
     screen.getAllByRole('button').map(({ props }) => String(props.accessibilityLabel)),
   ).toEqual(['Plongée précédente, 2, La Bibliothèque', 'Plongée suivante, aucune']);
-  expect(menuItems().map(({ label }) => label)).toEqual(['Supprimer']);
+  expect(menuItems().map(({ label }) => label)).toEqual(['Modifier', 'Supprimer']);
+
+  const [edit] = menuItems();
+  if (edit?.type === 'action') edit.onPress();
+  expect(mockRouter.push).toHaveBeenCalledWith({
+    pathname: '/dives/[id]/edit',
+    params: { id: 'e3' },
+  });
+});
+
+it('leads to the section to complete (screen 21)', async () => {
+  await show('e2');
+  const user = userEvent.setup();
+  await screen.findByRole('header', { name: 'Déroulé' });
+
+  expect(screen.getAllByRole('button', { name: /Compléter/ })).toHaveLength(4);
+  await user.press(screen.getByRole('button', { name: 'Compléter les conditions' }));
+
+  expect(mockRouter.push).toHaveBeenCalledWith({
+    pathname: '/dives/[id]/edit',
+    params: { id: 'e2', section: 'conditions' },
+  });
 });
 
 it('leafs through the log in place, so that « back » leads to the log', async () => {
@@ -240,6 +269,108 @@ it.each([
   },
 );
 
+describe('a dive the server refused (screen 23)', () => {
+  const GONE = 'Un membre de la palanquée n’existe plus : retire-le ou choisis-en un autre.';
+
+  it('says what to fix, and leads to the form', async () => {
+    read.mockResolvedValue([{ ...FULL_DIVE, unsent: 'to-fix', toFix: { team: GONE } }]);
+    await show('e3');
+    const user = userEvent.setup();
+    expect(await screen.findByText(`${GONE} Ta saisie est gardée.`)).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Corriger' }));
+
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/dives/[id]/edit',
+      params: { id: 'e3' },
+    });
+  });
+
+  /** The dive with a depth of 12 m, refused. */
+  async function refuseChange(
+    serverCopy: OutboxServerCopy = {
+      kind: 'dive',
+      event: FULL_DIVE.event,
+      participation: FULL_DIVE.participation,
+    },
+  ) {
+    const participation = { ...FULL_DIVE.participation, maxDepthM: 12 };
+    await device.transaction(async (tx) => {
+      const seq = await tx.putOutbox({
+        id: 'e3',
+        change: diveDeleteChange('e3', T1),
+        serverCopy,
+        sent: true,
+        deleteAfterCreation: false,
+      });
+      await tx.markOutboxBlocked('e3', seq, { kind: 'failed', code: 'identifier-conflict' });
+      await tx.upsert('participations', participation);
+    });
+    read.mockResolvedValue([{ ...FULL_DIVE, participation, unsent: 'refused' }]);
+  }
+
+  it('only lets a refused change be abandoned: the version of the server comes back', async () => {
+    await refuseChange();
+    await show('e3');
+    const user = userEvent.setup();
+    const abandon = await screen.findByRole('button', { name: 'Abandonner cette modification' });
+    expect(menuItems().map(({ label }) => label)).toEqual(['Supprimer']);
+
+    await user.press(abandon);
+    expect(alert).toHaveBeenCalledWith(
+      'Abandonner cette modification ?',
+      'La version du serveur remplacera la tienne.',
+      expect.anything(),
+      { cancelable: true },
+    );
+    await answer('Annuler');
+    expect(device.snapshot().outbox).toHaveLength(1);
+
+    await answer('Abandonner');
+    const { outbox, tables } = device.snapshot();
+    expect(outbox).toEqual([]);
+    expect(tables.participations.get('p3')).toEqual(FULL_DIVE.participation);
+    expect(drafts.clear).toHaveBeenCalledWith('e3');
+    expect(SYNC.sendLocalWrite).toHaveBeenCalledTimes(1);
+  });
+
+  it('says when the version of the server is still to come', async () => {
+    await refuseChange({ kind: 'unknown' });
+    await show('e3');
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole('button', { name: 'Abandonner cette modification' }));
+    await answer('Abandonner');
+
+    expect(alert).toHaveBeenLastCalledWith(
+      'Modification abandonnée',
+      'La version du serveur reviendra à la prochaine synchronisation.',
+    );
+  });
+
+  it('says that abandoning failed', async () => {
+    await refuseChange();
+    await show('e3');
+    const user = userEvent.setup();
+    jest.spyOn(device, 'transaction').mockRejectedValue(new Error('disk full'));
+    await user.press(await screen.findByRole('button', { name: 'Abandonner cette modification' }));
+    await answer('Abandonner');
+
+    expect(alert).toHaveBeenLastCalledWith(
+      'L’abandon n’a pas abouti',
+      'Ta modification est toujours là. Réessaie.',
+    );
+  });
+
+  it('offers no version to come back to for a dive only this phone has', async () => {
+    read.mockResolvedValue([{ ...FULL_DIVE, unsent: 'refused', isServed: false }]);
+    await show('e3');
+
+    expect(await screen.findByText(/Elle n’est que sur ce téléphone/)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /Abandonner/ })).not.toBeOnTheScreen();
+    expect(menuItems().map(({ label }) => label)).toEqual(['Modifier', 'Supprimer']);
+  });
+});
+
 describe('deleting a dive (screen 39)', () => {
   it('asks first, and changes nothing when cancelled', async () => {
     await show('e3');
@@ -270,6 +401,8 @@ describe('deleting a dive (screen 39)', () => {
     const { tables, outbox } = device.snapshot();
     expect(tables.events.has('e3')).toBe(false);
     expect(outbox.map(({ change }) => change)).toEqual([diveDeleteChange('e3', T1)]);
+    // The changes being typed are health data too.
+    expect(drafts.clear).toHaveBeenCalledWith('e3');
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     expect(screen.queryByText('Plongée introuvable')).not.toBeOnTheScreen();
   });

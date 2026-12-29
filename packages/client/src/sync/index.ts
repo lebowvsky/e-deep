@@ -18,8 +18,8 @@ export type {
   SyncTable,
 } from './localStore';
 export {
+  abandonDiveLocally,
   deleteDiveLocally,
-  NEVER_SERVED,
   saveDiveLocally,
   type LocalDiveContext,
 } from './localWrites';
@@ -75,6 +75,7 @@ export {
   withServedParticipation,
 } from './serverCopy';
 export { sameSyncId, syncIdKey } from './syncIds';
+export { latestInstant, NEVER_SERVED } from './syncInstants';
 export {
   syncCycle,
   type SyncCycleOptions,

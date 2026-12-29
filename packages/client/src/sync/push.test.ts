@@ -4,6 +4,7 @@ import { applyPage } from './applyPage';
 import type { LocalStore, LocalStoreTransaction, OutboxEntry } from './localStore';
 import { recordSiteWrite } from './outbox';
 import { applyPushResults, pushOutbox, recordFieldErrors } from './push';
+import { NEVER_SERVED } from './syncInstants';
 import { createMemoryLocalStore } from '../testing/sync/memoryLocalStore';
 import { scriptedSyncApi } from '../testing/sync/scriptedSyncApi';
 import {
@@ -956,6 +957,8 @@ describe('settling the creation of a dive deleted on its way', () => {
   const creation = diveChange('e1', 's1', null);
   const sent = outboxEntry(1, creation, null, { sent: true });
   const pending = outboxEntry(2, creation, null, { sent: true, deleteAfterCreation: true });
+  /** Asks the server whether it holds the dive, to delete it. */
+  const probe = diveDeleteChange('e1', NEVER_SERVED);
 
   /** The store after `result` settles `sent` while the outbox holds `held`. */
   async function settled(result: Parameters<typeof syncPushAnswer>[0][number], held = pending) {
@@ -1017,16 +1020,69 @@ describe('settling the creation of a dive deleted on its way', () => {
         current: { kind: 'dive' as const, event: tombstone('e1'), participation: tombstone('p1') },
       },
     ],
-    ['an invalid creation', { status: 'invalid' as const, id: 'e1', fieldErrors: { x: ['y'] } }],
-    [
-      'a failed creation',
-      { status: 'failed' as const, id: 'e1', code: 'identifier-conflict' as const },
-    ],
   ])('drops the entry on %s, nothing to delete on the server', async (_what, result) => {
     const { counts, outbox } = await settled(result);
 
     expect(counts.blocked).toBe(0);
     expect(outbox).toEqual([]);
+  });
+
+  it.each([
+    ['invalid', { status: 'invalid' as const, id: 'e1', fieldErrors: { x: ['y'] } }],
+    ['failed', { status: 'failed' as const, id: 'e1', code: 'identifier-conflict' as const }],
+  ])('asks about an earlier version when the creation is %s', async (_what, result) => {
+    const { counts, outbox } = await settled(result);
+
+    expect(counts.blocked).toBe(0);
+    expect(outbox).toEqual([outboxEntry(3, probe, null, { serverCopy: null })]);
+  });
+
+  it.each([
+    ['has no such dive', { status: 'failed' as const, id: 'e1', code: 'not-found' as const }],
+    ['has deleted it already', { status: 'applied' as const, id: 'e1', updatedAt: T2 }],
+  ])('is done once the server %s', async (_what, result) => {
+    const store = createMemoryLocalStore({ outbox: [outboxEntry(1, probe)] });
+    const { api, pushes } = scriptedSyncApi({ pushes: [syncPushAnswer([result])] });
+
+    const summary = await pushOutbox({ api, store, lastPulledAt: T3 });
+
+    expect(summary.blocked).toBe(0);
+    expect(pushes.map(({ changes }) => changes)).toEqual([[probe]]);
+    expect(store.snapshot().outbox).toEqual([]);
+  });
+
+  it('deletes the earlier version the server turns out to hold, without a conflict', async () => {
+    const store = createMemoryLocalStore({ outbox: [outboxEntry(1, probe)] });
+    const current = {
+      kind: 'dive' as const,
+      event: syncEvent('e1', 's1', { updatedAt: T2 }),
+      participation: syncParticipation('p1', 'e1', { updatedAt: T1 }),
+    };
+    const { api, pushes } = scriptedSyncApi({
+      pushes: [
+        syncPushAnswer([{ status: 'rejected', id: 'e1', reason: 'conflict', current }]),
+        syncPushAnswer([{ status: 'applied', id: 'e1', updatedAt: T3 }]),
+      ],
+    });
+
+    const summary = await pushOutbox({ api, store, lastPulledAt: T3 });
+
+    expect(summary.conflicts).toBe(0);
+    expect(pushes.map(({ changes }) => changes)).toEqual([[probe], [diveDeleteChange('e1', T2)]]);
+    const { outbox, conflictDrafts, tables } = store.snapshot();
+    expect([outbox.length, conflictDrafts.size, tables.events.size]).toEqual([0, 0, 0]);
+  });
+
+  it('is done when the server no longer has the dive it had served', async () => {
+    const store = createMemoryLocalStore({ outbox: [outboxEntry(1, diveDeleteChange('e1', T1))] });
+    const { api } = scriptedSyncApi({
+      pushes: [syncPushAnswer([{ status: 'failed', id: 'e1', code: 'not-found' }])],
+    });
+
+    const summary = await pushOutbox({ api, store, lastPulledAt: T3 });
+
+    expect(summary.blocked).toBe(0);
+    expect(store.snapshot().outbox).toEqual([]);
   });
 
   it('keeps the marked entry when the push fails, for the next cycle', async () => {

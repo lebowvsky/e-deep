@@ -6,6 +6,7 @@ import { Alert } from 'react-native';
 import type { SignedInSession } from '@/features/auth/session/SessionProvider';
 import { useSync } from '@/features/sync/SyncProvider';
 import { ConnectionClosingError } from '@/shared/lib/db/transaction';
+import { editDraftKey } from '@/shared/lib/localStore/formDrafts';
 
 import { useDiveNotice } from '../DiveNotice';
 
@@ -23,7 +24,7 @@ interface DeleteDiveOptions {
 
 /** « Supprimer » (screen 39): asks, deletes on the device, goes back to the log, then sends it. */
 export function useDeleteDive(
-  { localWrites }: Pick<SignedInSession, 'localWrites'>,
+  { localWrites, drafts }: Pick<SignedInSession, 'localWrites' | 'drafts'>,
   { onStart, onFailure }: DeleteDiveOptions,
 ) {
   const router = useRouter();
@@ -46,6 +47,8 @@ export function useDeleteDive(
       Alert.alert('La suppression n’a pas abouti', 'La plongée est toujours là. Réessaie.');
       return;
     }
+    // One left behind is deleted at the next opening of a form.
+    drafts.clear(editDraftKey(id)).catch(() => undefined);
     router.dismissTo('/dives');
     setNotice({ kind: 'deleted', number });
     void sendLocalWrite();

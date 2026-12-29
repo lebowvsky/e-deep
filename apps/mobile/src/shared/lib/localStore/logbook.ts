@@ -6,7 +6,8 @@ import type {
   SyncParticipationRecord,
   SyncSiteRecord,
 } from '@e-deep/shared';
-import { isSyncLevel, syncIdKey as key, type OutboxBlockReason } from '@e-deep/client/sync';
+import { refusedFieldErrors, type DiveFormFieldErrors } from '@e-deep/client/dive-form';
+import { isSyncLevel, syncIdKey as key } from '@e-deep/client/sync';
 
 import type { SqlConnection } from '../db/connection';
 import { inTransaction } from '../db/transaction';
@@ -14,6 +15,7 @@ import {
   columnOf,
   integerOf,
   isStoredBlockReason,
+  isStoredChange,
   jsonOf,
   nullableJsonOf,
   RECORD_GUARDS,
@@ -24,7 +26,8 @@ export type LocalBuddy = SyncBuddyRecord & { level: SyncLevel | null };
 
 /**
  * A dive whose local version the server does not have yet: `waiting` for the next sync, `to-fix`
- * (refused for what was entered), or `refused` (nothing entered would change the answer).
+ * (refused for what was entered, `LocalDive.toFix`), or `refused` (nothing entered would change the
+ * answer).
  * `changed-elsewhere`: the server's version is shown, the change made here, a deletion included,
  * was not applied and is kept as a conflict draft.
  */
@@ -50,10 +53,19 @@ export interface LocalDive {
   site: SyncSiteRecord | null;
   /** By id, as the API orders them. */
   buddies: LocalBuddy[];
+  /**
+   * Ids of the buddies the device does not hold: not received yet, or deleted elsewhere and named
+   * by a version the server refused.
+   */
+  missingBuddyIds: string[];
   /** The diver's at the time of the dive (D-09), `null` when the device does not hold it. */
   diverLevel: SyncLevel | null;
   /** `null`: as the server has it. */
   unsent: UnsentState | null;
+  /** The fields the server refused, with what to do; `null` unless `to-fix`. */
+  toFix: DiveFormFieldErrors | null;
+  /** The server has a version of the dive, to come back to. */
+  isServed: boolean;
 }
 
 export interface Logbook {
@@ -75,20 +87,34 @@ export interface Logbook {
   countChanges: () => Promise<LocalChanges>;
 }
 
-function unsentStateOf(blocked: OutboxBlockReason | null): UnsentState {
-  if (blocked === null) return 'waiting';
-  const isFixable =
-    blocked.kind === 'invalid' ||
-    (blocked.kind === 'failed' && blocked.code === 'invalid-reference');
-  return isFixable ? 'to-fix' : 'refused';
+/** A write waiting to be sent says more than the conflict it follows. */
+function unsentIn(
+  row: unknown,
+  team: 'alone' | 'known' | 'missing',
+): Pick<LocalDive, 'unsent' | 'toFix' | 'isServed'> {
+  if (columnOf(row, 'outbox_seq') === null) {
+    const unsent = columnOf(row, 'draft_key') === null ? null : 'changed-elsewhere';
+    return { unsent, toFix: null, isServed: true };
+  }
+  const isServed = columnOf(row, 'is_served') === 1;
+  const blocked = nullableJsonOf(row, 'blocked', isStoredBlockReason);
+  if (blocked === null) return { unsent: 'waiting', toFix: null, isServed };
+  const toFix = refusedFieldErrors(blocked, team);
+  return { unsent: toFix === null ? 'refused' : 'to-fix', toFix, isServed };
 }
 
-/** A write waiting to be sent says more than the conflict it follows. */
-function unsentStateIn(row: unknown): UnsentState | null {
-  if (columnOf(row, 'outbox_seq') !== null) {
-    return unsentStateOf(nullableJsonOf(row, 'blocked', isStoredBlockReason));
-  }
-  return columnOf(row, 'draft_key') === null ? null : 'changed-elsewhere';
+/**
+ * The team of a dive as the server refused it: deleting a buddy takes them out of the
+ * participations of the device, not out of what it sent.
+ */
+function refusedBuddyIds(row: unknown): string[] {
+  const change = nullableJsonOf(row, 'refused_change', isStoredChange);
+  return change?.kind === 'dive' ? change.record.buddies.map(({ id }) => id) : [];
+}
+
+function teamStateOf(buddyIds: readonly string[], missing: readonly string[]) {
+  if (missing.length > 0) return 'missing';
+  return buddyIds.length === 0 ? 'alone' : 'known';
 }
 
 // The numbering of the API (`dive-log.service.ts`): by start instant, then by id. An id in lower
@@ -96,7 +122,9 @@ function unsentStateIn(row: unknown): UnsentState | null {
 const NUMBERED_DIVES = `
   SELECT row_number() OVER (ORDER BY e.started_at_utc, e.id_key) AS number,
          e.record AS event, p.record AS participation, s.record AS site,
-         o.seq AS outbox_seq, o.blocked, d.id_key AS draft_key
+         o.seq AS outbox_seq, o.blocked, o.server_copy IS NOT NULL AS is_served,
+         CASE WHEN o.blocked IS NOT NULL THEN o.change END AS refused_change,
+         d.id_key AS draft_key
     FROM events e
     JOIN participations p ON p.event_key = e.id_key
     LEFT JOIN sites s ON s.id_key = e.site_key
@@ -133,18 +161,24 @@ export function createLogbook(connection: SqlConnection): Logbook {
         const rows = await connection.getAllAsync(NUMBERED_DIVES, []);
         return rows.map((row) => {
           const participation = jsonOf(row, 'participation', RECORD_GUARDS.participations);
+          const { buddyIds } = participation;
+          const missingBuddyIds = [...buddyIds, ...refusedBuddyIds(row)].filter(
+            (id, index, ids) =>
+              !rankOf.has(key(id)) && ids.findIndex((other) => key(other) === key(id)) === index,
+          );
           return {
             number: integerOf(row, 'number'),
             event: jsonOf(row, 'event', RECORD_GUARDS.events),
             participation,
             site: nullableJsonOf(row, 'site', RECORD_GUARDS.sites),
-            buddies: participation.buddyIds
+            buddies: buddyIds
               .map((id) => rankOf.get(key(id)))
               .filter((rank) => rank !== undefined)
               .sort((a, b) => a - b)
               .flatMap((rank) => buddies[rank] ?? []),
+            missingBuddyIds,
             diverLevel: levelOf(participation.certificationLevelId),
-            unsent: unsentStateIn(row),
+            ...unsentIn(row, teamStateOf(buddyIds, missingBuddyIds)),
           };
         });
       }),
