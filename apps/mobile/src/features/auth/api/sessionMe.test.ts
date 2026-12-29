@@ -46,6 +46,17 @@ describe('isLoginSession', () => {
     expect(isLoginSession(withMe(undefined))).toBe(false);
   });
 
+  it('accepts a diver with a level, without one, and a profile stored before the app read it', () => {
+    const level = { agency: 'FFESSM', code: 'N2' };
+    for (const known of [
+      { ...diver, level },
+      { ...diver, level: null },
+      { ...diver, level: undefined },
+    ]) {
+      expect(isLoginSession(withMe({ ...me, account, diver: known }))).toBe(true);
+    }
+  });
+
   it.each(['admin', 'support'])('refuses a %s account', (role) => {
     expect(isLoginSession(withMe({ ...me, account: { ...account, role }, diver }))).toBe(false);
   });
@@ -54,6 +65,7 @@ describe('isLoginSession', () => {
     ['an uppercase diver id', { ...diver, id: diver.id.toUpperCase() }],
     ['a diver id that is not a UUID', { ...diver, id: '../diver' }],
     ['no first name', { ...diver, firstName: undefined }],
+    ['a level without a code', { ...diver, level: { agency: 'FFESSM' } }],
     ['an empty first name', { ...diver, firstName: '' }],
   ])('refuses %s', (_case, brokenDiver) => {
     expect(isLoginSession(withMe({ ...me, account, diver: brokenDiver }))).toBe(false);

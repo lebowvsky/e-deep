@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Icon, type IconName } from '@/shared/ui/Icon';
+import { Icon } from '@/shared/ui/Icon';
+import { IconButton } from '@/shared/ui/IconButton';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
 const PLACEHOLDER = 'Site, plongeur, note…';
@@ -84,29 +85,7 @@ export function SearchBar({ value, onChange, onClose }: SearchBarProps) {
   );
 }
 
-interface IconButtonProps {
-  icon: IconName;
-  label: string;
-  isRound?: boolean;
-  onPress: () => void;
-}
-
-function IconButton({ icon, label, isRound = false, onPress }: IconButtonProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      android_ripple={RIPPLE}
-      style={[styles.button, isRound && styles.round]}
-      onPress={onPress}
-    >
-      <Icon name={icon} size={isIos ? theme.iconSize.xl : theme.icon.button} />
-    </Pressable>
-  );
-}
-
 const TOP = ['top'] as const;
-const RIPPLE = { color: theme.ripple, borderless: true };
 
 const styles = StyleSheet.create({
   field: {
@@ -158,15 +137,5 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: theme.size.search,
     color: theme.color.textHigh,
-  },
-  button: {
-    minWidth: theme.size.iconButton,
-    minHeight: theme.size.iconButton,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  round: {
-    borderRadius: theme.radius.pill,
-    backgroundColor: theme.color.surface2,
   },
 });

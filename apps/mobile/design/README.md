@@ -384,6 +384,17 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   provisoire « Site à synchroniser » d'un site pas encore reçu.
 - **M2, lot 2 : menu « … »** : « Supprimer » seul (« Modifier » : lot 5). Celui d'iOS est du système ; celui
   d'Android est dessiné par l'app (celui d'Expo Router demande `@expo/ui`).
+- **M2, lot 3 : nouvelle plongée (30 à 37)** : « L'essentiel » seul, sans pastille « 1 » ; les sections 2 à
+  6 arrivent au lot 4, « Modifier » et les erreurs du serveur au lot 5. La durée n'a pas d'étoile mais reste exigée.
+- **M2, lot 3 : quitter (38)** : le message de la maquette (« Ton brouillon reste sur cet appareil. »)
+  contredit le choix du porteur : « Quitter » supprime le brouillon, l'alerte dit donc « Ta saisie et son
+  brouillon seront supprimés. », bouton destructif.
+- **M2, lot 3 : site (32, 33)** : sans maquette, « Créer un site » quand rien n'est cherché ; aucune
+  création proposée quand un site porte déjà exactement ce nom.
+- **M2, lot 3 : sans maquette** : échec de l'enregistrement local (« L'enregistrement n'a pas abouti »,
+  « Ta saisie est toujours là. Réessaie. »).
+- **M2, lot 3 : sélecteurs (35)** : ceux du système. Sur Android, sans titre, et dessinés en clair sur
+  l'émulateur API 35, comme les alertes.
 - **M1, lot 3 : Android** : les couleurs de la barre d'onglets sont fixées par l'app (sinon Material prend
   celles de l'appareil, claires). Ouvert : l'alerte de déconnexion s'affiche en clair sur l'émulateur
   API 35, malgré le thème sombre.

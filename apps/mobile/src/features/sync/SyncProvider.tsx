@@ -21,8 +21,11 @@ import { createSyncController, type SyncSnapshot, type SyncTrigger } from './syn
 export interface Sync extends SyncSnapshot {
   /** Runs a cycle now (pull to refresh, « Réessayer »); settles once read back, never rejects. */
   refresh: () => Promise<void>;
-  /** After a local write: the screens read the local base again at once, then it is sent. */
-  sendLocalWrite: () => void;
+  /**
+   * After a local write: starts sending it, and settles, without waiting for that, once the screens
+   * have read the local base again. Never rejects.
+   */
+  sendLocalWrite: () => Promise<void>;
 }
 
 const SyncContext = createContext<Sync | null>(null);
@@ -74,9 +77,10 @@ function SessionSync({ session, children }: { session: SignedInSession; children
   }, []);
 
   const refresh = useCallback(() => runCycle('manual'), [runCycle]);
-  const sendLocalWrite = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: [LOCAL_DATA] });
+  const sendLocalWrite = useCallback(async () => {
+    const isReadAgain = queryClient.invalidateQueries({ queryKey: [LOCAL_DATA] });
     void runCycle('write');
+    await isReadAgain;
   }, [queryClient, runCycle]);
   const sync = useMemo<Sync>(
     () => ({ ...snapshot, refresh, sendLocalWrite }),

@@ -23,6 +23,15 @@ const SYMBOLS = {
   waiting: { ios: 'clock', android: 'schedule' },
   menu: { ios: 'ellipsis', android: 'more_vert' },
   delete: { ios: 'trash', android: 'delete' },
+  up: { ios: 'chevron.up', android: 'keyboard_arrow_up' },
+  down: { ios: 'chevron.down', android: 'keyboard_arrow_down' },
+  add: { ios: 'plus', android: 'add' },
+  site: { ios: 'mappin', android: 'location_on' },
+  date: { ios: 'calendar', android: 'calendar_today' },
+  link: { ios: 'link', android: 'link' },
+  device: { ios: 'iphone', android: 'smartphone' },
+  error: { ios: 'exclamationmark.circle', android: 'error' },
+  done: { ios: 'checkmark.circle', android: 'check_circle' },
   signOut: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
 } as const satisfies Record<string, Exclude<SymbolViewProps['name'], string>>;
 
@@ -34,7 +43,7 @@ export const iosSymbolOf = (name: IconName) => SYMBOLS[name].ios;
 interface IconProps {
   name: IconName;
   size?: number;
-  color?: ColorValue;
+  color?: ColorValue | undefined;
 }
 
 /** A decorative icon: the text beside it says the same, so the screen readers skip it. */

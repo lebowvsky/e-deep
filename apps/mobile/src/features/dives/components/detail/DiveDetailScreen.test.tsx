@@ -17,7 +17,7 @@ import { MalformedLocalRowError } from '@/shared/lib/localStore/rows';
 import { ConnectionClosingError } from '@/shared/lib/db/transaction';
 import { queryClient } from '@/shared/lib/query/queryClient';
 
-import { DeletedDiveToast, DiveNoticeProvider } from '../../DiveNotice';
+import { DiveNoticeProvider, DiveNoticeToast } from '../../DiveNotice';
 import { FULL_DIVE, LOCAL_DIVES } from '../../testing/localDives';
 import { DiveDetailScreen } from './DiveDetailScreen';
 
@@ -54,7 +54,8 @@ const session: Session = {
   me: meResponse(),
   store: { transaction: jest.fn() },
   localWrites: { transaction: (work) => device.transaction(work) },
-  logbook: { read, countChanges },
+  logbook: { read, countChanges, readSites: jest.fn(), readLevels: jest.fn() },
+  drafts: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
   downloadMark: { read: jest.fn(), write: jest.fn() },
   countUnsynced: () => Promise.resolve(0),
   check: jest.fn(),
@@ -70,7 +71,7 @@ const show = (id: string) =>
     <QueryClientProvider client={queryClient}>
       <DiveNoticeProvider>
         <DiveDetailScreen id={id} />
-        <DeletedDiveToast />
+        <DiveNoticeToast kind="deleted" />
       </DiveNoticeProvider>
     </QueryClientProvider>,
   );
@@ -260,9 +261,7 @@ describe('deleting a dive (screen 39)', () => {
     await screen.findByRole('header', { name: 'Déroulé' });
     // The log is read again, without the dive, while its screen leaves.
     read.mockResolvedValue(LOCAL_DIVES.filter(({ event }) => event.id !== 'e3'));
-    jest.mocked(SYNC.sendLocalWrite).mockImplementation(() => {
-      void queryClient.invalidateQueries();
-    });
+    jest.mocked(SYNC.sendLocalWrite).mockImplementation(() => queryClient.invalidateQueries());
     await chooseDelete('Supprimer');
 
     expect(await screen.findByText('Plongée n° 3 supprimée')).toBeOnTheScreen();

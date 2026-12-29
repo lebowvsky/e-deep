@@ -103,3 +103,4 @@ export {
   toDiveFormFieldErrors,
   type DiveFormFieldErrors,
 } from './fieldErrorMapping';
+export { DRAFT_MAX_AGE_MS, parseDiveDraft, serializeDiveDraft, type DiveDraft } from './draft';

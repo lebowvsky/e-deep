@@ -1,16 +1,24 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Slot } from 'expo-router';
+import { Stack } from 'expo-router';
 
 import { SignedInGate } from '@/features/auth/components/SessionGates';
+import { DiveNoticeProvider } from '@/features/dives/DiveNotice';
 import { SyncProvider } from '@/features/sync/SyncProvider';
 import { queryClient } from '@/shared/lib/query/queryClient';
+import { modalOptions } from '@/shared/ui/modalOptions';
+
+const options = { headerShown: false } as const;
 
 export default function SignedInLayout() {
   return (
     <SignedInGate>
       <QueryClientProvider client={queryClient}>
         <SyncProvider>
-          <Slot />
+          <DiveNoticeProvider>
+            <Stack screenOptions={options}>
+              <Stack.Screen name="dives/new" options={modalOptions} />
+            </Stack>
+          </DiveNoticeProvider>
         </SyncProvider>
       </QueryClientProvider>
     </SignedInGate>

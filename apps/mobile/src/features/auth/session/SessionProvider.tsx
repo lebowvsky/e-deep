@@ -14,6 +14,7 @@ import type { SqlConnection } from '@/shared/lib/db/connection';
 import { purgeLocalData } from '@/shared/lib/db/purge';
 import { ConnectionClosingError, isClosing } from '@/shared/lib/db/transaction';
 import { createDownloadMark, type DownloadMark } from '@/shared/lib/localStore/downloadMark';
+import { createFormDrafts, type FormDrafts } from '@/shared/lib/localStore/formDrafts';
 import { createLogbook, type Logbook } from '@/shared/lib/localStore/logbook';
 import { createSqliteLocalStore } from '@/shared/lib/localStore/sqliteLocalStore';
 import { countUnsynced } from '@/shared/lib/localStore/unsynced';
@@ -44,6 +45,8 @@ export interface SignedInSession {
   localWrites: LocalStore;
   /** The dives of that database, as the screens read them. */
   logbook: Logbook;
+  /** What was typed in the dive form and not saved, in the same database. */
+  drafts: FormDrafts;
   /** Whether this device once held the whole log. */
   downloadMark: DownloadMark;
   /**
@@ -200,6 +203,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             }),
         },
         logbook: createLogbook(connection),
+        drafts: createFormDrafts(connection),
         downloadMark: createDownloadMark(connection),
         countUnsynced: () =>
           generation.current === own

@@ -28,7 +28,7 @@ export function useDeleteDive(
 ) {
   const router = useRouter();
   const { sendLocalWrite } = useSync();
-  const { setDeletedNumber } = useDiveNotice();
+  const { setNotice } = useDiveNotice();
   // Set synchronously: two presses within one render delete once.
   const isDeleting = useRef(false);
 
@@ -47,8 +47,8 @@ export function useDeleteDive(
       return;
     }
     router.dismissTo('/dives');
-    setDeletedNumber(number);
-    sendLocalWrite();
+    setNotice({ kind: 'deleted', number });
+    void sendLocalWrite();
   };
 
   return (dive: DeletedDive) =>

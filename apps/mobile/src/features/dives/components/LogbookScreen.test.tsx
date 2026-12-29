@@ -52,7 +52,8 @@ const session: Session = {
   me: meResponse(),
   store: { transaction: jest.fn() },
   localWrites: { transaction: jest.fn() },
-  logbook: { read, countChanges },
+  logbook: { read, countChanges, readSites: jest.fn(), readLevels: jest.fn() },
+  drafts: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
   downloadMark: { read: jest.fn(), write: jest.fn() },
   countUnsynced: () => Promise.resolve(0),
   check: jest.fn(),
@@ -285,13 +286,13 @@ describe('the search (screen 11)', () => {
   it('takes the place of the header, and gives everything back when closed', async () => {
     await render(page());
     const user = await searchFor('epave');
-    expect(jest.mocked(Stack.Screen).mock.lastCall?.[0]).toEqual({
+    expect(jest.mocked(Stack.Screen).mock.lastCall?.[0]).toMatchObject({
       options: { headerShown: false },
     });
 
     await user.press(screen.getByRole('button', { name: 'Fermer la recherche' }));
 
-    expect(jest.mocked(Stack.Screen).mock.lastCall?.[0]).toEqual({
+    expect(jest.mocked(Stack.Screen).mock.lastCall?.[0]).toMatchObject({
       options: { headerShown: true },
     });
     expect(screen.getByLabelText('3 plongées, 2 heures 21 minutes')).toBeOnTheScreen();
@@ -507,4 +508,34 @@ it('keeps nothing of another diver in the same cache entry', async () => {
     ['local', 'logbook', DIVER_ID],
     ['local', 'changes', DIVER_ID],
   ]);
+});
+
+describe('a new dive', () => {
+  /** What the system draws at the end of the header of iOS. */
+  const headerItems = () => {
+    const { options } = jest.mocked(Stack.Screen).mock.lastCall?.[0] ?? {};
+    return typeof options === 'object' ? (options.unstable_headerRightItems?.({}) ?? []) : [];
+  };
+
+  it('is opened from the header', async () => {
+    await render(page());
+    await screen.findByLabelText('3 plongées, 2 heures 21 minutes');
+
+    const [add] = headerItems();
+    expect(add).toMatchObject({ type: 'button', accessibilityLabel: 'Nouvelle plongée' });
+    if (add?.type === 'button') add.onPress();
+    expect(mockRouter.navigate).toHaveBeenCalledWith('/dives/new');
+  });
+
+  it('is opened from an empty log, which has no other button (screen 14)', async () => {
+    read.mockResolvedValue([]);
+    await render(page());
+
+    expect(
+      await screen.findByText('Ajoute ta première plongée. Pas besoin de réseau.'),
+    ).toBeOnTheScreen();
+    expect(headerItems()).toEqual([]);
+    await userEvent.press(screen.getByRole('button', { name: 'Enregistrer ma première plongée' }));
+    expect(mockRouter.navigate).toHaveBeenCalledWith('/dives/new');
+  });
 });

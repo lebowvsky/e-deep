@@ -458,7 +458,13 @@ Règles communes à toutes les phases :
   refusée dès que la déconnexion commence ; une app sans SQLCipher ne purge plus (« Données
   illisibles ») ; une suppression refusée car la plongée a changé ailleurs se voit (« Modifiée
   ailleurs ») ; un site supprimé sur le web reste en local tant qu'une plongée non envoyée le nomme.
-- **À faire, relevé par la revue du lot 2** : lot 3, garder la saisie quand `localWrites` refuse, et ne pas
+- **Lot 3, choix** : seule la première section est affichée, les autres arrivent au lot 4 (une plongée qui
+  finit après minuit ne se saisit donc pas encore) ; le brouillon (table `form_drafts`) s'écrit après
+  500 ms sans changement et au passage en arrière-plan, et se reprend après une session expirée ; il
+  part sans avertissement à la déconnexion, qui ne compte que les plongées enregistrées ; le
+  niveau du plongeur vient du profil, et le serveur garde le dernier mot ; `localWrites` qui refuse garde
+  la saisie et son brouillon.
+- **À faire, relevé par la revue du lot 2** : lot 4, ne pas
   perdre le niveau donné à un binôme encore inconnu du serveur (le push l'ignore si le binôme vient d'être
   créé par une autre plongée ou par la même) ; lot 5, la suppression d'une création
   bloquée dont un premier envoi a peut-être abouti (réponse perdue) doit partir au serveur ; M3,

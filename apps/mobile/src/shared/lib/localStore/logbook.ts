@@ -62,6 +62,16 @@ export interface Logbook {
    * @throws MalformedLocalRowError
    */
   read: () => Promise<LocalDive[]>;
+  /**
+   * Every site of the diver, dived or not, in no particular order.
+   * @throws MalformedLocalRowError
+   */
+  readSites: () => Promise<SyncSiteRecord[]>;
+  /**
+   * The certification levels, inactive ones included.
+   * @throws MalformedLocalRowError
+   */
+  readLevels: () => Promise<SyncLevel[]>;
   countChanges: () => Promise<LocalChanges>;
 }
 
@@ -95,16 +105,21 @@ const NUMBERED_DIVES = `
    ORDER BY number DESC`;
 
 export function createLogbook(connection: SqlConnection): Logbook {
+  const levelsIn = async (): Promise<SyncLevel[]> =>
+    (await connection.getAllAsync('SELECT record FROM levels ORDER BY position', [])).map((row) =>
+      jsonOf(row, 'record', isSyncLevel),
+    );
   return {
+    readSites: () =>
+      inTransaction(connection, async () =>
+        (await connection.getAllAsync('SELECT record FROM sites', [])).map((row) =>
+          jsonOf(row, 'record', RECORD_GUARDS.sites),
+        ),
+      ),
+    readLevels: () => inTransaction(connection, levelsIn),
     read: () =>
       inTransaction(connection, async () => {
-        const levelRows = await connection.getAllAsync('SELECT record FROM levels', []);
-        const levels = new Map(
-          levelRows.map((row) => {
-            const level = jsonOf(row, 'record', isSyncLevel);
-            return [key(level.id), level];
-          }),
-        );
+        const levels = new Map((await levelsIn()).map((level) => [key(level.id), level]));
         const levelOf = (id: string | null) => (id === null ? null : (levels.get(key(id)) ?? null));
         const buddyRows = await connection.getAllAsync(
           'SELECT record FROM buddies ORDER BY id_key',

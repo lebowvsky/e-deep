@@ -1,44 +1,73 @@
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
+import type { IconName } from '@/shared/ui/Icon';
 import { Toast } from '@/shared/ui/Toast';
+import { theme } from '@/theme/theme';
 
-interface DiveNotice {
-  /** The number of the dive just deleted, `null` once it was said. */
-  deletedNumber: number | null;
-  setDeletedNumber: (number: number | null) => void;
+/** `deleted` is said over the log, `saved` over the detail of the dive. */
+export type DiveNoticeKind = 'deleted' | 'saved';
+
+export interface DiveNotice {
+  kind: DiveNoticeKind;
+  number: number;
 }
 
-const DiveNoticeContext = createContext<DiveNotice | null>(null);
+interface DiveNoticeState {
+  /** What was just done to a dive, `null` once it was said. */
+  notice: DiveNotice | null;
+  setNotice: (notice: DiveNotice | null) => void;
+}
 
-/** What the detail of a dive leaves for the log to say, once the diver is back on it (screen 39). */
+const DiveNoticeContext = createContext<DiveNoticeState | null>(null);
+
+/** What a screen of a dive leaves for the next one to say (screens 38 and 39). */
 export function DiveNoticeProvider({ children }: { children: ReactNode }) {
-  const [deletedNumber, setDeletedNumber] = useState<number | null>(null);
-  const notice = useMemo(() => ({ deletedNumber, setDeletedNumber }), [deletedNumber]);
-  return <DiveNoticeContext value={notice}>{children}</DiveNoticeContext>;
+  const [notice, setNotice] = useState<DiveNotice | null>(null);
+  const state = useMemo(() => ({ notice, setNotice }), [notice]);
+  return <DiveNoticeContext value={state}>{children}</DiveNoticeContext>;
 }
 
-export function useDiveNotice(): DiveNotice {
-  const notice = use(DiveNoticeContext);
-  if (notice === null) throw new Error('useDiveNotice must be used under DiveNoticeProvider');
-  return notice;
+export function useDiveNotice(): DiveNoticeState {
+  const state = use(DiveNoticeContext);
+  if (state === null) throw new Error('useDiveNotice must be used under DiveNoticeProvider');
+  return state;
 }
 
 export const NOTICE_DURATION_MS = 5000;
 
-/** Over the log: « Plongée n° 127 supprimée », gone by itself. */
-export function DeletedDiveToast() {
-  const { deletedNumber, setDeletedNumber } = useDiveNotice();
+const NOTICES: Record<DiveNoticeKind, { icon: IconName; color?: string; done: string }> = {
+  deleted: { icon: 'delete', done: 'supprimée' },
+  saved: { icon: 'done', color: theme.color.success, done: 'enregistrée' },
+};
+
+interface DiveNoticeToastProps {
+  /** The only one this screen says. */
+  kind: DiveNoticeKind;
+  /** Above the floating button of the screen. */
+  isRaised?: boolean;
+}
+
+/** « Plongée n° 127 supprimée », gone by itself. */
+export function DiveNoticeToast({ kind, isRaised = false }: DiveNoticeToastProps) {
+  const { notice, setNotice } = useDiveNotice();
+  const { icon, color, done } = NOTICES[kind];
+  const number = notice?.kind === kind ? notice.number : null;
   useEffect(() => {
-    if (deletedNumber === null) return;
-    // Queued: the screen that comes back is read first.
-    AccessibilityInfo.announceForAccessibilityWithOptions(`Plongée ${deletedNumber} supprimée`, {
+    if (number === null) return;
+    // Queued: the screen that comes is read first.
+    AccessibilityInfo.announceForAccessibilityWithOptions(`Plongée ${number} ${done}`, {
       queue: true,
     });
-    const timer = setTimeout(() => setDeletedNumber(null), NOTICE_DURATION_MS);
+    const timer = setTimeout(() => setNotice(null), NOTICE_DURATION_MS);
     return () => clearTimeout(timer);
-  }, [deletedNumber, setDeletedNumber]);
-  return deletedNumber === null ? null : (
-    <Toast icon="delete" message={`Plongée n° ${deletedNumber} supprimée`} />
+  }, [number, done, setNotice]);
+  return number === null ? null : (
+    <Toast
+      icon={icon}
+      iconColor={color}
+      message={`Plongée n° ${number} ${done}`}
+      isRaised={isRaised}
+    />
   );
 }

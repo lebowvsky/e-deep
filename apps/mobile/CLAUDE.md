@@ -95,7 +95,11 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   `session.localWrites`, jamais sur `session.store` (réservé à la sync) : lignes et outbox en une
   transaction. `localWrites` refuse (`ConnectionClosingError`, tout est annulé) dès qu'une déconnexion ou une session
   expirée commence : garder la saisie dans ce cas. Ensuite `useSync().sendLocalWrite()`, qui relit le
-  carnet et envoie.
+  carnet et envoie : sa promesse se résout une fois le carnet relu, sans attendre l'envoi.
+- `localStore/formDrafts.ts`, par `session.drafts` : brouillons du formulaire (`form_drafts`), un par clé
+  (`NEW_DIVE_DRAFT`, puis un par plongée modifiée) ; format et contrôle dans `@e-deep/client/dive-form`. Un
+  brouillon illisible, trop vieux ou dont la plongée est déjà dans le carnet est supprimé à la lecture.
+  Pas compté dans `countUnsynced`.
 - `query/queryClient.ts` : cache TanStack en mémoire seulement. Toute requête qui lit la base locale a
   une clé qui commence par `LOCAL_DATA`, avec l'id du plongeur : relue après chaque cycle de sync.
 - **Verrou de purge** : pendant `purgeLocalData()`, `openDiverDatabase` est refusé
@@ -209,7 +213,11 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   chaque onglet a sa pile et l'en-tête système de `shared/ui/tabStackOptions.ts`. Sur iOS l'écran doit
   défiler avec `contentInsetAdjustmentBehavior="automatic"`, et l'en-tête reste **sans fond** (iOS 26
   cache sinon le grand titre). Le thème sombre des barres vient du `ThemeProvider` du layout racine.
-- Sheet : `Modal` de React Native (`pageSheet` sur iOS), avec son propre `SafeAreaProvider`. En test,
+- `(app)/_layout` : pile au-dessus des onglets, pour les tâches en plein écran (`(app)/dives/new`), en-tête et
+  « Annuler » de `shared/ui/modalOptions.tsx`.
+- Sheet : `shared/ui/Sheet.tsx`, une `Modal` de React Native (`pageSheet` sur iOS), avec son propre
+  `SafeAreaProvider`. Un champ actif dès l'ouverture prend le focus après `onShow` et un délai : sinon
+  Android n'ouvre pas le clavier. En test,
   mocker `react-native-safe-area-context` par son `jest/mock`, sinon elle reste vide.
 - Menu « … » : `headerMenu()` (`shared/ui/headerMenu.tsx`), du système sur iOS, dessiné par l'app sur Android
   (`Stack.Toolbar.Menu` y demande `@expo/ui`, non installé).
@@ -218,8 +226,11 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 - `features/dives/` : `useLogbook` (base locale → `LogbookDive`, la plongée entière), seule lecture du carnet :
   le détail (`components/detail/`) y prend la sienne, sans autre requête. `LogGate` : rien du carnet
   avant le premier téléchargement complet. `diveText.ts` et `detailText.ts` : textes affichés et lus.
-  Suppression : `useDeleteDive` (alerte, puis retour au carnet), message bref par `DiveNoticeProvider`, dans le
-  layout de l'onglet, qui survit au changement d'écran. `unsentText.ts` : états non envoyés.
+  Suppression : `useDeleteDive` (alerte, puis retour au carnet), message bref par `DiveNoticeProvider`, dans
+  `(app)/_layout`, qui survit au changement d'écran. `unsentText.ts` : états non envoyés.
+  `form/` : `useDiveForm` (règles de `@e-deep/client/dive-form`, brouillon, envoi unique), `saveNewDive.ts`,
+  `formText.ts` (le nom d'un champ dit tout : valeur, unité, aide ou erreur ; libellé et message sont
+  masqués aux lecteurs d'écran), `fieldNodes.ts` (focus et défilement vers un champ).
   Recherche, filtres et tri : `useLogbookSelection`, avec les règles du
   web (`@e-deep/client/dives`), en mémoire tant que le plongeur est connecté ; aucun SQL. La barre de
   recherche est de l'app, pas du système (design, § 9). Une action pas encore livrée n'est pas

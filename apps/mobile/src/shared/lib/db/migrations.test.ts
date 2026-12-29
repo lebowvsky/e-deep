@@ -24,6 +24,7 @@ describe('migrateDatabase', () => {
         'conflict_drafts',
         'downloaded',
         'events',
+        'form_drafts',
         'levels',
         'outbox',
         'participations',
