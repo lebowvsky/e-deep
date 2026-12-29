@@ -2,7 +2,7 @@
 
 Statut : **validé le 2026-12-12, en cours** (fondations F1 à F4 et M0 terminés le 2026-12-22 ;
 phase D terminée le 2026-12-22 ; M1 terminé avec le lot 5 le 2026-12-29, sur le SDK 58, D93 ;
-lot 1f, formulaire pur dans le paquet, le 2026-12-29, D89 ; M2 terminé avec le lot 5 le 2026-12-29 ; M3, M5 et M4 terminés le 2026-12-29).
+lot 1f, formulaire pur dans le paquet, le 2026-12-29, D89 ; M2 terminé avec le lot 5 le 2026-12-29 ; M3, M5, M4 et M6 terminés le 2026-12-29).
 Feuille de route et phases validées ; décisions validées : **D89 et D90**, **D85 et D-54**
 (2026-12-15, au début de F3), **D87 et D88** (2026-12-15, M0), **D86** (2026-12-22, avant la
 phase D), **D91** (2026-12-22, session S1 de la phase D), **D92** (2026-12-22, tokens natifs), **D93** (2026-12-22, M1 sur le SDK 58). Ce plan reprend le plan fondations
@@ -662,14 +662,23 @@ Règles communes à toutes les phases :
 - **Lot 2, mesures à 1 000 plongées** (2026-12-29, build de release Android, émulateur API 35 avec le GPU du poste) : démarrage à
   froid jusqu'au carnet affiché, médiane 1,28 s sur 10 (1,23 à 1,66 s) ; défilement rapide, image médiane 17 à 21 ms, 99e
   centile 32 à 34 ms, images en retard 1 à 3 %. Rien à corriger ; à refaire sur un téléphone d'entrée de gamme (lot 3).
-- **Lot 3, à vérifier sur téléphone** :
-  - VoiceOver : voix française ; « case cochée », « développée », « en cours » ; fermeture d'une sheet en grattant à
-    deux doigts ; focus à l'ouverture et à la fermeture des sheets, après la connexion et l'accord ; loupe des boutons icône ;
-  - TalkBack : connexion et mot de passe, boutons de la carte, alertes, menus « … », choix d'un niveau ;
-  - les deux : erreur dite une seule fois, annonces non coupées après un retrait (plongeur, espèce, filtre, avis) ; lien
-    d'une erreur vers un choix segmenté ; températures négatives ; « Réduire les animations » ; 200 % sur un petit écran
-    (accord, conflit, barre d'enregistrement) ;
-  - hors accessibilité : aperçu dans le sélecteur d'apps, fluidité sur un Android d'entrée de gamme.
+- **Lot 3, mesures sur un Pixel 6** (2026-12-29, Android 17, build de release, 1 000 plongées) : démarrage à froid jusqu'au carnet
+  affiché, médiane 0,63 s sur 8 (0,60 à 0,67 s) ; défilement rapide, image médiane 5 à 6 ms, 99e centile 14 à 22 ms, images en
+  retard moins de 1 %. Pas un téléphone d'entrée de gamme : à refaire si un testeur de la bêta en a un.
+- **Lot 3, contrôles du porteur sur le Pixel 6** (2026-12-29), tous bons :
+  - démarrage sans clignotement, aperçu masqué dans le sélecteur d'apps, carte et ouverture d'un site, température négative,
+    carnet, filtres et formulaire avec le texte au maximum ;
+  - TalkBack : plongée lue d'un bloc, segment choisi, erreur du formulaire dite une seule fois, retrait d'un plongeur, menu « … » et
+    alerte de suppression, déconnexion et connexion.
+- **Reporté à la bêta Android (M7)**, pas couvert par ces contrôles : boutons de la carte avec TalkBack, choix d'un niveau, lien d'une
+  erreur vers un choix segmenté, annonces après le retrait d'une espèce, d'un filtre ou d'un avis, « Réduire les animations », 200 %
+  sur l'accord et le conflit, téléphone d'entrée de gamme.
+- **Reporté à la bêta TestFlight (M7)** (décidé 2026-12-29, le porteur n'a pas d'iPhone), à vérifier sur un iPhone réel :
+  - VoiceOver : voix française ; « case cochée », « développée », « en cours » ; fermeture d'une sheet en grattant à deux doigts ;
+    focus à l'ouverture et à la fermeture des sheets, après la connexion et l'accord ; loupe des boutons icône ; erreur dite une
+    seule fois, annonces non coupées après un retrait ; lien d'une erreur vers un choix segmenté ;
+  - températures négatives, « Réduire les animations », 200 % sur un petit écran, aperçu dans le sélecteur d'apps.
+- **M6 terminé** avec le lot 3. Reportés au M7 : les deux listes ci-dessus et les icônes teintées.
 
 ### M7 : préparation des stores
 
@@ -692,7 +701,8 @@ Règles communes à toutes les phases :
 - **Critères d'acceptation** : checklist `mobile-release` cochée ; build TestFlight accepté par la
   revue bêta d'Apple ; build Play accepté en test interne ; sauvegardes iCloud et Android
   vérifiées exclues sur appareil ; SQLCipher vérifié sur le build signé (`cipher_version`) ;
-  suppression du compte testée par un testeur.
+  suppression du compte testée par un testeur ; contrôles reportés du M6 (VoiceOver et iPhone
+  réel, reste d'Android ; listes au M6) faits par des testeurs de la bêta, sans P0 ni P1 ouvert avant M8.
 - **Tests** : rejeu manuel de la checklist sur les builds signés ; CI inchangée.
 - **Revue** : §6.1 sur la config ; relecture des fiches par le porteur.
 - **RGPD** : les fiches et la politique décrivent exactement ce qui est stocké, chiffré et purgé ;
