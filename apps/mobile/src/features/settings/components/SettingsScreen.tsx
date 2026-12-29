@@ -1,36 +1,14 @@
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AlertBanner } from '@/features/auth/components/AlertBanner';
-import { useSignOut } from '@/features/auth/hooks/useSignOut';
-import { useSession } from '@/features/auth/session/SessionProvider';
 import { Icon } from '@/shared/ui/Icon';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
-/** Screen 72, drawn by the system: only its content is ours. */
-function confirmSignOut(onConfirm: () => void): void {
-  Alert.alert(
-    'Se déconnecter ?',
-    'Les données de cet appareil seront effacées. Ton carnet reste sur ton compte.',
-    [
-      { text: 'Annuler', style: 'cancel' },
-      { text: 'Se déconnecter', style: 'destructive', onPress: onConfirm },
-    ],
-    { cancelable: true },
-  );
-}
+import { useSettingsSignOut } from '../hooks/useSettingsSignOut';
 
 /** The « Réglages » tab, reduced to the sign-out until M5 (screen 70). */
 export function SettingsScreen() {
-  const session = useSession();
-  const { isSigningOut, failure, signOut } = useSignOut(session.signOut);
+  const { isBusy, failure, askSignOut } = useSettingsSignOut();
 
   return (
     <ScrollView
@@ -46,13 +24,13 @@ export function SettingsScreen() {
         <View style={styles.group}>
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ disabled: isSigningOut, busy: isSigningOut }}
-            disabled={isSigningOut}
+            accessibilityState={{ disabled: isBusy, busy: isBusy }}
+            disabled={isBusy}
             android_ripple={RIPPLE}
-            onPress={() => confirmSignOut(signOut)}
+            onPress={askSignOut}
             style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
           >
-            {isSigningOut ? (
+            {isBusy ? (
               <ActivityIndicator color={theme.color.textMed} />
             ) : (
               <Icon name="signOut" size={theme.iconSize.xxl} />

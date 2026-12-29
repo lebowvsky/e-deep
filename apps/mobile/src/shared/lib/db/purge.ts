@@ -3,6 +3,7 @@ import * as SQLite from 'expo-sqlite';
 import { assertDiverId } from '@/shared/lib/diverId';
 import { queryClient } from '@/shared/lib/query/queryClient';
 import {
+  clearLock,
   clearSecureStore,
   clearToken,
   MalformedSecureValueError,
@@ -11,7 +12,13 @@ import {
   writeDiverId,
 } from '@/shared/lib/secureStore/secureStore';
 
-import { closeDiverDatabase, databaseFileName, openDiverId, withOpeningsRefused } from './database';
+import {
+  closeDiverDatabase,
+  databaseFileName,
+  openDiverId,
+  storedDatabaseDivers,
+  withOpeningsRefused,
+} from './database';
 
 /** A database file could not be deleted. The message never names it: the name holds the diver id. */
 export class DatabasePurgeError extends Error {
@@ -72,8 +79,8 @@ async function deleteDiverDatabase(diverId: string): Promise<void> {
 let purging: Promise<void> | null = null;
 
 /**
- * Deletes everything the signed-in diver left on the device (D57): logout, account deletion, diver
- * change, reinstall. A call made while a purge runs gets that purge. Order: the token first, so the
+ * Deletes everything a diver left on the device (D57): logout, account deletion, diver change,
+ * reinstall, « Effacer les données de cet appareil ». A call made while a purge runs gets that purge. Order: the lock and the token first, so the
  * session ends even if what follows fails (a token left behind would sign the diver back in at the
  * next launch); then the database; the diver id and the key last. A failure midway then leaves at
  * worst the key and the diver id, which the next purge uses to find and delete the database; the
@@ -94,17 +101,39 @@ export function purgeLocalData(): Promise<void> {
   return purging;
 }
 
-async function runPurge(): Promise<void> {
-  await clearToken();
-  // Closed before anything else that may fail: a sync still running must not write any more.
-  const open = openDiverId();
+/**
+ * Closes the database, once its transactions have ended, and forgets what the screens read of it: no
+ * failure may keep the log in memory. The file stays. Once closed, nothing fills the cache again.
+ */
+export async function closeLocalData(): Promise<void> {
   try {
     await closeDiverDatabase();
   } finally {
-    // What the screens read of the database, in memory only: no failure, here or below, may keep the
-    // log in memory. Once the database is closed nothing can fill the cache again.
     queryClient.clear();
   }
+}
+
+/** Every database file on the device but the one of `keptDiverId`. */
+async function deleteOtherDatabases(keptDiverId: string | null): Promise<void> {
+  let diverIds: string[];
+  try {
+    diverIds = storedDatabaseDivers();
+  } catch {
+    // The native message may name a file, hence a diver.
+    throw new DatabasePurgeError();
+  }
+  for (const diverId of diverIds) {
+    if (diverId !== keptDiverId) await deleteDiverDatabase(diverId);
+  }
+}
+
+async function runPurge(): Promise<void> {
+  // Without the lock nor a token, a purge cut short here is finished at the next launch.
+  await clearLock();
+  await clearToken();
+  // Closed before anything else that may fail: a sync still running must not write any more.
+  const open = openDiverId();
+  await closeLocalData();
   // The open database and the stored diver's (they differ only on /_dev/db or after a bug). A
   // malformed stored id names no file: `openDiverDatabase` refuses such an id.
   const stored = await storedDiverId();
@@ -112,6 +141,8 @@ async function runPurge(): Promise<void> {
   if (open !== null) diverIds.add(open);
   if (typeof stored === 'string') diverIds.add(stored);
   for (const diverId of diverIds) await deleteDiverDatabase(diverId);
+  // A file whose diver id and key were both lost (an invalidated Android Keystore): found by its name.
+  await deleteOtherDatabases(null);
   // The map tile cache is cleared here once it exists (M4): after the database, before the diver id
   // and the key.
   await clearSecureStore();
@@ -131,5 +162,7 @@ export async function switchDiver(diverId: string): Promise<void> {
   const isOtherDiver =
     (stored !== null && stored !== diverId) || (open !== null && open !== diverId);
   if (isOtherDiver || (stored === null && (await hasStoredKey()))) await purgeLocalData();
+  // Another diver's file left without its id nor its key: unreadable, a failure does not matter here.
+  await deleteOtherDatabases(diverId).catch(() => undefined);
   await writeDiverId(diverId);
 }

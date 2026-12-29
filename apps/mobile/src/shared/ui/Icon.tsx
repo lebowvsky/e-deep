@@ -10,6 +10,7 @@ const SYMBOLS = {
   syncFailed: { ios: 'exclamationmark.icloud', android: 'sync_problem' },
   sync: { ios: 'arrow.triangle.2.circlepath', android: 'sync' },
   warning: { ios: 'exclamationmark.triangle', android: 'warning' },
+  info: { ios: 'info.circle', android: 'info' },
   search: { ios: 'magnifyingglass', android: 'search' },
   filters: { ios: 'line.3.horizontal.decrease', android: 'tune' },
   sort: { ios: 'arrow.up.arrow.down', android: 'swap_vert' },

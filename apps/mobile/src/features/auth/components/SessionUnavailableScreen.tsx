@@ -21,13 +21,17 @@ const TEXT = {
   },
   storage: {
     title: 'Données illisibles',
-    body: 'Les données de l’app sur cet appareil n’ont pas pu être lues. Réessaie, ou déconnecte-toi pour repartir de zéro.',
+    body: 'Les données de l’app sur cet appareil sont illisibles.',
   },
   'sign-out': {
     title: 'Déconnexion inachevée',
     body: 'La déconnexion n’a pas abouti. Réessaie.',
   },
 } as const satisfies Record<UnavailableReason, { title: string; body: string }>;
+
+/** The changes waiting cannot be counted here: said without a number (screen 56). */
+const LOSS =
+  'Se déconnecter efface les données de cet appareil, y compris les modifications pas encore synchronisées. Le reste est sur ton compte.';
 
 /**
  * A session is stored but could not be loaded, or could not be ended. The API cannot be reached and
@@ -56,9 +60,11 @@ export function SessionUnavailableScreen({
             variant="secondary"
             onPress={signOut.signOut}
             busy={signOut.isSigningOut}
+            accessibilityHint={LOSS}
           />
         ) : null}
       </View>
+      {reason !== 'sign-out' ? <Text style={styles.note}>{LOSS}</Text> : null}
     </SafeAreaView>
   );
 }
@@ -77,6 +83,10 @@ const styles = StyleSheet.create({
   },
   text: {
     ...textVariant('bodyLg'),
+    color: theme.color.textMed,
+  },
+  note: {
+    ...textVariant('body'),
     color: theme.color.textMed,
   },
   actions: {

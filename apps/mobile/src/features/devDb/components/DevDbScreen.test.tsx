@@ -40,13 +40,14 @@ function withSession(state: SessionState): void {
     ...state,
     signIn: jest.fn(),
     signOut: jest.fn(),
+    eraseDevice: jest.fn(),
     retry: jest.fn(),
   });
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
-  withSession({ status: 'signed-out' });
+  withSession({ status: 'signed-out', lock: null });
   jest.mocked(readCipherVersion).mockResolvedValue('4.6.1 community');
   jest.mocked(checkLocalStore).mockResolvedValue(true);
   jest.mocked(databaseBackupStatus).mockReturnValue({
@@ -129,6 +130,7 @@ describe('DevDbScreen', () => {
         store: createMemoryLocalStore(),
         logbook: { read: jest.fn() },
         downloadMark: { read: jest.fn(), write: jest.fn() },
+        countUnsynced: () => Promise.resolve(0),
         check: jest.fn(),
         onUnauthenticated: jest.fn(),
       },

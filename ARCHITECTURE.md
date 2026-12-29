@@ -775,9 +775,11 @@ maintenant :
     Keystore (D51), jamais journalisé. Purge locale (base, `-wal`, `-shm`, clé, token, caches) au
     logout, à la suppression du compte, au changement de plongeur et au premier lancement après
     réinstallation ; base et SecureStore exclus des sauvegardes iCloud et Android (Apple 5.1.3(ii)).
+    Une session expirée (401) ne purge pas : token effacé, base fermée, données gardées chiffrées
+    jusqu'à la reconnexion du même plongeur ; un autre plongeur ne les efface qu'après accord.
     Un compte supprimé depuis le web laisse les données chiffrées et masquées jusqu'à
     « Effacer les données de cet appareil » (limite assumée, plan fondations §2.5).
-    Mise en œuvre (détail : `apps/mobile/CLAUDE.md`) : la purge efface le token d'abord, puis le
+    Mise en œuvre (détail : `apps/mobile/CLAUDE.md`) : la purge efface le verrou de session expirée et le token d'abord, puis le
     cache mémoire des lectures et les bases, puis l'id du plongeur et la clé (une purge interrompue retrouve encore la base), une
     seule à la fois ; une session que l'appareil abandonne sans que l'API l'ait close est d'abord
     révoquée (`POST /api/mobile/auth/logout`). `expo-sqlite` n'exclut rien de la sauvegarde : un

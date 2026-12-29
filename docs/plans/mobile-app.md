@@ -441,8 +441,19 @@ Règles communes à toutes les phases :
 - **Revue** : §6.1 puis **revue sécurité** (rejeu, idempotence, IDOR par id forgé côté client).
 - **RGPD** : brouillons et outbox dans la base chiffrée (jamais dans AsyncStorage, au contraire du
   `localStorage` du web) ; l'outbox contient des données de santé et part avec la purge.
-- **Reporté du durcissement de la session (2026-12-22)**, à traiter avant la première écriture
-  locale : un 401 masque les données au lieu de les purger (plan fondations §2.5 ; aujourd'hui,
+- **Découpage (validé 2026-12-29)**, une PR par lot : **1** 🔒 session (données gardées après un 401, accord
+  avant d'effacer un autre compte, avertissements) ; **2** 🔒 écriture locale (plongée et outbox en une
+  transaction), envoi, états, suppression ; **3** nouvelle plongée, l'essentiel ; **4** sections 2 à 6 ;
+  **5** 🔒 modifier, corriger un refus, revue de sécurité.
+- **Choix du porteur (2026-12-29)** : `@react-native-community/datetimepicker` (seule dépendance ajoutée,
+  nouveau build natif au lot 3) ; un site créé pendant la saisie s'enregistre avec la plongée ;
+  brouillons dans la base chiffrée (un pour une nouvelle plongée, un par plongée modifiée), « Quitter »
+  les supprime après confirmation ; touche « ± » au-dessus du clavier pour les températures ; jusqu'à
+  l'écran de conflit du M3, un message court quand la plongée a changé ailleurs.
+- **Lot 1, choix** : un verrou dans SecureStore distingue une session expirée d'une purge interrompue ; tout
+  échec de stockage garde les données. À faire au lot 2 : refuser une écriture locale pendant la
+  déconnexion (elle serait perdue entre le compte et la purge).
+- **Reporté du durcissement de la session (2026-12-22)**, livré au lot 1 (« aujourd'hui » : avant ce lot) : un 401 masque les données au lieu de les purger (plan fondations §2.5 ; aujourd'hui,
   le 401 purge tout) ; un échec passager pendant la reconnexion du même plongeur ne purge pas ; un
   fichier de base dont la clé et l'id du
   plongeur sont tous deux perdus (Keystore Android invalidé) n'est jamais purgé à un changement

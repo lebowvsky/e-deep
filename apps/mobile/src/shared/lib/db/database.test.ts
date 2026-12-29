@@ -1,3 +1,4 @@
+import { Directory } from 'expo-file-system';
 import * as SQLite from 'expo-sqlite';
 
 import { InvalidDiverIdError } from '@/shared/lib/diverId';
@@ -17,6 +18,7 @@ import {
   databaseBackupStatus,
   openDiverDatabase,
   openDiverId,
+  storedDatabaseDivers,
   UnreadableDatabaseResetError,
   withOpeningsRefused,
 } from './database';
@@ -35,6 +37,13 @@ jest.mock('@/shared/lib/secureStore/secureStore', () => {
     writeDatabaseKey: jest.fn(),
   };
 });
+const mockDirectory = { exists: true, names: [] as string[] };
+jest.mock('expo-file-system', () => ({
+  Directory: jest.fn(() => ({
+    exists: mockDirectory.exists,
+    list: () => mockDirectory.names.map((name) => ({ name })),
+  })),
+}));
 jest.mock('expo-sqlite', () => ({
   defaultDatabaseDirectory: '/sandbox/Documents/SQLite',
   openDatabaseAsync: jest.fn(),
@@ -91,6 +100,28 @@ function lastStatementOrder(database: FakeDatabase): number {
     ...database.getFirstAsync.mock.invocationCallOrder,
   );
 }
+
+describe('storedDatabaseDivers', () => {
+  it('reads the divers in the names of the database files, and nothing else', () => {
+    mockDirectory.names = [
+      `diver-${DIVER_ID}.db`,
+      `diver-${DIVER_ID}.db-wal`,
+      `diver-${OTHER_DIVER_ID}.db`,
+      'diver-someone.db',
+      'other.db',
+    ];
+
+    expect(storedDatabaseDivers()).toEqual([DIVER_ID, OTHER_DIVER_ID]);
+    expect(Directory).toHaveBeenCalledWith('file:///sandbox/Documents/SQLite');
+  });
+
+  it('finds none before the first database', () => {
+    mockDirectory.exists = false;
+
+    expect(storedDatabaseDivers()).toEqual([]);
+    mockDirectory.exists = true;
+  });
+});
 
 describe('openDiverDatabase', () => {
   it('opens diver-<id>.db with the raw key as the very first statement', async () => {

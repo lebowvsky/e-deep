@@ -11,6 +11,8 @@ interface ButtonProps {
   disabled?: boolean;
   /** An action in progress: the button is disabled and says it is busy. */
   busy?: boolean;
+  /** What the action does, when its label does not say it all. */
+  accessibilityHint?: string | undefined;
 }
 
 /** A full-width button of at least `theme.size.button`, its label as its accessible name. */
@@ -20,11 +22,13 @@ export function Button({
   variant = 'primary',
   disabled = false,
   busy = false,
+  accessibilityHint,
 }: ButtonProps) {
   const isDisabled = disabled || busy;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: isDisabled, busy }}
       disabled={isDisabled}
       onPress={onPress}

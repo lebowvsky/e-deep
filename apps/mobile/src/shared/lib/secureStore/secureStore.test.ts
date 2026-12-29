@@ -7,12 +7,15 @@ import {
   clearToken,
   MalformedSecureValueError,
   readDiverId,
+  clearLock,
   drawDatabaseKey,
+  isLocked,
   readDatabaseKey,
   readToken,
   SecureStoreError,
   writeDatabaseKey,
   writeDiverId,
+  writeLock,
   writeToken,
 } from './secureStore';
 
@@ -129,15 +132,28 @@ describe('secureStore', () => {
     });
   });
 
-  it('clears the three entries, the database key last', async () => {
+  it('keeps a lock until it is cleared, whatever its value', async () => {
+    await expect(isLocked()).resolves.toBe(false);
+    await writeLock();
+    await expect(isLocked()).resolves.toBe(true);
+    await clearLock();
+    await expect(isLocked()).resolves.toBe(false);
+
+    mockStore.set('session.lock', '');
+    await expect(isLocked()).resolves.toBe(true);
+  });
+
+  it('clears every entry, the database key last', async () => {
     await writeToken(TOKEN);
     await writeDiverId(DIVER_ID);
     await writeDatabaseKey(drawDatabaseKey());
+    await writeLock();
 
     await clearSecureStore();
 
     expect(mockStore.size).toBe(0);
     expect(jest.mocked(SecureStore.deleteItemAsync).mock.calls.map(([key]) => key)).toEqual([
+      'session.lock',
       'session.token',
       'diver.id',
       'db.key',
