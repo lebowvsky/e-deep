@@ -453,6 +453,16 @@ Règles communes à toutes les phases :
 - **Lot 1, choix** : un verrou dans SecureStore distingue une session expirée d'une purge interrompue ; tout
   échec de stockage garde les données. À faire au lot 2 : refuser une écriture locale pendant la
   déconnexion (elle serait perdue entre le compte et la purge).
+- **Lot 2, choix** : une seule entrée d'outbox par plongée, un nouveau site voyage dedans (créés ensemble
+  ou pas du tout) ; `NEVER_SERVED` marque une ligne que le serveur n'a jamais servie, jamais envoyé ; toute écriture est
+  refusée dès que la déconnexion commence ; une app sans SQLCipher ne purge plus (« Données
+  illisibles ») ; une suppression refusée car la plongée a changé ailleurs se voit (« Modifiée
+  ailleurs ») ; un site supprimé sur le web reste en local tant qu'une plongée non envoyée le nomme.
+- **À faire, relevé par la revue du lot 2** : lot 3, garder la saisie quand `localWrites` refuse, et ne pas
+  perdre le niveau donné à un binôme encore inconnu du serveur (le push l'ignore si le binôme vient d'être
+  créé par une autre plongée ou par la même) ; lot 5, la suppression d'une création
+  bloquée dont un premier envoi a peut-être abouti (réponse perdue) doit partir au serveur ; M3,
+  annoncer ce qu'une resynchronisation complète a abandonné, et relancer l'envoi à la fin d'un 429.
 - **Reporté du durcissement de la session (2026-12-22)**, livré au lot 1 (« aujourd'hui » : avant ce lot) : un 401 masque les données au lieu de les purger (plan fondations §2.5 ; aujourd'hui,
   le 401 purge tout) ; un échec passager pendant la reconnexion du même plongeur ne purge pas ; un
   fichier de base dont la clé et l'id du

@@ -12,8 +12,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SignedInSession } from '@/features/auth/session/SessionProvider';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { headerMenu } from '@/shared/ui/headerMenu';
 import { theme } from '@/theme/theme';
 
+import { useDeleteDive } from '../../hooks/useDeleteDive';
 import { useLogbook } from '../../hooks/useLogbook';
 import type { LogbookDive } from '../../toLoggedDive';
 import { LogGate } from '../LogGate';
@@ -27,8 +29,15 @@ export function DiveDetailScreen({ id }: { id: string }) {
 }
 
 function LoadedDive({ id, session }: { id: string; session: SignedInSession }) {
-  const { data: log, isError, refetch } = useLogbook(session);
-  if (isError) {
+  const { data, isError, refetch } = useLogbook(session);
+  // The log as it was when the deletion began: the dive stays until its screen has left.
+  const [leavingLog, setLeavingLog] = useState<LogbookDive[] | null>(null);
+  const log = leavingLog ?? data;
+  const askDelete = useDeleteDive(session, {
+    onStart: () => setLeavingLog(data ?? null),
+    onFailure: () => setLeavingLog(null),
+  });
+  if (isError && leavingLog === null) {
     return (
       <Page>
         <UnreadableLog onRetry={() => void refetch()} />
@@ -37,10 +46,20 @@ function LoadedDive({ id, session }: { id: string; session: SignedInSession }) {
   }
   if (log === undefined) return <Page>{null}</Page>;
   const dive = log.find((entry) => entry.id === id);
-  return dive === undefined ? <DiveNotFound /> : <ReadyDive dive={dive} log={log} />;
+  return dive === undefined ? (
+    <DiveNotFound />
+  ) : (
+    <ReadyDive dive={dive} log={log} onDelete={() => askDelete(dive)} />
+  );
 }
 
-function ReadyDive({ dive, log }: { dive: LogbookDive; log: LogbookDive[] }) {
+interface ReadyDiveProps {
+  dive: LogbookDive;
+  log: LogbookDive[];
+  onDelete: () => void;
+}
+
+function ReadyDive({ dive, log, onDelete }: ReadyDiveProps) {
   const router = useRouter();
   const insights = useMemo(() => describeDiveInLog(log, dive), [log, dive]);
   const { top } = useSafeAreaInsets();
@@ -53,7 +72,13 @@ function ReadyDive({ dive, log }: { dive: LogbookDive; log: LogbookDive[] }) {
   return (
     <>
       <Stack.Screen
-        options={{ title: Platform.OS === 'ios' ? iosTitle : `Plongée n° ${dive.number}` }}
+        options={{
+          title: Platform.OS === 'ios' ? iosTitle : `Plongée n° ${dive.number}`,
+          // « Modifier » joins it with the edit of a dive (M2, lot 5).
+          ...headerMenu([
+            { label: 'Supprimer', icon: 'delete', destructive: true, onPress: onDelete },
+          ]),
+        }}
       />
       <ScrollView
         testID="dive-detail"

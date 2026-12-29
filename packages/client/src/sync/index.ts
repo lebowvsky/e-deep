@@ -18,6 +18,12 @@ export type {
   SyncTable,
 } from './localStore';
 export {
+  deleteDiveLocally,
+  NEVER_SERVED,
+  saveDiveLocally,
+  type LocalDiveContext,
+} from './localWrites';
+export {
   abandonLocalWrite,
   baseUpdatedAtOf,
   MAX_CHANGES_PER_PUSH,

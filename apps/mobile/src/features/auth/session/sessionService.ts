@@ -3,11 +3,7 @@
 import { isApiHttpError } from '@e-deep/client/http';
 
 import type { SqlConnection } from '@/shared/lib/db/connection';
-import {
-  DatabaseKeyMismatchError,
-  DatabaseNotEncryptedError,
-  openDiverDatabase,
-} from '@/shared/lib/db/database';
+import { DatabaseKeyMismatchError, openDiverDatabase } from '@/shared/lib/db/database';
 import {
   closeLocalData,
   hasLeftoverData,
@@ -151,22 +147,10 @@ export async function purgeSession(): Promise<void> {
 }
 
 /**
- * Local data the app can never use, which only a purge repairs: a malformed stored value (token,
- * diver id, key), a database without SQLCipher (D57), a key that does not read the database
- * (SQLITE_NOTADB only: a transient SQLite failure is a storage failure, never purged).
- */
-function isUnusableLocalData(error: unknown): boolean {
-  return (
-    error instanceof MalformedSecureValueError ||
-    error instanceof DatabaseNotEncryptedError ||
-    error instanceof DatabaseKeyMismatchError
-  );
-}
-
-/**
- * The part of it that no later version of the app could read either: the diver id or the key is
- * malformed, or the key is not the database's. An expired session keeps everything else; a build
- * without SQLCipher, in particular, leaves the file as it is.
+ * Local data no version of the app could ever read, which only a purge repairs: a malformed stored
+ * value (token, diver id, key), or a key that is not the database's (SQLITE_NOTADB only: a transient
+ * SQLite failure is a storage failure, never purged). A build without SQLCipher refuses the database
+ * (D57) and leaves the file as it is: the next build reads it.
  */
 function isLostLocalData(error: unknown): boolean {
   return error instanceof MalformedSecureValueError || error instanceof DatabaseKeyMismatchError;
@@ -208,7 +192,7 @@ async function restoreLock(): Promise<RestoredSession> {
  * The session at launch: none without a token (what a failed purge left behind is purged again); with
  * one, the stored diver's database is opened. The profile it holds signs in at once, without the
  * network: the caller then runs `checkSession`. Without a usable profile the API is asked first.
- * Never throws: unusable local data is purged, any other storage failure is `unavailable`
+ * Never throws: lost local data is purged, any other storage failure is `unavailable`
  * (`storage`).
  */
 export async function restoreSession(onUnauthenticated: () => void): Promise<RestoredSession> {
@@ -242,7 +226,7 @@ export async function restoreSession(onUnauthenticated: () => void): Promise<Res
     connection = await openDiverDatabase(diverId);
     stored = await readStoredProfile(connection, isSessionMe);
   } catch (error) {
-    return isUnusableLocalData(error)
+    return isLostLocalData(error)
       ? await endLocally(token)
       : { status: 'unavailable', reason: 'storage' };
   }

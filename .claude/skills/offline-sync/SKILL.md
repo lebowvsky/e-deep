@@ -114,7 +114,11 @@ diverId, request, mode)`, un seul chemin d'écriture avec le web.
   garde la base de la première non poussée ; numéro `seq` monotone : un résultat n'agit que si le
   `seq` envoyé est encore celui de l'entrée. Lots de 25 au plus et ~90 kB (UTF-8 compté à la main),
   sites d'abord. Supprimer une création jamais poussée retire l'entrée.
-- **L'outbox prime sur le pull** : `applyPage` n'écrase pas une ligne tenue (bloquée ou non).
+- **L'outbox prime sur le pull** : `applyPage` n'écrase pas une ligne tenue (bloquée ou non), et garde un site
+  supprimé (non fusionné) qu'une plongée tenue nomme.
+- Écriture locale (`localWrites.ts`) : `saveDiveLocally`, `deleteDiveLocally`, seules entrées de l'app.
+  Une ligne créée sur l'appareil porte `updatedAt = NEVER_SERVED` jusqu'au pull : `isNew` en découle ; ce
+  marqueur n'est jamais une base et ne part jamais au serveur.
 - Participation : son id est tiré par le serveur ; écrire la participation servie d'un événement
   (`upsertServedParticipation`) retire d'abord toute autre participation locale de cet événement.
 - Le `current` d'un `rejected` est recoupé avec le changement envoyé (genre, id, `eventId` d'une

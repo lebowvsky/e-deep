@@ -8,7 +8,7 @@ import {
   type LoggedDive,
 } from '@e-deep/client/dives';
 import { Stack, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, RefreshControl } from 'react-native';
 
 import type { SignedInSession } from '@/features/auth/session/SessionProvider';
@@ -19,8 +19,9 @@ import { EmptyState } from '@/shared/ui/EmptyState';
 import { theme } from '@/theme/theme';
 
 import { foundDives } from '../diveText';
+import { DeletedDiveToast } from '../DiveNotice';
 import { useCountAnnouncement } from '../hooks/useCountAnnouncement';
-import { useLogbook } from '../hooks/useLogbook';
+import { useLocalChanges, useLogbook } from '../hooks/useLogbook';
 import { useLogbookSelection } from '../hooks/useLogbookSelection';
 import type { LogbookRow } from '../logbookRows';
 import { DiveCard } from './DiveCard';
@@ -42,7 +43,10 @@ const keyOf = (row: LogbookRow) => row.key;
 export function Logbook({ session, sync }: { session: SignedInSession; sync: Sync }) {
   const { data, isError, refetch } = useLogbook(session);
   const dives = data ?? NO_DIVES;
-  const { isRequested, requestSync } = useRequestedSync(sync);
+  const { data: changes } = useLocalChanges(session);
+  const { isRequested, requestSync } = useRequestedSync(sync, session.logbook.countChanges);
+  /** By id: the selection only carries what the web's rules know of a dive. */
+  const unsentStates = useMemo(() => new Map(data?.map(({ id, unsent }) => [id, unsent])), [data]);
   const { query, setQuery, updateQuery, facets, selection } = useLogbookSelection(dives);
   const onSearch = useCallback(
     (q: string) => setQuery((current) => ({ ...current, q })),
@@ -75,10 +79,11 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
           isDeepest={item.isDeepest}
           search={q}
           withYear={withYear}
+          unsent={unsentStates.get(item.dive.id) ?? null}
           onOpen={open}
         />
       ),
-    [q, withYear, open],
+    [q, withYear, unsentStates, open],
   );
 
   if (isError) {
@@ -122,7 +127,7 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
         renderItem={renderRow}
         ListHeaderComponent={
           <>
-            {isSearching ? null : <SyncLine sync={sync} onRetry={requestSync} />}
+            {isSearching ? null : <SyncLine sync={sync} changes={changes} onRetry={requestSync} />}
             {hasDives ? (
               <>
                 {isSearching ? null : <SearchField onPress={() => setIsSearching(true)} />}
@@ -167,6 +172,7 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
           />
         }
       />
+      <DeletedDiveToast />
       {sheet !== null ? (
         <FiltersSheet
           query={query}

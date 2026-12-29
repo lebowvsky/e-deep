@@ -48,7 +48,9 @@ function splitRows<R extends Row>(
  * keeps its local version, blocked entries included; the next push settles it. The row served
  * becomes the entry's server copy instead, what abandoning the entry restores. The entries
  * themselves are never rewritten: a dive pushed on a merged site keeps its id, the server
- * redirects it (RG-36). All or nothing; applying the same page twice gives the same state.
+ * redirects it (RG-36). A site deleted on the server stays while a held dive names it, as in
+ * `rebaseOutbox`: the dive would have no site left to show. All or nothing; applying the same page
+ * twice gives the same state.
  */
 export function applyPage(
   store: LocalStore,
@@ -61,7 +63,13 @@ export function applyPage(
   const participations = splitRows(page.participations);
 
   return store.transaction(async (tx) => {
-    const outboxIds = new Set((await tx.listOutbox()).map(({ id }) => syncIdKey(id)));
+    const outbox = await tx.listOutbox();
+    const outboxIds = new Set(outbox.map(({ id }) => syncIdKey(id)));
+    const namedSites = new Set(
+      outbox.flatMap(({ change }) =>
+        change.kind === 'dive' ? [syncIdKey(change.record.site.id)] : [],
+      ),
+    );
     const counts = { upserted: 0, deleted: 0, held: 0 };
     /**
      * Runs `write` and counts it, unless the outbox holds the record of `outboxId`: its entry then
@@ -141,7 +149,12 @@ export function applyPage(
     }
     for (const dead of sites.dead) {
       // Moving the local dives is no overwrite: done even when the site itself is held.
-      if (dead.mergedIntoId !== null) await tx.repointEvents(dead.id, dead.mergedIntoId);
+      if (dead.mergedIntoId !== null) {
+        await tx.repointEvents(dead.id, dead.mergedIntoId);
+      } else if (namedSites.has(syncIdKey(dead.id)) && !outboxIds.has(syncIdKey(dead.id))) {
+        counts.held += 1;
+        continue;
+      }
       await unlessHeld(
         dead.id,
         'deleted',

@@ -88,7 +88,14 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   l'API.
 - `localStore/logbook.ts` : lecture du carnet (plongée, site, binômes) et **numéro de plongée**, calculé
   en SQL dans l'ordre de l'API (instant, puis id, D26) ; exposé par `session.logbook`. Une feature
-  n'écrit jamais de SQL.
+  n'écrit jamais de SQL. `LocalDive.unsent` : ce que le serveur n'a pas (`waiting`, `to-fix`, `refused`,
+  `changed-elsewhere` = brouillon de conflit) ; `site: null` = site pas encore reçu, entre un conflit et le
+  pull suivant : une ligne manquante ne doit jamais rendre tout le carnet illisible.
+- **Écriture locale** : `saveDiveLocally` et `deleteDiveLocally` (`@e-deep/client/sync`), sur
+  `session.localWrites`, jamais sur `session.store` (réservé à la sync) : lignes et outbox en une
+  transaction. `localWrites` refuse (`ConnectionClosingError`, tout est annulé) dès qu'une déconnexion ou une session
+  expirée commence : garder la saisie dans ce cas. Ensuite `useSync().sendLocalWrite()`, qui relit le
+  carnet et envoie.
 - `query/queryClient.ts` : cache TanStack en mémoire seulement. Toute requête qui lit la base locale a
   une clé qui commence par `LOCAL_DATA`, avec l'id du plongeur : relue après chaque cycle de sync.
 - **Verrou de purge** : pendant `purgeLocalData()`, `openDiverDatabase` est refusé
@@ -152,10 +159,10 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   suivant) si `hasLeftoverData()` ; token → base du plongeur stocké, dont le profil connecte
   **aussitôt, sans réseau** ; sans profil lisible → `GET /api/me` d'abord ; 401 ou token mal formé → session
   expirée ; token sans
-  id de plongeur, plongeur différent de l'id stocké, id ou clé mal formés, base non chiffrée ou clé qui ne la lit
+  id de plongeur, plongeur différent de l'id stocké, id ou clé mal formés, ou clé qui ne la lit
   pas (NOTADB) → révocation du token (au mieux, 3 s) puis purge, déconnecté ; réseau ou 5xx →
   « Connexion impossible » (token gardé, réessayer ou se déconnecter) ; autre échec local
-  (SecureStore, SQLite) → « Données illisibles » (token gardé, réessayer ou se déconnecter). Aucune
+  (SecureStore, SQLite, app construite sans SQLCipher) → « Données illisibles » (token gardé, réessayer ou se déconnecter). Aucune
   identité n'est gardée hors de la base chiffrée (D56).
 - `session.check()` : `GET /api/me` avant chaque cycle de sync ; met `me` et le profil stocké à
   jour, révoque et purge si le token est celui d'un autre plongeur. Hors ligne, une session révoquée
@@ -186,10 +193,13 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   rejette jamais : l'échec est `issue` (`unreachable`, `finish-on-web`, `client-outdated`,
   `throttled`, `failed`). Après un 429, les cycles automatiques attendent `Retry-After`
   (60 s à défaut).
+- Cycle `'write'` (après une écriture locale) : pendant un cycle, il en demande un autre à la suite (son push
+  a pu passer) ; après un 429, il attend comme un cycle automatique.
 - `hasLog` : `false` = carnet jamais téléchargé en entier, **ne pas l'afficher** (écran 15) ;
   `undefined` = pas encore lu. Gardé à part (`localStore/downloadMark.ts`) : `lastPulledAt`
   repasse à `null` pendant une resynchronisation complète, qui ne doit pas masquer le carnet. `receivedDives` : plongées reçues pendant le cycle.
-- `syncStatus.ts` : l'état de la sync en mots (ligne du carnet) ; « À jour » jamais après un échec.
+- `syncStatus.ts` : l'état de la sync en mots (ligne du carnet) ; « À jour » jamais après un échec, ni
+  avec des modifications à envoyer ou bloquées (`logbook.countChanges()`, conflits compris).
   `useRequestedSync` : la sync demandée par le plongeur, et ses annonces (début et succès seulement
   si elle a été demandée, échec toujours).
 
@@ -201,11 +211,15 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   cache sinon le grand titre). Le thème sombre des barres vient du `ThemeProvider` du layout racine.
 - Sheet : `Modal` de React Native (`pageSheet` sur iOS), avec son propre `SafeAreaProvider`. En test,
   mocker `react-native-safe-area-context` par son `jest/mock`, sinon elle reste vide.
+- Menu « … » : `headerMenu()` (`shared/ui/headerMenu.tsx`), du système sur iOS, dessiné par l'app sur Android
+  (`Stack.Toolbar.Menu` y demande `@expo/ui`, non installé).
 - Icônes : `shared/ui/Icon.tsx` (`expo-symbols`), noms de la critique § 3.4 ; toujours décoratives, le
   texte voisin dit la même chose.
 - `features/dives/` : `useLogbook` (base locale → `LogbookDive`, la plongée entière), seule lecture du carnet :
   le détail (`components/detail/`) y prend la sienne, sans autre requête. `LogGate` : rien du carnet
   avant le premier téléchargement complet. `diveText.ts` et `detailText.ts` : textes affichés et lus.
+  Suppression : `useDeleteDive` (alerte, puis retour au carnet), message bref par `DiveNoticeProvider`, dans le
+  layout de l'onglet, qui survit au changement d'écran. `unsentText.ts` : états non envoyés.
   Recherche, filtres et tri : `useLogbookSelection`, avec les règles du
   web (`@e-deep/client/dives`), en mémoire tant que le plongeur est connecté ; aucun SQL. La barre de
   recherche est de l'app, pas du système (design, § 9). Une action pas encore livrée n'est pas

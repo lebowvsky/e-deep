@@ -4,11 +4,14 @@ import { othersInTeam } from '@e-deep/client/model';
 import { memo } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import type { UnsentState } from '@/shared/lib/localStore/logbook';
 import { AvatarGroup } from '@/shared/ui/AvatarGroup';
 import { HighlightedText } from '@/shared/ui/HighlightedText';
+import { Tag } from '@/shared/ui/Tag';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
 import { spokenDive } from '../diveText';
+import { UNSENT_TEXT } from '../unsentText';
 
 interface DiveCardProps {
   dive: LoggedDive;
@@ -18,6 +21,8 @@ interface DiveCardProps {
   search?: string;
   /** Outside the months (sorted by depth, by duration), the date needs its year. */
   withYear?: boolean;
+  /** `null`: the server has it as it is. */
+  unsent?: UnsentState | null;
   onOpen: (id: string) => void;
 }
 
@@ -27,6 +32,7 @@ export const DiveCard = memo(function DiveCard({
   isDeepest,
   search = '',
   withYear = false,
+  unsent = null,
   onOpen,
 }: DiveCardProps) {
   const others = othersInTeam(dive.team);
@@ -34,7 +40,7 @@ export const DiveCard = memo(function DiveCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={spokenDive(dive, isDeepest, withYear)}
+      accessibilityLabel={spokenDive(dive, isDeepest, withYear, unsent)}
       android_ripple={RIPPLE}
       onPress={() => onOpen(dive.id)}
       style={({ pressed }) => [styles.card, pressed && Platform.OS === 'ios' && styles.pressed]}
@@ -59,9 +65,19 @@ export const DiveCard = memo(function DiveCard({
           <Text style={styles.unit}>{'\u00A0min'}</Text>
         </Text>
       </View>
+      {unsent !== null ? <UnsentTag state={unsent} /> : null}
     </Pressable>
   );
 });
+
+function UnsentTag({ state }: { state: UnsentState }) {
+  const { tone, icon, badge } = UNSENT_TEXT[state];
+  return (
+    <View style={styles.tags}>
+      <Tag onCard tone={tone} icon={icon} label={badge} />
+    </View>
+  );
+}
 
 const RIPPLE = { color: theme.ripple };
 
@@ -105,6 +121,10 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     columnGap: theme.space[6],
     rowGap: theme.space[1],
+  },
+  /** As wide as its text. */
+  tags: {
+    flexDirection: 'row',
   },
   metric: {
     ...nativeTextVariant('metric'),

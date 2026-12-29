@@ -1,15 +1,18 @@
-import type { LocalStore } from '@e-deep/client/sync';
+import type { LocalStore, OutboxBlockReason } from '@e-deep/client/sync';
 import {
+  diveChange,
+  diveDeleteChange,
+  siteChange,
   syncBuddy,
   syncEvent,
   syncLevel,
   syncParticipation,
   syncSite,
+  T1,
 } from '@e-deep/client/testing';
 
 import { migrateDatabase } from '../db/migrations';
 import { createLogbook } from './logbook';
-import { MalformedLocalRowError } from './rows';
 import { createSqliteLocalStore } from './sqliteLocalStore';
 import { openNodeConnection } from './testing/nodeConnection';
 
@@ -63,6 +66,48 @@ describe('createLogbook', () => {
     ]);
   });
 
+  it('tells what the server does not have of each dive, and counts it', async () => {
+    const reasons: Record<string, OutboxBlockReason | null> = {
+      waiting: null,
+      invalid: { kind: 'invalid', fieldErrors: {} },
+      reference: { kind: 'failed', code: 'invalid-reference' },
+      failed: { kind: 'failed', code: 'identifier-conflict' },
+      large: { kind: 'too-large' },
+    };
+    await addDive('SENT', '2026-04-01T10:00:00Z');
+    for (const [id, reason] of Object.entries(reasons)) {
+      await addDive(id.toUpperCase(), '2026-04-01T10:00:00Z');
+      await store.transaction(async (tx) => {
+        const change = diveChange(id, 'site', null);
+        const entry = { id, change, serverCopy: null, sent: false, deleteAfterCreation: false };
+        const seq = await tx.putOutbox(entry);
+        if (reason !== null) await tx.markOutboxBlocked(id, seq, reason);
+      });
+    }
+    // No dive of the log: counted all the same.
+    await store.transaction((tx) =>
+      tx.putOutbox({
+        id: 'other',
+        change: siteChange('other', null),
+        serverCopy: null,
+        sent: false,
+        deleteAfterCreation: false,
+      }),
+    );
+    const logbook = createLogbook(connection);
+
+    const states = (await logbook.read()).map(({ event, unsent }) => [event.id, unsent]);
+    expect(Object.fromEntries(states)).toEqual({
+      SENT: null,
+      WAITING: 'waiting',
+      INVALID: 'to-fix',
+      REFERENCE: 'to-fix',
+      FAILED: 'refused',
+      LARGE: 'refused',
+    });
+    await expect(logbook.countChanges()).resolves.toEqual({ waiting: 2, blocked: 4 });
+  });
+
   it('counts only the dives that have a participation', async () => {
     await store.transaction((tx) => tx.upsert('events', syncEvent('alone', 'site')));
     await addDive('dive', '2026-04-10T12:00:00+02:00');
@@ -79,7 +124,7 @@ describe('createLogbook', () => {
 
     const [dive] = await createLogbook(connection).read();
 
-    expect(dive?.site.id).toBe('site');
+    expect(dive?.site?.id).toBe('site');
     expect(dive?.buddies.map(({ id }) => id)).toEqual(['buddy-1', 'buddy-2']);
   });
 
@@ -105,9 +150,35 @@ describe('createLogbook', () => {
     expect(dive?.buddies.map(({ level }) => level?.id ?? null)).toEqual(['n3', null, null]);
   });
 
-  it('refuses a dive without its site rather than leaving it out silently', async () => {
+  it('keeps the log readable when the site of a dive is still to be received', async () => {
     await addDive('dive', '2026-04-09T12:00:00+02:00', [], 'missing');
 
-    await expect(createLogbook(connection).read()).rejects.toThrow(MalformedLocalRowError);
+    await expect(createLogbook(connection).read()).resolves.toMatchObject([
+      { event: { id: 'dive' }, site: null },
+    ]);
+  });
+
+  it('tells a dive changed elsewhere, until a later write waits to be sent', async () => {
+    await addDive('dive', '2026-04-09T12:00:00+02:00');
+    const change = diveDeleteChange('dive', T1);
+    await store.transaction((tx) =>
+      tx.putConflictDraft({ id: 'dive', change, reason: 'conflict', current: null }),
+    );
+    const logbook = createLogbook(connection);
+
+    await expect(logbook.read()).resolves.toMatchObject([{ unsent: 'changed-elsewhere' }]);
+    await expect(logbook.countChanges()).resolves.toEqual({ waiting: 0, blocked: 1 });
+
+    await store.transaction((tx) =>
+      tx.putOutbox({
+        id: 'dive',
+        change,
+        serverCopy: null,
+        sent: false,
+        deleteAfterCreation: false,
+      }),
+    );
+    await expect(logbook.read()).resolves.toMatchObject([{ unsent: 'waiting' }]);
+    await expect(logbook.countChanges()).resolves.toEqual({ waiting: 1, blocked: 0 });
   });
 });

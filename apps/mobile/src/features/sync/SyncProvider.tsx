@@ -21,13 +21,15 @@ import { createSyncController, type SyncSnapshot, type SyncTrigger } from './syn
 export interface Sync extends SyncSnapshot {
   /** Runs a cycle now (pull to refresh, « Réessayer »); settles once read back, never rejects. */
   refresh: () => Promise<void>;
+  /** After a local write: the screens read the local base again at once, then it is sent. */
+  sendLocalWrite: () => void;
 }
 
 const SyncContext = createContext<Sync | null>(null);
 
 /**
  * Syncs the log of the signed-in diver: on launch or sign-in, and each time the app comes back from
- * the background. No network detection: a cycle without a network just fails. Under `SignedInGate`:
+ * the background, and after each local write. No network detection: a cycle without a network just fails. Under `SignedInGate`:
  * unmounted with the session.
  */
 export function SyncProvider({ children }: { children: ReactNode }) {
@@ -72,7 +74,14 @@ function SessionSync({ session, children }: { session: SignedInSession; children
   }, []);
 
   const refresh = useCallback(() => runCycle('manual'), [runCycle]);
-  const sync = useMemo<Sync>(() => ({ ...snapshot, refresh }), [snapshot, refresh]);
+  const sendLocalWrite = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: [LOCAL_DATA] });
+    void runCycle('write');
+  }, [queryClient, runCycle]);
+  const sync = useMemo<Sync>(
+    () => ({ ...snapshot, refresh, sendLocalWrite }),
+    [snapshot, refresh, sendLocalWrite],
+  );
   return <SyncContext value={sync}>{children}</SyncContext>;
 }
 

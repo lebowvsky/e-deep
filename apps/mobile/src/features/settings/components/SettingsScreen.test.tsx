@@ -23,7 +23,8 @@ const SESSION: Session = {
   status: 'signed-in',
   me: meResponse(),
   store: createMemoryLocalStore(),
-  logbook: { read: jest.fn() },
+  localWrites: createMemoryLocalStore(),
+  logbook: { read: jest.fn(), countChanges: jest.fn() },
   downloadMark: { read: jest.fn(), write: jest.fn() },
   countUnsynced,
   check: jest.fn(),
@@ -41,6 +42,7 @@ const syncWith = (issue: Sync['issue']): Sync => ({
   lastPulledAt: null,
   issue,
   refresh,
+  sendLocalWrite: jest.fn(),
 });
 
 beforeEach(() => {

@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import type { LocalChanges } from '@/shared/lib/localStore/logbook';
 import { useNow } from '@/shared/lib/useNow';
 import { Icon } from '@/shared/ui/Icon';
 import { nativeTextVariant, theme } from '@/theme/theme';
@@ -9,21 +10,24 @@ import { syncStatusOf, type SyncStatus } from '../syncStatus';
 
 interface SyncLineProps {
   sync: SyncSnapshot;
+  /** Not known before the first read. */
+  changes: LocalChanges | undefined;
   onRetry: () => void;
 }
 
 const TONE_COLOR = {
   success: theme.color.success,
   neutral: theme.color.textMed,
+  warning: theme.color.warning,
   danger: theme.color.danger,
 } as const satisfies Record<SyncStatus['tone'], string>;
 
 /** The state of the sync under the title of the log. Its details (screen 61) come with M3. */
-export function SyncLine({ sync, onRetry }: SyncLineProps) {
+export function SyncLine({ sync, changes, onRetry }: SyncLineProps) {
   const now = useNow();
-  const status = syncStatusOf(sync, now);
+  const status = syncStatusOf(sync, now, changes);
   if (status === null) return null;
-  const { tone, icon, label, detail, note, spoken, canRetry } = status;
+  const { tone, icon, label, blockedLabel, detail, note, spoken, canRetry } = status;
 
   return (
     <View>
@@ -32,6 +36,13 @@ export function SyncLine({ sync, onRetry }: SyncLineProps) {
           <View style={[styles.badge, styles[tone]]}>
             <Icon name={icon} color={TONE_COLOR[tone]} />
             <Text style={[styles.label, styles[`${tone}Label`]]}>{label}</Text>
+            {blockedLabel !== undefined ? (
+              <>
+                <Text style={[styles.label, styles.neutralLabel]}>·</Text>
+                <Icon name="warning" color={TONE_COLOR.warning} />
+                <Text style={[styles.label, styles.warningLabel]}>{blockedLabel}</Text>
+              </>
+            ) : null}
           </View>
           {detail !== null ? <Text style={styles.detail}>{detail}</Text> : null}
         </View>
@@ -67,6 +78,7 @@ const styles = StyleSheet.create({
   },
   badge: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: theme.space[2],
     minHeight: theme.size.badge,
@@ -76,6 +88,7 @@ const styles = StyleSheet.create({
   },
   success: { backgroundColor: theme.color.successSoft },
   neutral: { backgroundColor: theme.color.surface2 },
+  warning: { backgroundColor: theme.color.warningSoft },
   danger: { backgroundColor: theme.color.dangerSoft },
   label: {
     ...nativeTextVariant('badge'),
@@ -83,6 +96,7 @@ const styles = StyleSheet.create({
   },
   successLabel: { color: TONE_COLOR.success },
   neutralLabel: { color: TONE_COLOR.neutral },
+  warningLabel: { color: TONE_COLOR.warning },
   dangerLabel: { color: TONE_COLOR.danger },
   detail: {
     ...nativeTextVariant('caption'),

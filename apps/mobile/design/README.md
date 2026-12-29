@@ -376,6 +376,14 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   voisines passent sur une colonne. Le numéro est lu avec le titre, après la date (ordre visuel).
 - **M1, lot 5 : plongée voisine** : elle remplace la plongée affichée ; « Retour » mène toujours au carnet.
 - **M1, lot 5 : introuvable (22)** : icône de recherche simple, comme en 13.
+- **M2, lot 2 : plongée pas encore sur le serveur (10, 23)** : badge et bandeau sans « Corriger » ni « Abandonner
+  cette modification », ni le texte qui y invite : ils arrivent avec la modification (lot 5). Une plongée
+  bloquée peut être supprimée.
+- **M2, lot 2 : sans maquette** : état « Modifiée ailleurs » (« Tu vois la version du serveur : ta
+  modification ou ta suppression n'a pas été appliquée. »), jusqu'à l'écran de conflit du M3 ; nom
+  provisoire « Site à synchroniser » d'un site pas encore reçu.
+- **M2, lot 2 : menu « … »** : « Supprimer » seul (« Modifier » : lot 5). Celui d'iOS est du système ; celui
+  d'Android est dessiné par l'app (celui d'Expo Router demande `@expo/ui`).
 - **M1, lot 3 : Android** : les couleurs de la barre d'onglets sont fixées par l'app (sinon Material prend
   celles de l'appareil, claires). Ouvert : l'alerte de déconnexion s'affiche en clair sur l'émulateur
   API 35, malgré le thème sombre.

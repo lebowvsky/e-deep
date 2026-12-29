@@ -17,6 +17,7 @@ import { DiveMeasures } from './DiveMeasures';
 import { DivePager } from './DivePager';
 import { DiveRunCard } from './DiveRunCard';
 import { DiveTeamCard } from './DiveTeamCard';
+import { UnsentBanner } from './UnsentBanner';
 
 interface DiveDetailProps {
   dive: LogbookDive;
@@ -27,11 +28,12 @@ interface DiveDetailProps {
   onHeadLayout: (event: LayoutChangeEvent) => void;
 }
 
-/** Every field of a dive (screens 20 and 21), to read only until M2. */
+/** Every field of a dive (screens 20 and 21), and what is left to send of it (screen 23). */
 export function DiveDetail({ dive, insights, onOpen, onHeadLayout }: DiveDetailProps) {
   return (
     <>
       <Head dive={dive} onLayout={onHeadLayout} />
+      {dive.unsent !== null ? <UnsentBanner state={dive.unsent} /> : null}
       <DiveMeasures dive={dive} isRecord={insights.isPersonalBest} />
       <DiveRunCard dive={dive} />
       <DiveTeamCard team={dive.team} sharedDives={insights.sharedDives} />

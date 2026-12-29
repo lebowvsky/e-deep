@@ -1,0 +1,237 @@
+import type { SyncDiveWrite } from '@e-deep/shared';
+import { describe, expect, it } from 'vitest';
+import { createMemoryLocalStore } from '../testing/sync/memoryLocalStore';
+import { scriptedSyncApi } from '../testing/sync/scriptedSyncApi';
+import {
+  T1,
+  T2,
+  T3,
+  diveChange,
+  diveDeleteChange,
+  outboxEntry,
+  siteChange,
+  syncBuddy,
+  syncDiveBuddy,
+  syncDiveWrite,
+  syncEvent,
+  syncParticipation,
+  syncPushAnswer,
+  syncSite,
+} from '../testing/sync/syncFixtures';
+import {
+  deleteDiveLocally,
+  NEVER_SERVED,
+  saveDiveLocally,
+  type LocalDiveContext,
+} from './localWrites';
+import { pushOutbox } from './push';
+
+const CONTEXT: LocalDiveContext = {
+  participationId: 'p-local',
+  diverLevelId: 'level-n2',
+  levelIdOf: (code) => (code === 'N3' ? 'level-n3' : null),
+};
+const NEW_BUDDY = { ...syncDiveBuddy('b-new'), firstName: 'Inès', isNew: true };
+
+/** A new dive at a new site, with a new buddy. */
+const newDive = (id = 'e-new', overrides: Partial<SyncDiveWrite> = {}): SyncDiveWrite =>
+  syncDiveWrite(id, 's-new', null, {
+    site: { id: 's-new', name: 'Sec de l’Aigle', isNew: true },
+    buddies: [NEW_BUDDY],
+    ...overrides,
+  });
+const servedDive = () => ({
+  tables: {
+    sites: [syncSite('s1')],
+    buddies: [syncBuddy('b1')],
+    events: [syncEvent('e1', 's1', { updatedAt: T1 })],
+    participations: [
+      syncParticipation('p1', 'e1', { updatedAt: T2, certificationLevelId: 'level-n1' }),
+    ],
+  },
+});
+
+describe('saveDiveLocally', () => {
+  it('writes a new dive, its new site and buddy, and one entry that sends them all', async () => {
+    const store = createMemoryLocalStore();
+    await saveDiveLocally(store, newDive(), CONTEXT);
+
+    const { tables, outbox } = store.snapshot();
+    expect(tables.sites.get('s-new')).toMatchObject({
+      name: 'Sec de l’Aigle',
+      createdVia: 'quick',
+      updatedAt: NEVER_SERVED,
+    });
+    expect(tables.buddies.get('b-new')).toMatchObject({ firstName: 'Inès' });
+    expect(tables.events.get('e-new')).toMatchObject({ siteId: 's-new' });
+    expect(tables.participations.get('p-local')).toMatchObject({
+      eventId: 'e-new',
+      certificationLevelId: 'level-n2',
+      buddyIds: ['b-new'],
+      maxDepthM: 18.5,
+    });
+    expect(outbox).toEqual([outboxEntry(1, { kind: 'dive', record: newDive() })]);
+  });
+
+  it('writes nothing at all when one write fails', async () => {
+    const store = createMemoryLocalStore();
+    const failing: typeof store = {
+      ...store,
+      transaction: (work) =>
+        store.transaction((tx) =>
+          work({
+            ...tx,
+            upsert: (table, record) =>
+              table === 'participations'
+                ? Promise.reject(new Error('disk full'))
+                : tx.upsert(table, record),
+          }),
+        ),
+    };
+
+    await expect(saveDiveLocally(failing, newDive(), CONTEXT)).rejects.toThrow('disk full');
+    const { tables, outbox } = store.snapshot();
+    expect(outbox).toEqual([]);
+    expect([tables.sites.size, tables.buddies.size, tables.events.size]).toEqual([0, 0, 0]);
+  });
+
+  it('sends a contact as new with every dive until the server has served it', async () => {
+    const store = createMemoryLocalStore({
+      tables: { sites: [syncSite('s1')], buddies: [syncBuddy('b1')] },
+    });
+    await saveDiveLocally(store, newDive('e1'), CONTEXT);
+    // Chosen in the form as known contacts, which they are on the device only.
+    const known = { ...NEW_BUDDY, isNew: false };
+    const site = { id: 's-new', name: 'Sec de l’Aigle', isNew: false };
+    await saveDiveLocally(store, newDive('e2', { site, buddies: [known] }), CONTEXT);
+    // A site the server knows, whatever the form says of it.
+    const wrong = { id: 's1', name: 'Site s1', isNew: true };
+    await saveDiveLocally(
+      store,
+      syncDiveWrite('e3', 's1', null, { site: wrong, buddies: [syncDiveBuddy('b1')] }),
+      CONTEXT,
+    );
+
+    const isNew = store
+      .snapshot()
+      .outbox.map(({ change }) =>
+        change.kind === 'dive'
+          ? [change.record.site.isNew, ...change.record.buddies.map((buddy) => buddy.isNew)]
+          : [],
+      );
+    expect(isNew).toEqual([
+      [true, true],
+      [true, true],
+      [false, false],
+    ]);
+  });
+
+  it('edits a dive on its base, and keeps what the write does not tell', async () => {
+    const store = createMemoryLocalStore(servedDive());
+    const levelled = { ...syncDiveBuddy('b1'), levelCode: 'N3' };
+    const edit = syncDiveWrite('e1', 's1', T2, { buddies: [levelled] });
+    await saveDiveLocally(store, edit, CONTEXT);
+
+    const { tables, outbox } = store.snapshot();
+    expect(outbox[0]?.change).toEqual({ kind: 'dive', record: edit });
+    // The server's version, to come back to.
+    expect(outbox[0]?.serverCopy).toMatchObject({
+      kind: 'dive',
+      participation: { id: 'p1', buddyIds: [] },
+    });
+    expect(tables.participations.get('p1')).toMatchObject({
+      certificationLevelId: 'level-n1',
+      buddyIds: ['b1'],
+      updatedAt: T2,
+    });
+    expect(tables.buddies.get('b1')).toMatchObject({
+      certificationLevelId: 'level-n3',
+      updatedAt: T1,
+    });
+  });
+
+  it('builds an edit begun before the creation was sent on what the server answered', async () => {
+    const store = createMemoryLocalStore();
+    await saveDiveLocally(store, newDive(), CONTEXT);
+    const { api } = scriptedSyncApi({
+      pushes: [syncPushAnswer([{ status: 'applied', id: 'e-new', updatedAt: T3 }])],
+    });
+    await pushOutbox({ api, store, lastPulledAt: T1 });
+    expect(store.snapshot().outbox).toEqual([]);
+
+    await saveDiveLocally(store, newDive('e-new', { baseUpdatedAt: NEVER_SERVED }), CONTEXT);
+    expect(store.snapshot().outbox[0]?.change).toMatchObject({ record: { baseUpdatedAt: T3 } });
+  });
+});
+
+describe('deleteDiveLocally', () => {
+  it('removes the rows at once and sends the deletion on the latest base', async () => {
+    const store = createMemoryLocalStore(servedDive());
+    await deleteDiveLocally(store, 'E1');
+
+    const { tables, outbox } = store.snapshot();
+    expect([tables.events.size, tables.participations.size]).toEqual([0, 0]);
+    expect(tables.sites.size).toBe(1);
+    expect(outbox.map(({ change }) => change)).toEqual([diveDeleteChange('e1', T2)]);
+    expect(outbox[0]?.serverCopy).toMatchObject({ kind: 'dive', event: { id: 'e1' } });
+  });
+
+  it('does nothing for a dive already gone', async () => {
+    const store = createMemoryLocalStore();
+    await deleteDiveLocally(store, 'e1');
+    expect(store.snapshot().outbox).toEqual([]);
+  });
+
+  it('leaves no trace of a dive never sent, nor of the contacts it alone had brought', async () => {
+    const store = createMemoryLocalStore();
+    await saveDiveLocally(store, newDive('e1'), CONTEXT);
+    const other = { ...syncDiveBuddy('b-other'), isNew: true };
+    await saveDiveLocally(store, newDive('e2', { buddies: [NEW_BUDDY, other] }), {
+      ...CONTEXT,
+      participationId: 'p-local-2',
+    });
+
+    await deleteDiveLocally(store, 'e2');
+    expect([...store.snapshot().tables.buddies.keys()]).toEqual(['b-new']);
+    expect([...store.snapshot().tables.sites.keys()]).toEqual(['s-new']);
+
+    await deleteDiveLocally(store, 'e1');
+    const { tables, outbox } = store.snapshot();
+    expect(outbox).toEqual([]);
+    expect([tables.sites.size, tables.buddies.size, tables.events.size]).toEqual([0, 0, 0]);
+  });
+
+  it('keeps a new site the diver has edited since: it has its own entry', async () => {
+    const store = createMemoryLocalStore({
+      tables: { sites: [syncSite('s-new', { updatedAt: NEVER_SERVED })] },
+      outbox: [outboxEntry(1, siteChange('s-new', null))],
+    });
+    await saveDiveLocally(store, newDive(), CONTEXT);
+    await deleteDiveLocally(store, 'e-new');
+    expect(store.snapshot().tables.sites.has('s-new')).toBe(true);
+  });
+
+  it('deletes on the server a creation that may have reached it', async () => {
+    const store = createMemoryLocalStore({
+      tables: {
+        events: [syncEvent('e1', 's1', { updatedAt: NEVER_SERVED })],
+        participations: [syncParticipation('p1', 'e1', { updatedAt: NEVER_SERVED })],
+      },
+      outbox: [outboxEntry(1, diveChange('e1', 's1', null), null, { sent: true })],
+    });
+    await deleteDiveLocally(store, 'e1');
+    expect(store.snapshot().outbox).toMatchObject([{ id: 'e1', deleteAfterCreation: true }]);
+    expect(store.snapshot().tables.events.size).toBe(0);
+  });
+
+  it('drops the refused version kept for the same dive', async () => {
+    const store = createMemoryLocalStore({
+      ...servedDive(),
+      conflictDrafts: [
+        { id: 'e1', change: diveChange('e1', 's1', T1), reason: 'conflict', current: null },
+      ],
+    });
+    await deleteDiveLocally(store, 'e1');
+    expect(store.snapshot().conflictDrafts.size).toBe(0);
+  });
+});

@@ -1,15 +1,24 @@
+import {
+  createMemoryLocalStore,
+  diveDeleteChange,
+  T1,
+  type MemoryLocalStore,
+} from '@e-deep/client/testing';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
-import { Stack } from 'expo-router';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { Stack, type NativeStackNavigationOptions } from 'expo-router';
+import { Alert } from 'react-native';
 
 import { useSession, type Session } from '@/features/auth/session/SessionProvider';
 import { meResponse } from '@/features/auth/testing/sessionFixtures';
 import { useSync, type Sync } from '@/features/sync/SyncProvider';
-import type { LocalDive } from '@/shared/lib/localStore/logbook';
+import type { LocalChanges, LocalDive } from '@/shared/lib/localStore/logbook';
 import { MalformedLocalRowError } from '@/shared/lib/localStore/rows';
+import { ConnectionClosingError } from '@/shared/lib/db/transaction';
 import { queryClient } from '@/shared/lib/query/queryClient';
 
-import { LOCAL_DIVES } from '../../testing/localDives';
+import { DeletedDiveToast, DiveNoticeProvider } from '../../DiveNotice';
+import { FULL_DIVE, LOCAL_DIVES } from '../../testing/localDives';
 import { DiveDetailScreen } from './DiveDetailScreen';
 
 const mockRouter = { replace: jest.fn(), dismissTo: jest.fn() };
@@ -27,6 +36,7 @@ jest.mock('@/features/auth/session/SessionProvider', () => ({ useSession: jest.f
 jest.mock('@/features/sync/SyncProvider', () => ({ useSync: jest.fn() }));
 
 const read = jest.fn<Promise<LocalDive[]>, []>();
+const countChanges = jest.fn<Promise<LocalChanges>, []>();
 const SYNC: Sync = {
   isRunning: false,
   receivedDives: 0,
@@ -34,12 +44,17 @@ const SYNC: Sync = {
   lastPulledAt: null,
   issue: null,
   refresh: jest.fn(),
+  sendLocalWrite: jest.fn(),
 };
+let alert: jest.SpiedFunction<typeof Alert.alert>;
+/** Holds the dive e3, as the server has it. */
+let device: MemoryLocalStore;
 const session: Session = {
   status: 'signed-in',
   me: meResponse(),
   store: { transaction: jest.fn() },
-  logbook: { read },
+  localWrites: { transaction: (work) => device.transaction(work) },
+  logbook: { read, countChanges },
   downloadMark: { read: jest.fn(), write: jest.fn() },
   countUnsynced: () => Promise.resolve(0),
   check: jest.fn(),
@@ -53,17 +68,45 @@ const session: Session = {
 const show = (id: string) =>
   render(
     <QueryClientProvider client={queryClient}>
-      <DiveDetailScreen id={id} />
+      <DiveNoticeProvider>
+        <DiveDetailScreen id={id} />
+        <DeletedDiveToast />
+      </DiveNoticeProvider>
     </QueryClientProvider>,
   );
-const title = () => jest.mocked(Stack.Screen).mock.lastCall?.[0];
+const headerOptions = (): NativeStackNavigationOptions => {
+  const { options = {} } = jest.mocked(Stack.Screen).mock.lastCall?.[0] ?? {};
+  // Never a function here: the screen gives them as they are.
+  return typeof options === 'function' ? {} : options;
+};
+const title = () => headerOptions().title;
+/** The items of the menu that iOS draws. */
+function menuItems() {
+  const [menu] = headerOptions().unstable_headerRightItems?.({}) ?? [];
+  return menu?.type === 'menu' ? menu.menu.items : [];
+}
+/** Chooses « Supprimer » in the menu, then `button` in the system alert. */
+async function chooseDelete(button: string): Promise<void> {
+  const [item] = menuItems();
+  if (item?.type === 'action') item.onPress();
+  const pressed = alert.mock.lastCall?.[2]?.find(({ text }) => text === button);
+  await act(async () => {
+    pressed?.onPress?.();
+    await Promise.resolve();
+  });
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
+  device = createMemoryLocalStore({
+    tables: { events: [FULL_DIVE.event], participations: [FULL_DIVE.participation] },
+  });
   queryClient.clear();
   jest.mocked(useSession).mockReturnValue(session);
   jest.mocked(useSync).mockReturnValue(SYNC);
   read.mockResolvedValue(LOCAL_DIVES);
+  alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  countChanges.mockResolvedValue({ waiting: 0, blocked: 0 });
 });
 
 it('says every field of the dive, a value with its unit (screen 20)', async () => {
@@ -121,6 +164,7 @@ it('offers no action that does not work yet', async () => {
   expect(
     screen.getAllByRole('button').map(({ props }) => String(props.accessibilityLabel)),
   ).toEqual(['Plongée précédente, 2, La Bibliothèque', 'Plongée suivante, aucune']);
+  expect(menuItems().map(({ label }) => label)).toEqual(['Supprimer']);
 });
 
 it('leafs through the log in place, so that « back » leads to the log', async () => {
@@ -143,13 +187,13 @@ it('puts the site in the bar once the page scrolls past its name', async () => {
   await fireEvent(name, 'layout', {
     nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 150 } },
   });
-  expect(title()).toEqual({ options: { title: '' } });
+  expect(title()).toBe('');
 
   await fireEvent.scroll(page, { nativeEvent: { contentOffset: { x: 0, y: 400 } } });
-  expect(title()).toEqual({ options: { title: 'Pointe de la Revellata' } });
+  expect(title()).toBe('Pointe de la Revellata');
 
   await fireEvent.scroll(page, { nativeEvent: { contentOffset: { x: 0, y: 0 } } });
-  expect(title()).toEqual({ options: { title: '' } });
+  expect(title()).toBe('');
 });
 
 it('says that a dive is not in the log, and leads back to it (screen 22)', async () => {
@@ -178,4 +222,80 @@ it('offers to read again a log that cannot be read', async () => {
   await user.press(await screen.findByRole('button', { name: 'Réessayer' }));
 
   expect(await screen.findByRole('header', { name: 'Déroulé' })).toBeOnTheScreen();
+});
+
+it.each([
+  ['waiting', 'En attente de synchronisation'],
+  ['to-fix', 'À corriger'],
+  ['refused', 'Refusée'],
+  ['changed-elsewhere', 'Modifiée ailleurs'],
+] as const)(
+  'says what the server does not have of the dive (screen 23, %s)',
+  async (unsent, name) => {
+    read.mockResolvedValue([{ ...FULL_DIVE, unsent }]);
+    await show('e3');
+
+    expect(await screen.findByText(name)).toBeOnTheScreen();
+  },
+);
+
+describe('deleting a dive (screen 39)', () => {
+  it('asks first, and changes nothing when cancelled', async () => {
+    await show('e3');
+    await screen.findByRole('header', { name: 'Déroulé' });
+    await chooseDelete('Annuler');
+
+    expect(alert).toHaveBeenCalledWith(
+      'Supprimer la plongée n° 3 ?',
+      'Seule ta participation est supprimée, pas celle des autres membres de la palanquée.',
+      expect.anything(),
+      { cancelable: true },
+    );
+    expect(device.snapshot().tables.events.has('e3')).toBe(true);
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+  });
+
+  it('deletes on the device, goes back to the log, says so and sends it', async () => {
+    await show('e3');
+    await screen.findByRole('header', { name: 'Déroulé' });
+    // The log is read again, without the dive, while its screen leaves.
+    read.mockResolvedValue(LOCAL_DIVES.filter(({ event }) => event.id !== 'e3'));
+    jest.mocked(SYNC.sendLocalWrite).mockImplementation(() => {
+      void queryClient.invalidateQueries();
+    });
+    await chooseDelete('Supprimer');
+
+    expect(await screen.findByText('Plongée n° 3 supprimée')).toBeOnTheScreen();
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/dives');
+    expect(SYNC.sendLocalWrite).toHaveBeenCalledTimes(1);
+    const { tables, outbox } = device.snapshot();
+    expect(tables.events.has('e3')).toBe(false);
+    expect(outbox.map(({ change }) => change)).toEqual([diveDeleteChange('e3', T1)]);
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('Plongée introuvable')).not.toBeOnTheScreen();
+  });
+
+  it('says that it failed, the dive still there', async () => {
+    jest.spyOn(device, 'transaction').mockRejectedValue(new Error('disk full'));
+    await show('e3');
+    await screen.findByRole('header', { name: 'Déroulé' });
+    await chooseDelete('Supprimer');
+
+    expect(alert).toHaveBeenLastCalledWith(
+      'La suppression n’a pas abouti',
+      'La plongée est toujours là. Réessaie.',
+    );
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    expect(SYNC.sendLocalWrite).not.toHaveBeenCalled();
+    expect(screen.getByRole('header', { name: 'Déroulé' })).toBeOnTheScreen();
+  });
+
+  it('says nothing once the session has ended: its screens are leaving', async () => {
+    jest.spyOn(device, 'transaction').mockRejectedValue(new ConnectionClosingError());
+    await show('e3');
+    await screen.findByRole('header', { name: 'Déroulé' });
+    await chooseDelete('Supprimer');
+
+    expect(alert).toHaveBeenCalledTimes(1);
+  });
 });

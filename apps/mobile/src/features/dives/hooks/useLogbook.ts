@@ -5,6 +5,14 @@ import { LOCAL_DATA } from '@/shared/lib/query/queryClient';
 
 import { toLoggedDive, toSelfMember } from '../toLoggedDive';
 
+/** The local changes still to send; read again like the log. */
+export function useLocalChanges({ me, logbook }: Pick<SignedInSession, 'me' | 'logbook'>) {
+  return useQuery({
+    queryKey: [LOCAL_DATA, 'changes', me.diver.id],
+    queryFn: () => logbook.countChanges(),
+  });
+}
+
 /** Every dive of the local base, the latest first; read again after each sync cycle. */
 export function useLogbook({ me, logbook }: Pick<SignedInSession, 'me' | 'logbook'>) {
   return useQuery({

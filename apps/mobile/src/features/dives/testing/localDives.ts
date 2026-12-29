@@ -62,6 +62,7 @@ export const FULL_DIVE: LocalDive = {
   site: revellata,
   buddies: [lucas, ines],
   diverLevel: n2,
+  unsent: null,
 };
 
 const NOTHING_ENTERED = {
@@ -106,6 +107,7 @@ export const BARE_DIVE: LocalDive = {
   site: syncSite('s2', { name: 'La Bibliothèque', locality: null, region: null }),
   buddies: [],
   diverLevel: null,
+  unsent: null,
 };
 
 export const LOCAL_DIVES: LocalDive[] = [

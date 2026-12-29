@@ -531,7 +531,6 @@ describe('restoreSession', () => {
   });
 
   it.each([
-    ['the database is not encrypted', new DatabaseNotEncryptedError()],
     ['the key does not read the database', new DatabaseKeyMismatchError()],
     ['the stored key is malformed', new MalformedSecureValueError('databaseKey')],
   ])('revokes the token and purges when %s', async (_case, error) => {
@@ -542,6 +541,18 @@ describe('restoreSession', () => {
     await expect(restoreSession(jest.fn())).resolves.toEqual({ status: 'signed-out', lock: null });
     expect(fetchedUrls()).toEqual([`${API_BASE_URL}/mobile/auth/logout`]);
     expect(purgeLocalData).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the session and its data in an app built without SQLCipher', async () => {
+    jest.mocked(readToken).mockResolvedValue(TOKEN);
+    jest.mocked(openDiverDatabase).mockRejectedValue(new DatabaseNotEncryptedError());
+
+    await expect(restoreSession(jest.fn())).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'storage',
+    });
+    expect(fetchedUrls()).toEqual([]);
+    expect(purgeLocalData).not.toHaveBeenCalled();
   });
 
   it('revokes the token and purges when the stored diver id is malformed', async () => {
