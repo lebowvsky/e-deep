@@ -6,6 +6,7 @@ import {
   type DiveLogInsights,
 } from '@e-deep/client/dives';
 import { ENTRY_TYPE_LABELS } from '@e-deep/client/model';
+import type { ComponentRef, Ref } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { Icon } from '@/shared/ui/Icon';
@@ -33,6 +34,8 @@ import { DiveTeamCard } from './DiveTeamCard';
 import { UnsentBanner } from './UnsentBanner';
 
 interface DiveDetailProps {
+  /** Where the screen readers go when what they were on leaves. */
+  titleRef: Ref<ComponentRef<typeof View>>;
   dive: LogbookDive;
   /** What the rest of the log says of the dive. */
   insights: DiveLogInsights;
@@ -51,6 +54,7 @@ interface DiveDetailProps {
 
 /** Every field of a dive (screens 20 and 21), and what is left to send of it (screen 23). */
 export function DiveDetail({
+  titleRef,
   dive,
   insights,
   onOpen,
@@ -67,7 +71,7 @@ export function DiveDetail({
       : undefined;
   return (
     <>
-      <Head dive={dive} onOpenSite={onOpenSite} onLayout={onHeadLayout} />
+      <Head titleRef={titleRef} dive={dive} onOpenSite={onOpenSite} onLayout={onHeadLayout} />
       <UnsentBanner dive={dive} onFix={() => onEdit()} onAbandon={onAbandon} onChoose={onChoose} />
       <DiveMeasures dive={dive} isRecord={insights.isPersonalBest} />
       <DiveRunCard dive={dive} completion={completionOf('run')} />
@@ -96,10 +100,12 @@ export function DiveDetail({
 }
 
 function Head({
+  titleRef,
   dive,
   onOpenSite,
   onLayout,
 }: {
+  titleRef: Ref<ComponentRef<typeof View>>;
   dive: LogbookDive;
   onOpenSite: () => void;
   onLayout: (event: LayoutChangeEvent) => void;
@@ -118,6 +124,7 @@ function Head({
       </Text>
       {dive.isSiteKnown ? (
         <Pressable
+          ref={titleRef}
           accessibilityRole="header"
           accessibilityLabel={spokenTitle}
           accessibilityHint="Ouvre la fiche du site"
@@ -128,7 +135,12 @@ function Head({
           <Icon name="open" size={theme.iconSize.xl} color={theme.color.textLow} />
         </Pressable>
       ) : (
-        <Text style={styles.title} accessibilityRole="header" accessibilityLabel={spokenTitle}>
+        <Text
+          ref={titleRef}
+          style={styles.title}
+          accessibilityRole="header"
+          accessibilityLabel={spokenTitle}
+        >
           {site.name}
         </Text>
       )}

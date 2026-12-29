@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '@/shared/ui/Icon';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
+import { foldState } from '../../foldState';
 import { SECTION_NAMES, sectionNumber, spokenSection, type SectionState } from '../formText';
 
 const STATE_ICONS: Record<SectionState, { name: IconName; color: string }> = {
@@ -55,7 +56,7 @@ export function FormSection({
         accessibilityLabel={[spokenSection(section, state), aside]
           .filter((part) => part !== undefined)
           .join(', ')}
-        accessibilityState={{ expanded: isOpen }}
+        {...foldState(isOpen, isOpen ? 'développée' : 'réduite')}
         android_ripple={RIPPLE}
         onPress={onToggle}
         style={styles.head}

@@ -12,7 +12,7 @@ export function MapAttribution() {
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={ATTRIBUTION}
-      hitSlop={theme.space[3]}
+      hitSlop={theme.space[4]}
       onPress={() => openWebPage(COPYRIGHT_URL, 'La licence est sur openstreetmap.org/copyright.')}
       style={styles.pill}
     >

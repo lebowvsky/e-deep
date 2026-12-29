@@ -648,6 +648,21 @@ Règles communes à toutes les phases :
 - **Tests** : tests RNTL complétés par les correctifs ; pas de test natif automatisé (§8, point 9).
 - **Revue** : §6.1 ; rapport d'accessibilité joint à la PR.
 - **RGPD** : vérification finale qu'aucun `console.*` ne subsiste (règle ESLint).
+- **Découpage** (validé 2026-12-29) : lot 1, audit et corrections d'accessibilité ; lot 2, finitions et performance
+  (alertes Android claires sur l'API 35, symbole éteint au démarrage, mesures à 1 000 plongées sur un build de release,
+  correctifs Expo 58, donc nouveau build natif) ; lot 3, téléphones réels et clôture. Icônes teintées : M7.
+- **Lot 1, choix** : audit du code, texte à 200 % sur émulateur et simulateur, TalkBack sur émulateur ; rapport dans la PR.
+  Trois P1 corrigés, dont un trouvé avec TalkBack : un champ rempli ne disait ni son nom ni son erreur. Reportés :
+  segment choisi reconnaissable par son seul fond (1,69:1, visuel à valider), app bloquée en portrait (WCAG 1.3.4), français non
+  déclaré dans `app.config.ts` (langue de la voix d'iOS à vérifier).
+- **Lot 3, à vérifier sur téléphone** :
+  - VoiceOver : voix française ; « case cochée », « développée », « en cours » ; fermeture d'une sheet en grattant à
+    deux doigts ; focus à l'ouverture et à la fermeture des sheets, après la connexion et l'accord ; loupe des boutons icône ;
+  - TalkBack : connexion et mot de passe, boutons de la carte, alertes, menus « … », choix d'un niveau ;
+  - les deux : erreur dite une seule fois, annonces non coupées après un retrait (plongeur, espèce, filtre, avis) ; lien
+    d'une erreur vers un choix segmenté ; températures négatives ; « Réduire les animations » ; 200 % sur un petit écran
+    (accord, conflit, barre d'enregistrement) ;
+  - hors accessibilité : aperçu dans le sélecteur d'apps, fluidité sur un Android d'entrée de gamme.
 
 ### M7 : préparation des stores
 

@@ -338,7 +338,7 @@ describe('a consent asked for again (screen 71)', () => {
     device = installFakeDevice({ token: TOKEN, diverId: DIVER_ID }, toStoredProfile(stored));
     return renderRouter(APP_ROOT, { initialUrl });
   };
-  const findBox = () => screen.findByRole('checkbox', { name: /données de santé/ });
+  const findBox = () => screen.findByRole('button', { name: /données de santé/ });
 
   it.each(['/', '/dives/new', '/dives/any/edit', '/settings'])(
     'keeps the log out of reach without a network (%s)',
@@ -492,7 +492,7 @@ describe('a consent asked for again (screen 71)', () => {
 
     expect(await screen.findByRole('header', { name: POLICY_CHANGED })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Ouvrir edeep-diving.com' })).toBeOnTheScreen();
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /données de santé/ })).toBeNull();
   });
 });
 
@@ -582,7 +582,7 @@ describe('launch with a stored profile', () => {
       await user.press(await screen.findByRole('button', { name: /^Plongée 1,/ }));
       await user.press(await screen.findByRole('header', { name: /^Plongée 1,/ }));
     } else {
-      await user.press(await screen.findByRole('radio', { name: 'Liste' }));
+      await user.press(await screen.findByRole('button', { name: 'Liste' }));
       await user.press(
         await screen.findByRole('button', { name: /^Pointe de la Revellata.*1 plongée$/ }),
       );
@@ -613,7 +613,7 @@ describe('launch with a stored profile', () => {
     });
     await renderRouter(APP_ROOT, { initialUrl: '/sites' });
     // In the log and in the sites, mounted together.
-    await userEvent.setup().press(await screen.findByRole('radio', { name: 'Liste' }));
+    await userEvent.setup().press(await screen.findByRole('button', { name: 'Liste' }));
     await waitFor(() => expect(screen.getAllByText('Pointe de la Revellata')).toHaveLength(2));
     expect(screen.getByLabelText('1 plongée, 42 minutes')).toBeOnTheScreen();
 

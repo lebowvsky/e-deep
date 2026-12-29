@@ -1,6 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, type ComponentRef } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { speakFrom } from '@/shared/lib/speakFrom';
 import { Button } from '@/shared/ui/Button';
 import { textVariant, theme } from '@/theme/theme';
 
@@ -44,27 +46,31 @@ export function SessionUnavailableScreen({
   onSignOut,
 }: SessionUnavailableScreenProps) {
   const signOut = useSignOut(onSignOut);
+  const titleRef = useRef<ComponentRef<typeof Text>>(null);
+  useEffect(() => speakFrom(titleRef.current), [reason]);
 
   return (
     <SafeAreaView style={styles.screen}>
-      <Text style={styles.title} accessibilityRole="header">
-        {TEXT[reason].title}
-      </Text>
-      <Text style={styles.text}>{TEXT[reason].body}</Text>
-      {signOut.failure !== null ? <AlertBanner message={signOut.failure} /> : null}
-      <View style={styles.actions}>
-        <Button label="Réessayer" onPress={onRetry} disabled={signOut.isSigningOut} />
-        {reason !== 'sign-out' ? (
-          <Button
-            label="Se déconnecter"
-            variant="secondary"
-            onPress={signOut.signOut}
-            busy={signOut.isSigningOut}
-            accessibilityHint={LOSS}
-          />
-        ) : null}
-      </View>
-      {reason !== 'sign-out' ? <Text style={styles.note}>{LOSS}</Text> : null}
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text ref={titleRef} style={styles.title} accessibilityRole="header">
+          {TEXT[reason].title}
+        </Text>
+        <Text style={styles.text}>{TEXT[reason].body}</Text>
+        {signOut.failure !== null ? <AlertBanner message={signOut.failure} /> : null}
+        <View style={styles.actions}>
+          <Button label="Réessayer" onPress={onRetry} disabled={signOut.isSigningOut} />
+          {reason !== 'sign-out' ? (
+            <Button
+              label="Se déconnecter"
+              variant="secondary"
+              onPress={signOut.signOut}
+              busy={signOut.isSigningOut}
+              accessibilityHint={LOSS}
+            />
+          ) : null}
+        </View>
+        {reason !== 'sign-out' ? <Text style={styles.note}>{LOSS}</Text> : null}
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -72,10 +78,13 @@ export function SessionUnavailableScreen({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    backgroundColor: theme.color.abyss,
+  },
+  content: {
+    flexGrow: 1,
     justifyContent: 'center',
     gap: theme.space[4],
     paddingHorizontal: theme.space[6],
-    backgroundColor: theme.color.abyss,
   },
   title: {
     ...textVariant('h1'),

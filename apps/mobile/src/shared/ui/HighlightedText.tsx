@@ -59,6 +59,8 @@ export function splitMatches(text: string, query: string): TextPart[] {
 
 const styles = StyleSheet.create({
   match: {
+    // The colour of the text around, when faint, is not readable on this background.
+    color: theme.color.textHigh,
     backgroundColor: theme.color.surface3,
     textDecorationLine: 'underline',
   },

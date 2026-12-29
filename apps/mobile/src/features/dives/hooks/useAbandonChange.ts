@@ -8,10 +8,11 @@ import { ConnectionClosingError } from '@/shared/lib/db/transaction';
 import { editDraftKey } from '@/shared/lib/localStore/formDrafts';
 
 /** « Abandonner cette modification » (screen 23): asks, then puts the server's version back. */
-export function useAbandonChange({
-  localWrites,
-  drafts,
-}: Pick<SignedInSession, 'localWrites' | 'drafts'>) {
+export function useAbandonChange(
+  { localWrites, drafts }: Pick<SignedInSession, 'localWrites' | 'drafts'>,
+  /** Its button is gone: moves the focus of the screen readers, before anything is said. */
+  onAbandoned: () => void,
+) {
   const { sendLocalWrite } = useSync();
   // Set synchronously: two presses within one render abandon once.
   const isAbandoning = useRef(false);
@@ -25,13 +26,18 @@ export function useAbandonChange({
       await drafts.clear(editDraftKey(id)).catch(() => undefined);
       // Reads the log again, then syncs: the server's version may have to be asked for.
       await sendLocalWrite();
+      onAbandoned();
       if (outcome === 'awaiting-sync') {
         // The refused values are still on screen, and no longer marked.
         Alert.alert(
           'Modification abandonnée',
           'La version du serveur reviendra à la prochaine synchronisation.',
         );
-      } else AccessibilityInfo.announceForAccessibility('Modification abandonnée');
+      } else {
+        AccessibilityInfo.announceForAccessibilityWithOptions('Modification abandonnée', {
+          queue: true,
+        });
+      }
     } catch (error) {
       // The session has ended: its screens are leaving.
       if (error instanceof ConnectionClosingError) return;

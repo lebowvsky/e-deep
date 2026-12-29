@@ -132,6 +132,8 @@ async function answer(button: string): Promise<void> {
   });
 }
 
+const nameOf = (node: object) =>
+  'props' in node ? (node.props as { accessibilityLabel: string }).accessibilityLabel : '';
 const served = jest.spyOn(globalThis, 'fetch');
 
 beforeEach(() => {
@@ -358,7 +360,16 @@ describe('a dive the server refused (screen 23)', () => {
     await answer('Annuler');
     expect(device.snapshot().outbox).toHaveLength(1);
 
+    const said: string[] = [];
+    jest
+      .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation((node) => void said.push(nameOf(node)));
+    jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation((text) => void said.push(text));
     await answer('Abandonner');
+    // The link is gone: from the title, then the outcome.
+    expect(said).toEqual([expect.stringMatching(/^Plongée 3, /), 'Modification abandonnée']);
     const { outbox, tables } = device.snapshot();
     expect(outbox).toEqual([]);
     expect(tables.participations.get('p3')).toEqual(FULL_DIVE.participation);

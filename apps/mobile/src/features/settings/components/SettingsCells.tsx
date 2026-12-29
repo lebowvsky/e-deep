@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { busyState } from '@/shared/lib/busyState';
 import { Icon, type IconName } from '@/shared/ui/Icon';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
@@ -51,7 +52,7 @@ export function ActionCell({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: isOff, busy: isBusy }}
+      {...busyState(isBusy, isOff)}
       disabled={isOff}
       android_ripple={RIPPLE}
       onPress={onPress}

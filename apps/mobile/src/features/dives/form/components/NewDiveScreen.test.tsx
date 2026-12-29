@@ -107,7 +107,6 @@ const session: Session = {
 let alert: jest.SpiedFunction<typeof Alert.alert>;
 let announce: jest.SpiedFunction<typeof AccessibilityInfo.announceForAccessibilityWithOptions>;
 let speakFrom: jest.SpiedFunction<typeof AccessibilityInfo.sendAccessibilityEvent>;
-let announceNow: jest.SpiedFunction<typeof AccessibilityInfo.announceForAccessibility>;
 let user: ReturnType<typeof userEvent.setup>;
 
 beforeEach(() => {
@@ -130,9 +129,7 @@ beforeEach(() => {
   speakFrom = jest
     .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
     .mockImplementation(() => undefined);
-  announceNow = jest
-    .spyOn(AccessibilityInfo, 'announceForAccessibility')
-    .mockImplementation(() => undefined);
+  jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -159,6 +156,9 @@ const openWithDraft = (changes: Parameters<typeof validValues>[0] = {}) => {
   return open();
 };
 const field = (name: string | RegExp) => screen.getByRole('button', { name });
+/** Where the screen readers were sent last. */
+const expectSpokenFrom = (accessibilityLabel: string) =>
+  expect(speakFrom.mock.lastCall?.[0]).toMatchObject({ props: { accessibilityLabel } });
 const input = (name: RegExp) => screen.getByLabelText(name);
 const press = (name: string | RegExp) => user.press(field(name));
 const save = () => press('Enregistrer la plongée');
@@ -262,6 +262,40 @@ describe('the times (screen 35)', () => {
   });
 });
 
+describe('leaving the panel of a time', () => {
+  const isBackOn = (name: string) =>
+    speakFrom.mock.calls.some(
+      ([node]) =>
+        'props' in node &&
+        (node.props as { accessibilityLabel?: string }).accessibilityLabel?.startsWith(name),
+    );
+
+  it('goes back to its button with « OK »', async () => {
+    await open();
+    await press(/^Immersion/);
+    await turnTo(10, 5);
+    await press('OK');
+    expect(isBackOn('Immersion')).toBe(true);
+  });
+
+  it.each([
+    ['a section', () => press(/^Conditions/)],
+    ['another field', () => fireEvent(input(/^Profondeur max/), 'focus')],
+  ])('leaves the focus on %s, and still says what is wrong', async (_case, leave) => {
+    await openWithDraft();
+    await press(/^Sortie/);
+    await turnTo(9, 30);
+    await leave();
+
+    expect(screen.queryByRole('header', { name: 'Heure de sortie' })).not.toBeOnTheScreen();
+    expect(isBackOn('Sortie')).toBe(false);
+    expect(announce).toHaveBeenCalledWith(
+      expect.stringMatching(/^Sortie, 9 heures 30, erreur, la sortie/),
+      { queue: true },
+    );
+  });
+});
+
 describe('the numbers (screen 31)', () => {
   it('moves from one to the next over the keyboard, and hides the bar meanwhile', async () => {
     const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
@@ -317,7 +351,7 @@ describe('the site (screens 32 and 33)', () => {
     await fireEvent.changeText(screen.getByLabelText('Rechercher un site'), 'revel');
     expect(screen.queryByText('La Bibliothèque')).not.toBeOnTheScreen();
     await act(() => jest.advanceTimersByTime(ANNOUNCEMENT_DELAY_MS));
-    expect(announceNow).toHaveBeenCalledWith('1 site trouvé');
+    expect(announce).toHaveBeenCalledWith('1 site trouvé', { queue: true });
     await press(/^Pointe de la Revellata/);
 
     expect(field('Site, obligatoire, Pointe de la Revellata, Calvi, Corse')).toBeOnTheScreen();
@@ -342,6 +376,8 @@ describe('the site (screens 32 and 33)', () => {
       'value',
       'Calvi · Corse',
     );
+    // In the flow of the header: an enlarged title pushes it, never goes under it.
+    expect(field('Créer').parent).not.toHaveStyle({ position: 'absolute' });
     await user.press(screen.getByText('Sec'));
     await press('Créer');
 
@@ -356,6 +392,18 @@ describe('the site (screens 32 and 33)', () => {
     await press('Créer');
 
     expect(input(/^Nom, obligatoire, erreur, donne un nom au site\.$/)).toBeOnTheScreen();
+    expect(announce).toHaveBeenCalledWith('Donne un nom au site.', { queue: true });
+  });
+
+  it('goes back to the title of the list from a creation given up', async () => {
+    await open();
+    await press(/^Site/);
+    speakFrom.mockClear();
+    await press('Créer un site');
+    await press('Retour au choix du site');
+
+    expect(screen.getByRole('header', { name: 'Choisir un site' })).toBeOnTheScreen();
+    expect(speakFrom).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -547,8 +595,6 @@ describe('leaving (screen 38)', () => {
 });
 
 describe('the sections (screen 30)', () => {
-  const isOpen = (name: RegExp) => field(name).props.accessibilityState as unknown;
-
   it('starts folded, and says what each holds', async () => {
     await openWithDraft({ safetyStop: true, safetyStopDurationMin: '3', safetyStopDepthM: '5' });
 
@@ -559,14 +605,22 @@ describe('the sections (screen 30)', () => {
       'Conditions, section 5 sur 6, vide',
       'Notes et observations, section 6 sur 6, vide',
     ]) {
-      expect(field(spoken)).toBeCollapsed();
+      expect(field(spoken)).toHaveAccessibilityValue({ text: 'réduite' });
     }
     expect(screen.getByText('Palier de sécurité 3 min à 5 m')).toBeOnTheScreen();
     await press(/^Déroulé/);
-    expect(field(/^Déroulé/)).toBeExpanded();
-    expect(isOpen(/^Conditions/)).toMatchObject({ expanded: false });
+    expect(field(/^Déroulé/)).toHaveAccessibilityValue({ text: 'développée' });
+    expect(field(/^Conditions/)).toHaveAccessibilityValue({ text: 'réduite' });
     await press(/^Déroulé/);
-    expect(field(/^Déroulé/)).toBeCollapsed();
+    expect(field(/^Déroulé/)).toHaveAccessibilityValue({ text: 'réduite' });
+  });
+
+  it('says on Android which are folded, as a state', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await openWithDraft();
+
+    expect(field(/^Conditions/)).toBeCollapsed();
+    expect(field(/^Conditions/)).not.toHaveAccessibilityValue({ text: 'réduite' });
   });
 
   it('proposes a safety stop and the surface interval, in words', async () => {
@@ -611,8 +665,10 @@ describe('the sections (screen 30)', () => {
     await openWithDraft({ startPressureBar: '200', endPressureBar: '210' });
     await save();
 
-    expect(field('Équipement et gaz, section 4 sur 6, à corriger')).toBeExpanded();
-    expect(field(/^Conditions/)).toBeCollapsed();
+    expect(field('Équipement et gaz, section 4 sur 6, à corriger')).toHaveAccessibilityValue({
+      text: 'développée',
+    });
+    expect(field(/^Conditions/)).toHaveAccessibilityValue({ text: 'réduite' });
     await press(/^Équipement/);
     expect(screen.queryByLabelText(/^Pression fin/)).not.toBeOnTheScreen();
     await press('Pression fin');
@@ -666,6 +722,9 @@ describe('the dive team (screen 34)', () => {
     expect(input(/^Prénom, obligatoire$/)).toHaveProp('value', 'Nadia');
     await press('Ajouter');
     expect(input(/^Nom, obligatoire, erreur, indique son nom\.$/)).toBeOnTheScreen();
+    await fireEvent(input(/^Nom, /), 'focus');
+    await press('Ajouter');
+    expect(announce).toHaveBeenLastCalledWith('Indique son nom.', { queue: true });
     await fireEvent.changeText(input(/^Nom, /), 'Benali');
     await press('Ajouter');
 
@@ -679,19 +738,35 @@ describe('the dive team (screen 34)', () => {
     expect(buddiesSaved()[0]?.id).toMatch(/^[\da-f-]{36}$/);
   });
 
+  it('goes back to the title of the list from a creation given up', async () => {
+    await openWithDraft();
+    await press(/^Palanquée/);
+    await press('Ajouter un plongeur');
+    speakFrom.mockClear();
+    await press('Ajouter un nouveau plongeur');
+    await press('Retour au choix du plongeur');
+
+    expect(screen.getByRole('header', { name: 'Ajouter un plongeur' })).toBeOnTheScreen();
+    expect(speakFrom).toHaveBeenCalledTimes(1);
+  });
+
   it('removes a diver, and says it', async () => {
     await openWithDraft();
     await press(/^Palanquée/);
     await press('Ajouter Lucas Bernard');
+    expect(announce).toHaveBeenLastCalledWith('Plongeur ajouté : Lucas Bernard', { queue: true });
+    expectSpokenFrom('Ajouter un plongeur');
+    speakFrom.mockClear();
     await press('Retirer Lucas Bernard');
 
-    expect(announceNow).toHaveBeenLastCalledWith('Plongeur retiré : Lucas Bernard');
+    expect(announce).toHaveBeenLastCalledWith('Plongeur retiré : Lucas Bernard', { queue: true });
+    expectSpokenFrom('Ajouter un plongeur');
     expect(field('Ajouter Lucas Bernard')).toBeOnTheScreen();
   });
 });
 
 describe('the gas and the pressures', () => {
-  const gas = (name: string) => screen.getByRole('radio', { name: `Gaz, ${name}` });
+  const gas = (name: string) => screen.getByRole('button', { name: `Gaz, ${name}` });
 
   it('asks for the share of another mix, and keeps its field while « 32 » is typed', async () => {
     await openWithDraft();
@@ -735,7 +810,7 @@ describe('the gas and the pressures', () => {
   it('takes a choice back on a second press', async () => {
     await openWithDraft();
     await press(/^Équipement/);
-    const steel = () => screen.getByRole('radio', { name: 'Matériau, Acier' });
+    const steel = () => screen.getByRole('button', { name: 'Matériau, Acier' });
     await user.press(steel());
     expect(steel()).toBeSelected();
     await user.press(steel());
@@ -824,7 +899,9 @@ describe('the notes and the species', () => {
     }
     expect(input(/^Ajouter une espèce/)).toHaveProp('value', '');
     await press('Mérou brun, retirer');
-    expect(announceNow).toHaveBeenLastCalledWith('Espèce retirée : Mérou brun');
+    expect(announce).toHaveBeenLastCalledWith('Espèce retirée : Mérou brun', { queue: true });
+    // Its input, without the keyboard.
+    expectSpokenFrom('Ajouter une espèce');
     await save();
 
     expect(species()).toEqual(['Murène']);

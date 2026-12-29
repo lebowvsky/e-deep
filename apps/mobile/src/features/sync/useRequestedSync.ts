@@ -30,7 +30,11 @@ export function useRequestedSync(
       }
     } else if (isRequested) {
       countChanges().then(
-        (changes) => AccessibilityInfo.announceForAccessibility(spokenChanges(changes)),
+        // « Réessayer » goes at the same time: after where the focus lands.
+        (changes) =>
+          AccessibilityInfo.announceForAccessibilityWithOptions(spokenChanges(changes), {
+            queue: true,
+          }),
         // Unreadable: the screen says so by itself.
         () => undefined,
       );

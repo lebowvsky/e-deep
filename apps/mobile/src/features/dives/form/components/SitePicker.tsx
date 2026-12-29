@@ -17,6 +17,7 @@ import { useCountAnnouncement } from '../../hooks/useCountAnnouncement';
 import type { SiteChoices } from '../siteChoices';
 import { InputField } from '@/shared/ui/Field';
 import {
+  announceError,
   KEYBOARD_DELAY_MS,
   PickerIcon,
   PickerRow,
@@ -39,7 +40,11 @@ export function SitePicker({ choices, onChoose, onClose }: SitePickerProps) {
   const [query, setQuery] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const search = useRef<ComponentRef<typeof TextInput>>(null);
-  const back = () => setIsCreating(false);
+  const [isBack, setIsBack] = useState(false);
+  const back = () => {
+    setIsCreating(false);
+    setIsBack(true);
+  };
   return (
     // Android: back leaves the creation first, not the sheet.
     <Sheet
@@ -56,6 +61,7 @@ export function SitePicker({ choices, onChoose, onClose }: SitePickerProps) {
       ) : (
         <SiteSearch
           inputRef={search}
+          isBack={isBack}
           sites={choices.sites}
           query={query}
           onQuery={setQuery}
@@ -73,6 +79,8 @@ const foundSites = (count: number) =>
 
 interface SiteSearchProps {
   inputRef: Ref<ComponentRef<typeof TextInput>>;
+  /** From the creation, given up. */
+  isBack: boolean;
   sites: readonly DiveFormSiteOption[];
   query: string;
   onQuery: (query: string) => void;
@@ -83,6 +91,7 @@ interface SiteSearchProps {
 
 function SiteSearch({
   inputRef,
+  isBack,
   sites,
   query,
   onQuery,
@@ -97,7 +106,7 @@ function SiteSearch({
   const isKnown = found.some((site) => isSameText(site.name, name));
   return (
     <>
-      <SheetHeader title="Choisir un site">
+      <SheetHeader title="Choisir un site" isReplacing={isBack}>
         <SheetCloseButton onPress={onClose} />
       </SheetHeader>
       <PickerSearch
@@ -192,6 +201,7 @@ function NewSite({ initialName, lastPlace, onBack, onCreate }: NewSiteProps) {
     if (name.trim() === '') {
       setError(NAME_REQUIRED);
       nameInput.current?.focus();
+      announceError(NAME_REQUIRED);
       return;
     }
     onCreate({
@@ -220,7 +230,9 @@ function NewSite({ initialName, lastPlace, onBack, onCreate }: NewSiteProps) {
             onPress={onBack}
           />
         }
-      />
+      >
+        <SheetAction label="Créer" onPress={create} />
+      </SheetHeader>
       <ScrollView
         style={styles.fill}
         contentContainerStyle={styles.form}
@@ -280,7 +292,6 @@ function NewSite({ initialName, lastPlace, onBack, onCreate }: NewSiteProps) {
           <Text style={styles.positionText}>Position à préciser sur le web</Text>
         </View>
       </ScrollView>
-      <SheetAction label="Créer" onPress={create} />
     </>
   );
 }

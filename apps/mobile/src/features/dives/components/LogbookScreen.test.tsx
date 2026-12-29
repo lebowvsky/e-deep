@@ -11,7 +11,7 @@ import {
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, userEvent, within } from '@testing-library/react-native';
 import { Stack, useIsFocused } from 'expo-router';
-import { AccessibilityInfo, Alert, BackHandler } from 'react-native';
+import { AccessibilityInfo, Alert, BackHandler, Platform, StyleSheet } from 'react-native';
 
 import { useSession, type Session } from '@/features/auth/session/SessionProvider';
 import { DIVER_ID, meResponse } from '@/features/auth/testing/sessionFixtures';
@@ -31,6 +31,7 @@ import { queryClient } from '@/shared/lib/query/queryClient';
 import { ANNOUNCEMENT_DELAY_MS } from '../hooks/useCountAnnouncement';
 import { DiveNoticeProvider } from '../DiveNotice';
 import { LogbookScreen } from './LogbookScreen';
+import { NewDiveFab } from './NewDiveFab';
 
 // No native side gives the insets of the sheet, which waits for them.
 jest.mock('react-native-safe-area-context', () => {
@@ -88,7 +89,7 @@ const session: Session = {
     readMergedSites,
     readConflict,
   },
-  drafts: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
+  drafts: { load: jest.fn(), save: jest.fn(), clear: () => Promise.resolve() },
   downloadMark: { read: jest.fn(), write: jest.fn() },
   countUnsynced: () => Promise.resolve(0),
   check: jest.fn(),
@@ -164,6 +165,19 @@ const page = () => (
     </DiveNoticeProvider>
   </QueryClientProvider>
 );
+/** Where the screen readers are sent, by name. */
+function followFocus(): (string | undefined)[] {
+  const names: (string | undefined)[] = [];
+  jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation((node) => {
+    if (!('props' in node)) return;
+    const { accessibilityLabel, children } = node.props as {
+      accessibilityLabel?: string;
+      children?: unknown;
+    };
+    names.push(accessibilityLabel ?? (typeof children === 'string' ? children : undefined));
+  });
+  return names;
+}
 function withSync(change: Partial<Sync>): void {
   jest.mocked(useSync).mockReturnValue({ ...UP_TO_DATE, ...change });
 }
@@ -239,6 +253,22 @@ describe('the log (screen 10)', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps « Réessayer » in place while the sync runs, for the screen readers on it', async () => {
+    withSync({ issue: 'unreachable' });
+    const { rerender } = await render(page());
+    await screen.findByText('La Bibliothèque');
+    const retry = () => screen.queryByRole('button', { name: 'Réessayer la synchronisation' });
+    await userEvent.setup().press(screen.getByRole('button', { name: /Réessayer la sync/ }));
+
+    withSync({ isRunning: true });
+    await rerender(page());
+    expect(retry()).toBeDisabled();
+
+    withSync({});
+    await rerender(page());
+    expect(retry()).toBeNull();
+  });
+
   it('says how a requested sync goes, and only that one', async () => {
     let finish: () => void = () => undefined;
     refresh.mockReturnValue(new Promise((resolve) => (finish = resolve)));
@@ -258,7 +288,8 @@ describe('the log (screen 10)', () => {
     await sync({ isRunning: false });
     await act(() => finish());
 
-    expect(announce.mock.calls).toEqual([['Synchronisation en cours'], ['À jour']]);
+    expect(announce.mock.calls).toEqual([['Synchronisation en cours']]);
+    expect(announceQueued).toHaveBeenLastCalledWith('À jour', { queue: true });
   });
 
   it('says what a requested sync has left to send', async () => {
@@ -274,7 +305,7 @@ describe('the log (screen 10)', () => {
     await rerender(page());
     await act(() => finish());
 
-    expect(announce).toHaveBeenLastCalledWith('1 modification bloquée');
+    expect(announceQueued).toHaveBeenLastCalledWith('1 modification bloquée', { queue: true });
   });
 
   it('marks the dives the server does not have as they are', async () => {
@@ -387,11 +418,11 @@ describe('the search (screen 11)', () => {
     jest.useFakeTimers();
     await render(page());
     await searchFor('pointe');
-    announce.mockClear();
+    announceQueued.mockClear();
 
     await act(() => jest.advanceTimersByTime(ANNOUNCEMENT_DELAY_MS));
 
-    expect(announce.mock.calls).toEqual([['1 plongée trouvée']]);
+    expect(announceQueued.mock.calls).toEqual([['1 plongée trouvée', { queue: true }]]);
     jest.useRealTimers();
   });
 
@@ -400,7 +431,9 @@ describe('the search (screen 11)', () => {
     const user = await searchFor('zzz');
     expect(screen.getByRole('header', { name: 'Aucune plongée trouvée' })).toBeOnTheScreen();
 
+    const focused = followFocus();
     await user.press(screen.getByRole('button', { name: 'Retirer la recherche · 3 plongées' }));
+    expect(focused).toEqual(['3 plongées, 2 heures 21 minutes']);
 
     expect(screen.getByText('La Bibliothèque')).toBeOnTheScreen();
   });
@@ -426,7 +459,15 @@ describe('the filters (screens 12 and 13)', () => {
     expect(screen.queryByLabelText(/^Plongée 1,/)).not.toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Filtres, 1 actif' })).toBeOnTheScreen();
 
+    const focused = followFocus();
+    announceQueued.mockClear();
     await user.press(screen.getByRole('button', { name: 'Retirer le filtre Région : Corse' }));
+    expect(focused).toEqual(['3 plongées, 2 heures 21 minutes']);
+    // The count has the focus: not said twice.
+    await act(
+      () => new Promise<void>((resolve) => setTimeout(resolve, ANNOUNCEMENT_DELAY_MS + 100)),
+    );
+    expect(announceQueued).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/^Plongée 1,/)).toBeOnTheScreen();
   });
 
@@ -461,7 +502,9 @@ describe('the filters (screens 12 and 13)', () => {
     expect(
       screen.getByText('Sans le filtre « Gaz : Nitrox », tu en retrouves 2.'),
     ).toBeOnTheScreen();
+    const focused = followFocus();
     await user.press(screen.getByRole('button', { name: 'Tout réinitialiser' }));
+    expect(focused).toEqual(['3 plongées, 2 heures 21 minutes']);
 
     expect(screen.getByLabelText('3 plongées, 2 heures 21 minutes')).toBeOnTheScreen();
   });
@@ -587,6 +630,17 @@ describe('a new dive', () => {
     expect(mockRouter.navigate).toHaveBeenCalledWith('/dives/new');
   });
 
+  it('is opened on Android from a button that TalkBack reads before the list', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const { root } = await render(<NewDiveFab onPress={jest.fn()} />);
+
+    // Android sorts what overlaps by its left edge, then by its top: just above the list.
+    expect(root).toHaveStyle({ left: 0, top: -StyleSheet.hairlineWidth, bottom: 0 });
+    expect(root).toHaveProp('pointerEvents', 'box-none');
+    expect(screen.getByRole('button', { name: 'Nouvelle plongée' })).toBeOnTheScreen();
+    jest.restoreAllMocks();
+  });
+
   it('is opened from an empty log, which has no other button (screen 14)', async () => {
     read.mockResolvedValue([]);
     await render(page());
@@ -663,6 +717,16 @@ describe('the details of the sync (screen 61)', () => {
     expect(alert.mock.lastCall?.[0]).toBe('Abandonner cette modification ?');
     expect(screen.getByLabelText('Bloquées, 1')).toBeOnTheScreen();
     expect(mockRouter.navigate).not.toHaveBeenCalled();
+
+    const focused = followFocus();
+    announceQueued.mockImplementation((text) => void focused.push(text));
+    await act(async () => {
+      alert.mock.lastCall?.[2]?.find(({ text }) => text === 'Abandonner')?.onPress?.();
+      await new Promise(setImmediate);
+    });
+    // The link goes with the change: from the title of the sheet.
+    expect(focused).toEqual(['Synchronisation', 'Modification abandonnée']);
+    announceQueued.mockImplementation(() => undefined);
   });
 
   it('opens the dive when the sheet has nothing better to offer', async () => {
@@ -706,7 +770,11 @@ describe('the details of the sync (screen 61)', () => {
 
     withSync({ isRunning: true });
     await rerender(page());
-    expect(screen.getByRole('button', { name: 'Synchroniser maintenant' })).toBeBusy();
+    expect(
+      screen.getByRole('button', { name: 'Synchroniser maintenant' }),
+    ).toHaveAccessibilityValue({
+      text: 'en cours',
+    });
   });
 
   it('says why it cannot sync, and offers it only when it may work', async () => {
@@ -770,7 +838,7 @@ describe('a change lost with its dive (screen 63)', () => {
     jest.mocked(useIsFocused).mockReturnValue(true);
     await rerender(page());
     // Gone during a search, then back.
-    await userEvent.setup().press(screen.getByRole('search'));
+    await userEvent.setup().press(screen.getByRole('button', { name: /^Rechercher : / }));
     expect(screen.queryByText('Plongée supprimée ailleurs')).toBeNull();
     await userEvent.setup().press(screen.getByRole('button', { name: 'Fermer la recherche' }));
     const said = announceQueued.mock.calls.filter(([text]) =>
@@ -783,6 +851,28 @@ describe('a change lost with its dive (screen 63)', () => {
     await userEvent.setup().press(screen.getByRole('button', { name: 'J’ai compris' }));
     expect(device.snapshot().conflictDrafts.size).toBe(0);
     expect(UP_TO_DATE.sendLocalWrite).toHaveBeenCalledTimes(1);
+  });
+
+  it('leads from a notice read to the one left, then to the log', async () => {
+    const other: LostChange = { ...LOST, id: 'other', siteName: 'Les Moines' };
+    readLostChanges.mockResolvedValue([LOST, other]);
+    const { rerender } = await render(page());
+    await screen.findByText(/^Les Moines/);
+    const events = jest
+      .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation(() => undefined);
+    events.mockClear();
+    const [first] = screen.getAllByRole('button', { name: 'J’ai compris' });
+    if (first !== undefined) await userEvent.setup().press(first);
+    expect(events).toHaveBeenCalledTimes(1);
+    expect(events.mock.lastCall?.[0]).toMatchObject({ props: { accessible: true } });
+
+    readLostChanges.mockResolvedValue([other]);
+    await act(() => queryClient.invalidateQueries());
+    await rerender(page());
+    const focused = followFocus();
+    await userEvent.setup().press(await screen.findByRole('button', { name: 'J’ai compris' }));
+    expect(focused).toEqual(['3 plongées, 2 heures 21 minutes']);
   });
 
   it('stays when it could not be removed', async () => {

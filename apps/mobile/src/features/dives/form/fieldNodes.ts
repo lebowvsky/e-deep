@@ -1,5 +1,5 @@
 import type { ComponentRef } from 'react';
-import type { ScrollView, TextInput, View } from 'react-native';
+import { AccessibilityInfo, type ScrollView, type TextInput, type View } from 'react-native';
 
 import { speakFrom } from '@/shared/lib/speakFrom';
 import { theme } from '@/theme/theme';
@@ -16,6 +16,15 @@ export function createFieldNodes<Field extends string>() {
   const inputs = new Map<Field, InputNode | null>();
   let top = 0;
   let height = 0;
+
+  const scrollTo = (y: number) =>
+    void AccessibilityInfo.isReduceMotionEnabled().then((isReduced) =>
+      scroller?.scrollTo({ y: Math.max(0, y), animated: !isReduced }),
+    );
+  /** For the screen readers only: no keyboard opens. */
+  const pointAt = (field: Field) =>
+    // A segmented choice has no node of its own: its frame leads to its first segment.
+    speakFrom(inputs.get(field) ?? buttons.get(field) ?? frames.get(field));
 
   return {
     attachScroller: (node: ComponentRef<typeof ScrollView> | null) => {
@@ -48,13 +57,11 @@ export function createFieldNodes<Field extends string>() {
       const index = shown.indexOf(field);
       return { previous: shown[index - 1] ?? null, next: shown[index + 1] ?? null };
     },
-    scrollToTop: () => scroller?.scrollTo({ y: 0, animated: true }),
+    scrollToTop: () => scrollTo(0),
     /** Scrolls `node`, a part of the form, to the top. */
     revealFromTop: (node: ViewNode) => {
       if (content === null) return;
-      node.measureLayout(content, (_x, y) =>
-        scroller?.scrollTo({ y: Math.max(0, y - theme.space[4]), animated: true }),
-      );
+      node.measureLayout(content, (_x, y) => scrollTo(y - theme.space[4]));
     },
     /** Scrolls just enough to show the whole field. */
     reveal: (field: Field) => {
@@ -67,15 +74,15 @@ export function createFieldNodes<Field extends string>() {
         const edge = theme.space[2];
         if (y - edge >= top && bottom + edge <= top + height) return;
         const margin = theme.space[4];
-        const target = y < top ? y - margin : bottom - height + margin;
-        scroller?.scrollTo({ y: Math.max(0, target), animated: true });
+        scrollTo(y < top ? y - margin : bottom - height + margin);
       });
     },
-    /** Opens the keyboard on a typed field; only points at one with a picker. */
+    pointAt,
+    /** Opens the keyboard on a typed field; only points at any other. */
     focus: (field: Field) => {
       const input = inputs.get(field);
       if (input) input.focus();
-      else speakFrom(buttons.get(field));
+      else pointAt(field);
     },
   };
 }

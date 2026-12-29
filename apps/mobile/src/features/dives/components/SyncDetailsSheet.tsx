@@ -1,6 +1,6 @@
 import { formatTimeAgo } from '@e-deep/client/format';
 import { useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -8,6 +8,7 @@ import type { SignedInSession } from '@/features/auth/session/SessionProvider';
 import type { Sync } from '@/features/sync/SyncProvider';
 import { noteOf, spokenTimeAgo } from '@/features/sync/syncStatus';
 import type { UnlistedChange } from '@/shared/lib/localStore/logbook';
+import { speakFrom } from '@/shared/lib/speakFrom';
 import { useNow } from '@/shared/lib/useNow';
 import { Button } from '@/shared/ui/Button';
 import { Icon } from '@/shared/ui/Icon';
@@ -38,7 +39,8 @@ export function SyncDetailsSheet({ session, sync, dives, onSync, onClose }: Sync
   const { data: unlisted, isError } = useUnlistedChanges(session);
   // Told on the log itself: only their failure is said here.
   const { isError: isLostError } = useLostChanges(session);
-  const abandon = useAbandonChange(session);
+  const titleRef = useRef<ComponentRef<typeof Text>>(null);
+  const abandon = useAbandonChange(session, () => speakFrom(titleRef.current));
   const { blocked, waiting } = syncDetailsOf(dives, unlisted ?? NO_CHANGES);
 
   const [choosingId, setChoosingId] = useState<string | null>(null);
@@ -81,7 +83,7 @@ export function SyncDetailsSheet({ session, sync, dives, onSync, onClose }: Sync
   }
   return (
     <Sheet key="sheet" onClose={onClose}>
-      <SheetHeader title="Synchronisation" isReplacing={isBack}>
+      <SheetHeader title="Synchronisation" titleRef={titleRef} isReplacing={isBack}>
         <SheetCloseButton onPress={onClose} />
       </SheetHeader>
       <ScrollView style={styles.body} contentContainerStyle={styles.content}>

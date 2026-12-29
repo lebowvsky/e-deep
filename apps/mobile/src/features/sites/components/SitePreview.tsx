@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 
 import { MeasureTile } from '@/features/dives/components/detail/DiveMeasures';
+import { foldState } from '@/features/dives/foldState';
 import { speakFrom } from '@/shared/lib/speakFrom';
 import { useIsLargeText } from '@/shared/lib/useIsLargeText';
 import { Button } from '@/shared/ui/Button';
@@ -89,16 +90,18 @@ export function SitePreview({
   return (
     <View style={[styles.sheet, isUnfolded && styles.unfolded, inset]} onLayout={onLayout}>
       <View {...swipe.panHandlers}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={isUnfolded ? 'Replier l’aperçu' : 'Déplier l’aperçu'}
-          accessibilityState={{ expanded: isUnfolded }}
-          hitSlop={theme.space[3]}
-          onPress={() => setIsUnfolded(!isUnfolded)}
-          style={styles.handle}
-        >
-          <View style={styles.grabber} />
-        </Pressable>
+        <View style={styles.handleArea} pointerEvents="box-none">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isUnfolded ? 'Replier l’aperçu' : 'Déplier l’aperçu'}
+            {...foldState(isUnfolded, isUnfolded ? 'développé' : 'réduit')}
+            hitSlop={HANDLE_HIT_SLOP}
+            onPress={() => setIsUnfolded(!isUnfolded)}
+            style={styles.handle}
+          >
+            <View style={styles.grabber} />
+          </Pressable>
+        </View>
         <View style={styles.head}>
           <View style={styles.names}>
             <Text ref={title} style={styles.title} accessibilityRole="header">
@@ -151,6 +154,11 @@ export function SitePreview({
   );
 }
 
+/** What the handle takes of the height of the sheet: the rest of its target is over the name. */
+const HANDLE_HEIGHT = theme.space[1] + 2 * theme.space[2];
+/** Wide, but short of the close button. */
+const HANDLE_HIT_SLOP = { left: theme.space[10], right: theme.space[10] };
+
 const styles = StyleSheet.create({
   sheet: {
     position: 'absolute',
@@ -166,9 +174,17 @@ const styles = StyleSheet.create({
   unfolded: {
     height: theme.size.sheetPreviewExpanded,
   },
-  handle: {
+  // As wide as the names it overlaps: TalkBack, which sorts by position, still reads it first.
+  handleArea: {
+    zIndex: 1,
     alignItems: 'center',
-    paddingVertical: theme.space[2],
+    marginBottom: HANDLE_HEIGHT - theme.hitTarget,
+  },
+  handle: {
+    minWidth: theme.hitTarget,
+    minHeight: theme.hitTarget,
+    alignItems: 'center',
+    paddingTop: theme.space[2],
   },
   grabber: {
     width: theme.sheetHandle,

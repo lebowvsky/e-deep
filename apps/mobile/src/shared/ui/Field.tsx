@@ -4,8 +4,8 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
+  type TextInput,
   type TextInputProps,
 } from 'react-native';
 
@@ -13,6 +13,7 @@ import { nativeTextVariant, theme } from '@/theme/theme';
 
 import { spokenField, type FieldIssues } from './fieldText';
 import { Icon, type IconName } from './Icon';
+import { NamedTextInput } from './NamedTextInput';
 
 interface FieldFrameProps extends FieldIssues {
   label: string;
@@ -179,9 +180,9 @@ export function InputField({
     <FieldFrame label={label} required={required} hint={hint} {...issues}>
       <View style={boxStyle(isActive, issues)}>
         {leading === undefined ? null : <Icon name={leading} size={theme.iconSize.xl} />}
-        <TextInput
+        <NamedTextInput
           ref={ref}
-          accessibilityLabel={spokenField({
+          name={spokenField({
             label: spokenLabel,
             required: required ?? false,
             unit: unit === undefined ? undefined : `en ${unit.spoken}`,

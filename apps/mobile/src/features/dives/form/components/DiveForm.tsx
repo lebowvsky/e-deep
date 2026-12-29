@@ -178,7 +178,9 @@ export function DiveForm({
   const [isPickingSite, setIsPickingSite] = useState(false);
   const [isPickingTeam, setIsPickingTeam] = useState(false);
   /** What an open picker may change besides its own field. */
-  const pickerOpened = useRef<{ field: MomentField; duration: string } | null>(null);
+  const pickerOpened = useRef<{ field: MomentField; duration: string; isLeft: boolean } | null>(
+    null,
+  );
 
   // The field being filled stays in sight once the keyboard or the panel has taken its place.
   const onViewportChange = () => {
@@ -207,7 +209,7 @@ export function DiveForm({
   const openPicker = (field: MomentField) => {
     Keyboard.dismiss();
     if (picking !== null) blur(picking);
-    pickerOpened.current = { field, duration: values.durationMin };
+    pickerOpened.current = { field, duration: values.durationMin, isLeft: false };
     setPicking(field);
   };
   const closePicker = (picked?: Date) => {
@@ -215,6 +217,11 @@ export function DiveForm({
     if (picked !== undefined) change(picking, fromPickerDate(picking, picked));
     blur(picking);
     setPicking(null);
+  };
+  /** Closed by something else than itself, which keeps the focus. */
+  const leavePicker = () => {
+    if (pickerOpened.current !== null) pickerOpened.current.isLeft = true;
+    closePicker();
   };
   const announceIssue = (field: DiveFormField, value: string) => {
     const issue = validateField(field, values, context);
@@ -228,8 +235,9 @@ export function DiveForm({
     const opened = pickerOpened.current;
     pickerOpened.current = null;
     if (opened === null) return;
+    if (opened.isLeft) announceIssue(opened.field, values[opened.field]);
     // Its name says its value, and its error if any.
-    nodes.focus(opened.field);
+    else nodes.focus(opened.field);
     if (values.durationMin !== opened.duration) {
       AccessibilityInfo.announceForAccessibilityWithOptions(
         announcedField('durationMin', values.durationMin, {}),
@@ -263,7 +271,7 @@ export function DiveForm({
     // At once: an input that the press takes off the screen says nothing on leaving.
     if (typing !== null) leaveField(typing.field);
     Keyboard.dismiss();
-    closePicker();
+    leavePicker();
   };
 
   // ── Folding ───────────────────────────────────────────────────────────────────────────────
@@ -361,11 +369,12 @@ export function DiveForm({
     frameOf,
     buttonOf,
     focus: nodes.focus,
+    pointAt: nodes.pointAt,
     typedProps: (field) => ({
       ref: inputOf(field),
       isActive: typing?.field === field,
       onFocus: () => {
-        closePicker();
+        leavePicker();
         setTyping({ field, ...nodes.neighboursOf(field, TYPED_FIELDS) });
       },
       onBlur: () => {

@@ -1,12 +1,13 @@
 import { useIsFocused } from 'expo-router';
 import { useEffect } from 'react';
-import { BackHandler, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { nativeTextVariant, theme } from '@/theme/theme';
 
 import { Icon } from './Icon';
 import { IconButton } from './IconButton';
+import { NamedTextInput } from './NamedTextInput';
 
 const isIos = Platform.OS === 'ios';
 
@@ -22,7 +23,7 @@ interface SearchFieldProps {
 export function SearchField({ placeholder, spoken, onPress }: SearchFieldProps) {
   return (
     <Pressable
-      accessibilityRole="search"
+      accessibilityRole="button"
       accessibilityLabel={`Rechercher : ${spoken}`}
       style={[styles.field, styles.resting]}
       onPress={onPress}
@@ -70,9 +71,9 @@ export function SearchBar({ value, placeholder, onChange, onClose }: SearchBarPr
         {isIos ? null : close}
         <View style={isIos ? [styles.field, styles.focused] : styles.plainField}>
           {isIos ? <Icon name="search" size={theme.iconSize.xl} /> : null}
-          <TextInput
+          <NamedTextInput
             autoFocus
-            accessibilityLabel="Rechercher"
+            name="Rechercher"
             value={value}
             onChangeText={onChange}
             placeholder={placeholder}

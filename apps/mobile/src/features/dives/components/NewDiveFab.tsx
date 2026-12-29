@@ -25,10 +25,16 @@ const BOTTOM = ['bottom'] as const;
 const RIPPLE = { color: theme.ripple };
 
 const styles = StyleSheet.create({
+  // Over the whole list, from just above it: TalkBack, which sorts by position and not by the order of the
+  // tree, reads the button before the list.
   area: {
     position: 'absolute',
+    top: -StyleSheet.hairlineWidth,
+    left: 0,
     right: 0,
     bottom: 0,
+    alignItems: 'flex-end',
+    justifyContent: 'flex-end',
     padding: theme.space[4],
   },
   button: {

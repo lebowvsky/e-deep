@@ -145,7 +145,7 @@ it('asks once, cannot be left meanwhile, and says it is running', async () => {
   await typeAndDelete();
 
   const button = screen.getByRole('button', { name: 'Suppression en cours' });
-  expect(button).toBeBusy();
+  expect(button).toHaveAccessibilityValue({ text: 'en cours' });
   expect(announced).toHaveBeenCalledWith('Suppression en cours');
   expect(screen.getByLabelText(FIELD)).toBeDisabled();
   expect(mockPreventRemove).toHaveBeenLastCalledWith(true);

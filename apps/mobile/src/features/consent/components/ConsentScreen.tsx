@@ -13,6 +13,7 @@ import { PRIVACY_URL } from '@/shared/config/web';
 import { openWebPage } from '@/shared/lib/openWebPage';
 import { speakFrom } from '@/shared/lib/speakFrom';
 import { useIsLargeText } from '@/shared/lib/useIsLargeText';
+import { busyState } from '@/shared/lib/busyState';
 import { Button } from '@/shared/ui/Button';
 import { Icon } from '@/shared/ui/Icon';
 import { nativeTextVariant, theme } from '@/theme/theme';
@@ -70,7 +71,7 @@ export function ConsentScreen({ session, policyVersion }: ConsentScreenProps) {
       </Text>
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ disabled: isBusy, busy: busy !== null }}
+        {...busyState(busy !== null, isBusy)}
         disabled={isBusy}
         onPress={() => askSignOut('here')}
         style={({ pressed }) => [styles.signOut, (pressed || isBusy) && styles.dimmed]}

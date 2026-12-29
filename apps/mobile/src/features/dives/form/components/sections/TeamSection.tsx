@@ -45,13 +45,19 @@ export function TeamSection({
   onLevel,
   onOpenPicker,
 }: TeamSectionProps) {
-  const { values, issuesOf, buttonOf, settle } = form;
+  const { values, issuesOf, buttonOf, pointAt, settle } = form;
   const { openMenu, menu } = useChoiceMenu();
   const { team } = values;
   const issues = issuesOf('team');
   const frequent = choices.frequentDivers.filter(
     ({ member }) => !team.some(({ id }) => id === member.id),
   );
+
+  /** After a press that takes its own button away. */
+  const announceChange = (message: string) => {
+    pointAt('team');
+    AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
+  };
 
   const chooseLevel = (member: TeamMemberValue, name: string, known: string | undefined) => {
     settle();
@@ -95,7 +101,15 @@ export function TeamSection({
       </View>
       {team.map((member) => {
         if (isMissingMember(member)) {
-          return <MissingMember key={member.key} onRemove={() => onRemove(member.key)} />;
+          return (
+            <MissingMember
+              key={member.key}
+              onRemove={() => {
+                onRemove(member.key);
+                announceChange('Membre introuvable retiré');
+              }}
+            />
+          );
         }
         const name = formatFullName(member.firstName, member.lastName);
         const known = member.id === null ? undefined : choices.levels.get(member.id);
@@ -127,7 +141,7 @@ export function TeamSection({
               label={`Retirer ${name}`}
               onPress={() => {
                 onRemove(member.key);
-                AccessibilityInfo.announceForAccessibility(`Plongeur retiré : ${name}`);
+                announceChange(`Plongeur retiré : ${name}`);
               }}
             />
           </View>
@@ -164,7 +178,7 @@ export function TeamSection({
                   leading={<Icon name="add" />}
                   onPress={() => {
                     onAdd(memberOf(diver));
-                    AccessibilityInfo.announceForAccessibility(`Plongeur ajouté : ${name}`);
+                    announceChange(`Plongeur ajouté : ${name}`);
                   }}
                 />
               );
@@ -185,14 +199,7 @@ function MissingMember({ onRemove }: { onRemove: () => void }) {
       <View style={styles.identity} accessible accessibilityLabel="Membre introuvable">
         <Text style={[styles.name, styles.missing]}>{MISSING_MEMBER_NAME}</Text>
       </View>
-      <IconButton
-        icon="close"
-        label="Retirer le membre introuvable"
-        onPress={() => {
-          onRemove();
-          AccessibilityInfo.announceForAccessibility('Membre introuvable retiré');
-        }}
-      />
+      <IconButton icon="close" label="Retirer le membre introuvable" onPress={onRemove} />
     </View>
   );
 }
