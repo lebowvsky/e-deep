@@ -15,7 +15,7 @@ import { prefersReducedMotion } from '@/shared/lib/focus';
 import { isNumber, isRecord } from '@e-deep/client/guards';
 import type { GeoPoint } from '@e-deep/client/model';
 import { cameraFor, type MapViewport } from './camera';
-import { BASEMAP_STYLES, tintStyle, type MapBasemap } from './mapStyle';
+import { BASEMAP_STYLE, tintStyle, type MapBasemap } from './mapStyle';
 import {
   applyMarkerContent,
   arrowStep,
@@ -144,7 +144,7 @@ interface MarkerEntry {
 }
 
 /**
- * The map of the sites (MapLibre GL, the only module that loads it, on demand): CARTO Dark Matter
+ * The map of the sites (MapLibre GL, the only module that loads it, on demand): OpenFreeMap
  * in the tokens' colours, HTML markers sized by the dives, clusters when zoomed out, a preview
  * beside the selected site, and a placing mode. MapLibre needs WebGL: tests replace this module.
  */
@@ -167,8 +167,6 @@ export function MapView({
   const containerRef = useRef<HTMLDivElement>(null);
   const libRef = useRef<MapLibre | null>(null);
   const markersRef = useRef(new Map<string, MarkerEntry>());
-  /** Style URL the map shows, so that a basemap switch only reloads what changed. */
-  const styleRef = useRef<string | null>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [popoverHost, setPopoverHost] = useState<HTMLDivElement | null>(null);
   const isPicking = pick !== null;
@@ -289,7 +287,6 @@ export function MapView({
 
   /** What the map starts with; later changes go through their own effects. */
   const startOptions = useEffectEvent(() => ({
-    style: BASEMAP_STYLES[basemap],
     label,
     viewport,
     readOnly,
@@ -336,12 +333,11 @@ export function MapView({
         libRef.current = lib;
         let isLoaded = false;
         const start = startOptions();
-        styleRef.current = start.style;
         // Straight to the viewport (no tiles of France loaded for nothing); `frame` refines it.
         const camera = cameraFor(start.viewport, container.clientHeight);
         instance = new lib.Map({
           container,
-          style: start.style,
+          style: BASEMAP_STYLE,
           transformStyle: tintStyle,
           attributionControl: { compact: true },
           ...(camera === null
@@ -402,12 +398,13 @@ export function MapView({
     [map],
   );
 
-  // Basemap switch: the new style drops our source, put back on `style.load`.
+  // Basemap switch: the names are shown or hidden, nothing is loaded again.
   useEffect(() => {
-    const style = BASEMAP_STYLES[basemap];
-    if (!map || styleRef.current === style) return;
-    styleRef.current = style;
-    map.setStyle(style, { transformStyle: tintStyle });
+    if (!map) return;
+    for (const { id, type } of map.getStyle().layers) {
+      if (type !== 'symbol') continue;
+      map.setLayoutProperty(id, 'visibility', basemap === 'labels' ? 'visible' : 'none');
+    }
   }, [map, basemap]);
 
   useEffect(() => {

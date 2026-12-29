@@ -10,10 +10,10 @@
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		# Strict: everything from the app itself (self-hosted fonts, D16), except the basemap of the
-		# map (MapLibre, D30): the CARTO style on basemaps.cartocdn.com, its tiles, sprites and glyphs on
-		# tiles.basemaps.cartocdn.com (*. also covers the tiles-a…d hosts of older styles). MapLibre
-		# fetches them (connect-src), in its worker too, a same-origin asset (setWorkerUrl).
-		Content-Security-Policy "default-src 'self'; connect-src 'self' https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		# map (MapLibre, D30): the OpenFreeMap style, its tiles, sprites and glyphs, all on one host
+		# (D96). MapLibre fetches them (connect-src), in its worker too, a same-origin asset
+		# (setWorkerUrl).
+		Content-Security-Policy "default-src 'self'; connect-src 'self' https://tiles.openfreemap.org; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		-Server
 	}
 }
