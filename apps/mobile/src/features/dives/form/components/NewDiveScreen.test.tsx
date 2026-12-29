@@ -341,7 +341,8 @@ describe('the site (screens 32 and 33)', () => {
 
 describe('saving', () => {
   it('writes the dive on the device, sends it, forgets the draft and shows the dive', async () => {
-    await openWithDraft();
+    // A day of its own: its rank in the log does not depend on the time zone.
+    await openWithDraft({ date: '2026-04-10' });
     await save();
 
     const { tables, outbox } = device.snapshot();
@@ -359,8 +360,8 @@ describe('saving', () => {
       pathname: '/dives/[id]',
       params: { id: 'E-NEW' },
     });
-    expect(await screen.findByText('Plongée n° 3 enregistrée')).toBeOnTheScreen();
-    expect(announce).toHaveBeenCalledWith('Plongée 3 enregistrée', { queue: true });
+    expect(await screen.findByText('Plongée n° 4 enregistrée')).toBeOnTheScreen();
+    expect(announce).toHaveBeenCalledWith('Plongée 4 enregistrée', { queue: true });
   });
 
   it('saves a new site with its dive, in one entry of the outbox', async () => {
