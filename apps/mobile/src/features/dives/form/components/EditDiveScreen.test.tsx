@@ -22,6 +22,7 @@ import type { LocalDive } from '@/shared/lib/localStore/logbook';
 import { queryClient } from '@/shared/lib/query/queryClient';
 
 import { DiveNoticeProvider, DiveNoticeToast } from '../../DiveNotice';
+import type { LogTab } from '../../logRoutes';
 import { FULL_DIVE, LOCAL_DIVES } from '../../testing/localDives';
 import { DRAFT_DELAY_MS } from '../useDiveForm';
 import { EditDiveScreen } from './EditDiveScreen';
@@ -40,6 +41,7 @@ jest.mock('expo-router', () => ({
     ),
   },
   usePreventRemove: jest.fn(() => jest.fn()),
+  useIsFocused: () => true,
   useRouter: () => mockRouter,
 }));
 jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 100 }));
@@ -132,11 +134,11 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-async function open(id = 'e3', section?: DiveFormSection): Promise<void> {
+async function open(id = 'e3', section?: DiveFormSection, tab: LogTab = 'dives'): Promise<void> {
   await render(
     <QueryClientProvider client={queryClient}>
       <DiveNoticeProvider>
-        <EditDiveScreen id={id} section={section} />
+        <EditDiveScreen id={id} section={section} tab={tab} />
         <DiveNoticeToast kind="saved" />
       </DiveNoticeProvider>
     </QueryClientProvider>,
@@ -284,11 +286,22 @@ it('opens on the section to complete', async () => {
   expect(speakFrom).toHaveBeenCalled();
 });
 
+it('shows the dive again in the tab it was opened from', async () => {
+  await open('e3', undefined, 'sites');
+  await type(/^Profondeur max/, '30');
+  await save();
+  await screen.findByText('Plongée n° 3 enregistrée');
+  expect(mockRouter.dismissTo).toHaveBeenCalledWith({
+    pathname: '/sites/dives/[id]',
+    params: { id: 'e3' },
+  });
+});
+
 it('says that the dive is not in the log', async () => {
   await render(
     <QueryClientProvider client={queryClient}>
       <DiveNoticeProvider>
-        <EditDiveScreen id="unknown" />
+        <EditDiveScreen id="unknown" tab="dives" />
       </DiveNoticeProvider>
     </QueryClientProvider>,
   );

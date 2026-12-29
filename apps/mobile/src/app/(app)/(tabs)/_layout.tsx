@@ -22,7 +22,7 @@ const androidColors = {
 
 /**
  * Native tabs (D91): the system draws the bar, only the labels, the order, the icons and the tint are
- * ours. « Sites » comes with M4.
+ * ours.
  *
  * What the API asks for first takes their place, a link to any of their screens included.
  */
@@ -39,6 +39,10 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="dives">
         <NativeTabs.Trigger.Label>Carnet</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="book.closed" md="menu_book" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="sites">
+        <NativeTabs.Trigger.Label>Sites</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="map" md="map" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="settings">
         <NativeTabs.Trigger.Label>Réglages</NativeTabs.Trigger.Label>

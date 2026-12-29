@@ -9,6 +9,7 @@ import { ConnectionClosingError } from '@/shared/lib/db/transaction';
 import { editDraftKey } from '@/shared/lib/localStore/formDrafts';
 
 import { useDiveNotice } from '../DiveNotice';
+import { LOG_ROUTES, type LogTab } from '../logRoutes';
 
 interface DeletedDive {
   id: string;
@@ -16,16 +17,17 @@ interface DeletedDive {
 }
 
 interface DeleteDiveOptions {
+  tab: LogTab;
   /** The deletion starts: the dive is about to leave the log. */
   onStart: () => void;
   /** It failed: the dive is still there. */
   onFailure: () => void;
 }
 
-/** « Supprimer » (screen 39): asks, deletes on the device, goes back to the log, then sends it. */
+/** « Supprimer » (screen 39): asks, deletes on the device, goes back to the list of the tab, then sends it. */
 export function useDeleteDive(
   { localWrites, drafts }: Pick<SignedInSession, 'localWrites' | 'drafts'>,
-  { onStart, onFailure }: DeleteDiveOptions,
+  { tab, onStart, onFailure }: DeleteDiveOptions,
 ) {
   const router = useRouter();
   const { sendLocalWrite } = useSync();
@@ -49,7 +51,7 @@ export function useDeleteDive(
     }
     // One left behind is deleted at the next opening of a form.
     drafts.clear(editDraftKey(id)).catch(() => undefined);
-    router.dismissTo('/dives');
+    router.dismissTo(LOG_ROUTES[tab].home);
     setNotice({ kind: 'deleted', number });
     void sendLocalWrite();
   };

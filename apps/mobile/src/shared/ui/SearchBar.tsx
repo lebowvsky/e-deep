@@ -3,39 +3,48 @@ import { useEffect } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Icon } from '@/shared/ui/Icon';
-import { IconButton } from '@/shared/ui/IconButton';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
-const PLACEHOLDER = 'Site, plongeur, note…';
+import { Icon } from './Icon';
+import { IconButton } from './IconButton';
+
 const isIos = Platform.OS === 'ios';
 
-/** The search as it rests in the log (screen 10): opens the bar that takes the place of the header. */
-export function SearchField({ onPress }: { onPress: () => void }) {
+interface SearchFieldProps {
+  /** What can be searched: « Site, plongeur, note… ». */
+  placeholder: string;
+  /** The same for the screen readers: « site, plongeur, note ». */
+  spoken: string;
+  onPress: () => void;
+}
+
+/** The search at rest in a list (screens 10 and 43): opens the bar that takes the place of the header. */
+export function SearchField({ placeholder, spoken, onPress }: SearchFieldProps) {
   return (
     <Pressable
       accessibilityRole="search"
-      accessibilityLabel="Rechercher : site, plongeur, note"
+      accessibilityLabel={`Rechercher : ${spoken}`}
       style={[styles.field, styles.resting]}
       onPress={onPress}
     >
       <Icon name="search" size={theme.iconSize.xl} />
-      <Text style={styles.placeholder}>{PLACEHOLDER}</Text>
+      <Text style={styles.placeholder}>{placeholder}</Text>
     </Pressable>
   );
 }
 
 interface SearchBarProps {
   value: string;
+  placeholder: string;
   onChange: (text: string) => void;
   onClose: () => void;
 }
 
 /**
- * The search in progress (screen 11), in place of the header. Not the search bar of the system: on
+ * The search in progress (screens 11 and 43), in place of the header. Not the search bar of the system: on
  * Android it opens again by itself when the header changes, on iOS it folds the large title.
  */
-export function SearchBar({ value, onChange, onClose }: SearchBarProps) {
+export function SearchBar({ value, placeholder, onChange, onClose }: SearchBarProps) {
   const isFocused = useIsFocused();
   useEffect(() => {
     // Android: back leaves the search, not the app; from another tab, it is not for the search.
@@ -66,7 +75,7 @@ export function SearchBar({ value, onChange, onClose }: SearchBarProps) {
             accessibilityLabel="Rechercher"
             value={value}
             onChangeText={onChange}
-            placeholder={PLACEHOLDER}
+            placeholder={placeholder}
             placeholderTextColor={theme.color.textLow}
             cursorColor={theme.color.accent}
             selectionColor={theme.color.accent}

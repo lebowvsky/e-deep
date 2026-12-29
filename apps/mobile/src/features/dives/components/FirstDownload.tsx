@@ -63,18 +63,24 @@ function IndeterminateBar() {
   );
 }
 
+interface FirstDownloadProps {
+  receivedDives: number;
+  /** This screen is the one in front. */
+  isSpoken: boolean;
+}
+
 /** Screen 15: the log is shown only once downloaded whole. */
-export function FirstDownload({ receivedDives }: { receivedDives: number }) {
+export function FirstDownload({ receivedDives, isSpoken }: FirstDownloadProps) {
   const received = receivedText(receivedDives);
   const spoken = `Téléchargement de ton carnet, ${received}`;
   const announced = useRef<string | null>(null);
 
   // One step per page received; Android reads them through the live region.
   useEffect(() => {
-    if (announced.current === spoken) return;
+    if (!isSpoken || announced.current === spoken) return;
     announced.current = spoken;
     announce(spoken);
-  }, [spoken]);
+  }, [spoken, isSpoken]);
 
   return (
     <View style={styles.screen}>

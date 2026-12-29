@@ -21,6 +21,7 @@ import type { LostChange } from '@/shared/lib/localStore/logbook';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { iosSymbolOf } from '@/shared/ui/Icon';
+import { SearchBar, SearchField } from '@/shared/ui/SearchBar';
 import { theme } from '@/theme/theme';
 
 import { foundDives } from '../diveText';
@@ -40,7 +41,6 @@ import { NewDiveFab } from './NewDiveFab';
 import { NoResults } from './NoResults';
 import { Page, pageStyles } from './Page';
 import { ResultsLine } from './ResultsLine';
-import { SearchBar, SearchField } from './SearchBar';
 import { SyncDetailsSheet } from './SyncDetailsSheet';
 import { UnreadableLog } from './UnreadableLog';
 
@@ -48,6 +48,7 @@ const NO_DIVES: LoggedDive[] = [];
 const NO_LOG: LogbookDive[] = [];
 const NO_LOST_CHANGES: LostChange[] = [];
 const NEW_DIVE = '/dives/new';
+const SEARCHED = 'Site, plongeur, note…';
 const keyOf = (row: LogbookRow) => row.key;
 
 /** The downloaded log: its search, its filters, its dives. */
@@ -150,7 +151,14 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
   return (
     <>
       <Stack.Screen options={headerOptions(!isSearching, hasDives ? addDive : undefined)} />
-      {isSearching ? <SearchBar value={query.q} onChange={onSearch} onClose={closeSearch} /> : null}
+      {isSearching ? (
+        <SearchBar
+          value={query.q}
+          placeholder={SEARCHED}
+          onChange={onSearch}
+          onClose={closeSearch}
+        />
+      ) : null}
       <FlatList
         testID="logbook"
         style={pageStyles.screen}
@@ -175,7 +183,13 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
             {isSearching ? null : <LostChangeNotices session={session} changes={lostChanges} />}
             {hasDives ? (
               <>
-                {isSearching ? null : <SearchField onPress={() => setIsSearching(true)} />}
+                {isSearching ? null : (
+                  <SearchField
+                    placeholder={SEARCHED}
+                    spoken="site, plongeur, note"
+                    onPress={() => setIsSearching(true)}
+                  />
+                )}
                 <FilterBar
                   query={query}
                   facets={facets}

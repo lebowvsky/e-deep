@@ -27,6 +27,7 @@ const SYMBOLS = {
   down: { ios: 'chevron.down', android: 'keyboard_arrow_down' },
   add: { ios: 'plus', android: 'add' },
   site: { ios: 'mappin', android: 'location_on' },
+  noPosition: { ios: 'mappin.slash', android: 'location_off' },
   date: { ios: 'calendar', android: 'calendar_today' },
   link: { ios: 'link', android: 'link' },
   update: { ios: 'square.and.arrow.down', android: 'download' },

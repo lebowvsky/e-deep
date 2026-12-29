@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { mockSiteEntries } from '../mocks/siteEntries';
 import {
   DEFAULT_SITE_LIST_QUERY,
-  regionGroupOf,
   regionGroups,
   selectSites,
   toCompleteCount,
@@ -18,9 +17,6 @@ const names = (query: Partial<SiteListQuery>) =>
 
 describe('siteList', () => {
   it('groups the regions by their broadest part', () => {
-    expect(regionGroupOf('Calvi · Corse')).toBe('Corse');
-    expect(regionGroupOf('Corse')).toBe('Corse');
-    expect(regionGroupOf(null)).toBeNull();
     expect(regionGroups(mockSiteEntries)).toStrictEqual([
       'Bretagne',
       'Corse',

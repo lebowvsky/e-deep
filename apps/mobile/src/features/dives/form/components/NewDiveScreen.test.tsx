@@ -43,6 +43,7 @@ const mockAllowLeaving = jest.fn();
 jest.mock('expo-router', () => ({
   Stack: { Screen: jest.fn(() => null) },
   usePreventRemove: jest.fn(() => mockAllowLeaving),
+  useIsFocused: () => true,
   useRouter: () => mockRouter,
 }));
 jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 100 }));

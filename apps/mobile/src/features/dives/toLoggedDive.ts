@@ -14,7 +14,11 @@ import type { LocalBuddy, LocalDive, UnsentState } from '@/shared/lib/localStore
  * comes from, the base of a change (D-41).
  */
 export type LogbookDive = Omit<DiveDetailView, 'sharedBy' | 'createdAt'> &
-  Pick<LocalDive, 'missingBuddyIds' | 'toFix' | 'isServed'> & { unsent: UnsentState | null };
+  Pick<LocalDive, 'missingBuddyIds' | 'toFix' | 'isServed'> & {
+    unsent: UnsentState | null;
+    /** The device holds its site, which has a page. */
+    isSiteKnown: boolean;
+  };
 
 /** The diver in their own teams: the device only keeps their first name. */
 export function toSelfMember({ id, firstName }: SessionMe['diver']): DiveMember {
@@ -67,6 +71,7 @@ export function toLoggedDive(
     date: event.startedAt,
     utcOffsetMinutes: event.utcOffsetMinutes,
     site: toLoggedSite(event.siteId, site),
+    isSiteKnown: site !== null,
     team: [{ ...self, level: diverLevel }, ...buddies.map(toBuddyMember)],
     depthMaxM: participation.maxDepthM,
     durationMin: participation.durationMin,

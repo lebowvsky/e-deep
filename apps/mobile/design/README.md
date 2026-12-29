@@ -303,8 +303,8 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
 - **S4, groupes de sites (40)** : la bulle d'un groupe compte les sites, comme sur le web (« 5 sites ici.
   Zoomer pour les voir » pour le lecteur d'écran), et un appui agrandit la carte. Un site seul garde son
   nombre de plongées.
-- **S4, fond de carte (40, 41, 44)** : ouvert. Fournisseur de tuiles à choisir avant M4 ; la mention
-  « © OpenStreetMap » est provisoire. Le dessin de la carte est simplifié, il ne fait pas foi.
+- **S4, fond de carte (40, 41, 44)** : OpenFreeMap (D96) ; la mention devient « OpenFreeMap © OpenMapTiles
+  Data from OpenStreetMap ». Le dessin de la carte est simplifié, il ne fait pas foi.
 - **S4, cas expliqués (63)** : un avis en haut du Carnet, gardé jusqu'à « J'ai compris ». Une plongée
   absente est nommée par son site et sa date, jamais par son numéro (calculé, D26).
 - **S4, capture en plus** : `44-site-detail-no-position-ios`. `44-site-detail-ios` et
@@ -373,7 +373,8 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   trois heures et sa barre même sur une plongée partielle. « Paliers à vérifier » en `warning` quand les
   paliers n'ont pas été respectés, comme sur le web. À partir de 150 % de texte, mesures et plongées
   voisines passent sur une colonne. Le numéro est lu avec le titre, après la date (ordre visuel).
-- **M1, lot 5 : plongée voisine** : elle remplace la plongée affichée ; « Retour » mène toujours au carnet.
+- **M1, lot 5 : plongée voisine** : elle remplace la plongée affichée ; « Retour » mène d'où l'on vient (carnet, ou fiche du
+  site depuis le M4).
 - **M1, lot 5 : introuvable (22)** : icône de recherche simple, comme en 13.
 - **M2, lot 2 : plongée pas encore sur le serveur (10, 23)** : une plongée
   bloquée peut être supprimée. « Corriger » et « Abandonner cette modification » : livrés au lot 5.
@@ -464,6 +465,15 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   politique plus récente que l'app, même écran avec « Notre politique a changé » et « Relis-la et confirme ton accord sur
   edeep-diving.com pour continuer à utiliser ton carnet. Reviens ici ensuite. » ; pas de navigateur, « Va sur
   edeep-diving.com pour continuer. » ; vérification en échec au retour du web, bandeau de la connexion et « Réessayer ».
+- **M4, lot 1 : sites (43)** : pas de choix « Carte / Liste » avant la carte (lot 2). Sans maquette : groupe « Sans
+  région » en dernier, pour les sites sans région ni localité ; recherche sans résultat, « Aucun site trouvé »,
+  « Aucun de tes sites ne correspond à « … ». » et « Effacer la recherche ». Un nom proche est trouvé malgré une faute.
+- **M4, lot 1 : fiche (44)** : la carte « Position » ne montre que les coordonnées jusqu'aux mini-cartes (lot 3).
+  Profondeur max ici : en turquoise seulement si c'est le record du carnet entier, sinon datée. Sans plongée, pas de
+  chiffres. Sans maquette : « Site introuvable », « Ce site n'existe plus : il a été supprimé, ou fusionné avec un
+  autre, sur le web. », « Retour aux sites » (« Retour au carnet » depuis le Carnet).
+- **M4, lot 1 : détail (20)** : le titre ouvre la fiche du site, avec un chevron ; pas tant que le site n'est pas reçu.
+  Une plongée ouverte depuis l'onglet Sites y reste : plongées voisines, retour, modification, suppression.
 - **Démarrage (50)** : le symbole reste aussi affiché pendant la lecture de la session, à la place d'un écran vide.
 - **Boutons partagés** : un bouton occupé garde ses couleurs ; désactivé, le bouton principal passe sur `surface1` avec
   un libellé `textMed`, pas `textMuted` (`71`), car ce libellé porte parfois l'attente (`51`).

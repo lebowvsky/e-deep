@@ -6,8 +6,9 @@ import {
   type DiveLogInsights,
 } from '@e-deep/client/dives';
 import { ENTRY_TYPE_LABELS } from '@e-deep/client/model';
-import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
+import { Icon } from '@/shared/ui/Icon';
 import { Tag } from '@/shared/ui/Tag';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
@@ -36,6 +37,8 @@ interface DiveDetailProps {
   insights: DiveLogInsights;
   /** Opens a neighbour. */
   onOpen: (id: string) => void;
+  /** Opens the page of its site. */
+  onOpenSite: () => void;
   onHeadLayout: (event: LayoutChangeEvent) => void;
   /** Opens the form, on `section` if any. */
   onEdit: (section?: DiveFormSection) => void;
@@ -50,6 +53,7 @@ export function DiveDetail({
   dive,
   insights,
   onOpen,
+  onOpenSite,
   onHeadLayout,
   onEdit,
   onAbandon,
@@ -62,7 +66,7 @@ export function DiveDetail({
       : undefined;
   return (
     <>
-      <Head dive={dive} onLayout={onHeadLayout} />
+      <Head dive={dive} onOpenSite={onOpenSite} onLayout={onHeadLayout} />
       <UnsentBanner dive={dive} onFix={() => onEdit()} onAbandon={onAbandon} onChoose={onChoose} />
       <DiveMeasures dive={dive} isRecord={insights.isPersonalBest} />
       <DiveRunCard dive={dive} completion={completionOf('run')} />
@@ -94,13 +98,16 @@ export function DiveDetail({
 
 function Head({
   dive,
+  onOpenSite,
   onLayout,
 }: {
   dive: LogbookDive;
+  onOpenSite: () => void;
   onLayout: (event: LayoutChangeEvent) => void;
 }) {
   const { site, conditions, gasMix, stopsOk } = dive;
   const date = dateLine(dive);
+  const spokenTitle = `Plongée ${dive.number}, ${site.name}`;
   return (
     <View style={styles.head} onLayout={onLayout}>
       {Platform.OS === 'ios' ? (
@@ -110,13 +117,22 @@ function Head({
       <Text style={styles.date} accessibilityLabel={date.spoken}>
         {date.text}
       </Text>
-      <Text
-        style={styles.title}
-        accessibilityRole="header"
-        accessibilityLabel={`Plongée ${dive.number}, ${site.name}`}
-      >
-        {site.name}
-      </Text>
+      {dive.isSiteKnown ? (
+        <Pressable
+          accessibilityRole="header"
+          accessibilityLabel={spokenTitle}
+          accessibilityHint="Ouvre la fiche du site"
+          onPress={onOpenSite}
+          style={styles.siteLink}
+        >
+          <Text style={[styles.title, styles.linkedTitle]}>{site.name}</Text>
+          <Icon name="open" size={theme.iconSize.xl} color={theme.color.textLow} />
+        </Pressable>
+      ) : (
+        <Text style={styles.title} accessibilityRole="header" accessibilityLabel={spokenTitle}>
+          {site.name}
+        </Text>
+      )}
       {site.place !== null ? (
         <Text style={styles.place} accessibilityLabel={site.place.replaceAll(' · ', ', ')}>
           {site.place}
@@ -187,6 +203,15 @@ const styles = StyleSheet.create({
   title: {
     ...nativeTextVariant('screenTitle'),
     color: theme.color.textHigh,
+  },
+  siteLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space[1],
+    minHeight: theme.hitTarget,
+  },
+  linkedTitle: {
+    flexShrink: 1,
   },
   place: {
     ...nativeTextVariant('body'),

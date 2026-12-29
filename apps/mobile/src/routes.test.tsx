@@ -120,9 +120,10 @@ describe('routes', () => {
     signedIn();
     await renderRouter(APP_ROOT, { initialUrl: '/login' });
 
+    // The log and the sites, mounted together.
     expect(
-      await screen.findByRole('header', { name: 'Le téléchargement n’a pas abouti' }),
-    ).toBeOnTheScreen();
+      await screen.findAllByRole('header', { name: 'Le téléchargement n’a pas abouti' }),
+    ).toHaveLength(2);
     expect(screen).toHavePathname('/dives');
   });
 

@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
@@ -24,6 +25,8 @@ interface LogGateProps {
 export function LogGate({ children }: LogGateProps) {
   const session = useSession();
   const sync = useSync();
+  // Two tabs wait for the log: only the one in front says it.
+  const isFocused = useIsFocused();
   // Only rendered under `SignedInGate`; the narrowing is for the types.
   if (session.status !== 'signed-in') return null;
   if (sync.hasLog === true) return children(session, sync);
@@ -34,18 +37,21 @@ export function LogGate({ children }: LogGateProps) {
       </Page>
     );
   }
-  if (!sync.isRunning && sync.issue !== null) return <DownloadFailed sync={sync} />;
+  if (!sync.isRunning && sync.issue !== null)
+    return <DownloadFailed sync={sync} isSpoken={isFocused} />;
   return (
     <Page>
-      {sync.hasLog === false ? <FirstDownload receivedDives={sync.receivedDives} /> : null}
+      {sync.hasLog === false ? (
+        <FirstDownload receivedDives={sync.receivedDives} isSpoken={isFocused} />
+      ) : null}
     </Page>
   );
 }
 
-function DownloadFailed({ sync: { issue, refresh } }: { sync: Sync }) {
+function DownloadFailed({ sync: { issue, refresh }, isSpoken }: { sync: Sync; isSpoken: boolean }) {
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(DOWNLOAD_FAILED);
-  }, []);
+    if (isSpoken) AccessibilityInfo.announceForAccessibility(DOWNLOAD_FAILED);
+  }, [isSpoken]);
   return (
     <Page>
       <EmptyState
