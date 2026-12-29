@@ -9,10 +9,10 @@ import {
   type TextInputProps,
 } from 'react-native';
 
-import { Icon, type IconName } from '@/shared/ui/Icon';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
-import { spokenField, type FieldIssues } from '../formText';
+import { spokenField, type FieldIssues } from './fieldText';
+import { Icon, type IconName } from './Icon';
 
 interface FieldFrameProps extends FieldIssues {
   label: string;
@@ -152,6 +152,9 @@ type InputFieldProps = FieldIssues &
     /** « m », and in whole words « mètres ». */
     unit?: { short: string; spoken: string };
     isActive: boolean;
+    isDisabled?: boolean;
+    /** At the end of the box, in place of the error icon. */
+    trailing?: ReactNode;
   };
 
 /** A field typed on the keyboard. */
@@ -167,6 +170,8 @@ export function InputField({
   leading,
   unit,
   isActive,
+  isDisabled = false,
+  trailing,
   ...input
 }: InputFieldProps) {
   const issues = { error, warning };
@@ -187,7 +192,12 @@ export function InputField({
           cursorColor={theme.color.accent}
           selectionColor={theme.color.accent}
           keyboardAppearance="dark"
-          style={input.multiline === true ? styles.area : styles.input}
+          style={[
+            input.multiline === true ? styles.area : styles.input,
+            isDisabled && styles.disabledInput,
+          ]}
+          editable={!isDisabled}
+          accessibilityState={{ disabled: isDisabled }}
           {...input}
         />
         {unit === undefined ? null : (
@@ -195,9 +205,10 @@ export function InputField({
             {unit.short}
           </Text>
         )}
-        {error === undefined ? null : (
-          <Icon name="error" size={theme.iconSize.xl} color={theme.color.danger} />
-        )}
+        {trailing ??
+          (error === undefined ? null : (
+            <Icon name="error" size={theme.iconSize.xl} color={theme.color.danger} />
+          ))}
       </View>
     </FieldFrame>
   );
@@ -263,6 +274,9 @@ const styles = StyleSheet.create({
     minHeight: theme.size.field,
     color: theme.color.textHigh,
     fontVariant: ['tabular-nums'],
+  },
+  disabledInput: {
+    color: theme.color.textMuted,
   },
   area: {
     ...nativeTextVariant('body'),

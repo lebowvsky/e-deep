@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AlertBanner } from '@/features/auth/components/AlertBanner';
@@ -15,6 +16,7 @@ const NO_VERSION = '—';
 /** The « Réglages » tab (screen 70). */
 export function SettingsScreen() {
   const session = useSession();
+  const router = useRouter();
   const { busy, failure, askSignOut } = useSettingsSignOut();
   const version = appVersion() ?? NO_VERSION;
   // Only rendered under `SignedInGate`; the narrowing is for the types.
@@ -49,6 +51,15 @@ export function SettingsScreen() {
           isBusy={busy === 'everywhere'}
           isDisabled={busy !== null}
           onPress={() => askSignOut('everywhere')}
+        />
+      </Section>
+      <Section title="Zone sensible">
+        <ActionCell
+          icon="delete"
+          label="Supprimer mon compte"
+          isDanger
+          isDisabled={busy !== null}
+          onPress={() => router.navigate('/delete-account')}
         />
       </Section>
       <Section title="À propos">

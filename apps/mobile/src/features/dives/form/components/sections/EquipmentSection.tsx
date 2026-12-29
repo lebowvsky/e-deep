@@ -13,7 +13,7 @@ import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import type { FormFields } from '../../formFields';
 import { FIELD_NAMES } from '../../formText';
 import { ChoiceField, choicesOf, FieldSlot, NumberInput, Pair } from '../BoundFields';
-import { FieldFrame } from '../Field';
+import { FieldFrame } from '@/shared/ui/Field';
 
 type GasOption = 'AIR' | '32' | '36' | 'OTHER';
 const GASES: readonly { value: GasOption; label: string }[] = [

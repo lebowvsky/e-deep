@@ -18,6 +18,26 @@ function cancel(): void {
   else router.replace('/dives');
 }
 
+/** « Annuler » as screen options; disabled while the task can no longer be stopped. */
+export const cancelButton = (isDisabled = false): NativeStackNavigationOptions =>
+  Platform.OS === 'ios'
+    ? {
+        unstable_headerLeftItems: () => [
+          {
+            type: 'button',
+            label: CANCEL,
+            tintColor: theme.color.textHigh,
+            disabled: isDisabled,
+            onPress: cancel,
+          },
+        ],
+      }
+    : {
+        headerLeft: () => (
+          <IconButton icon="close" label={CANCEL} disabled={isDisabled} onPress={cancel} />
+        ),
+      };
+
 /** A task over the whole app: its bar drawn by the system, « Annuler » at its start. */
 export const modalOptions: NativeStackNavigationOptions = {
   headerShown: true,
@@ -29,11 +49,5 @@ export const modalOptions: NativeStackNavigationOptions = {
   headerStyle: styles.bar,
   headerTintColor: theme.color.textHigh,
   contentStyle: styles.content,
-  ...(Platform.OS === 'ios'
-    ? {
-        unstable_headerLeftItems: () => [
-          { type: 'button', label: CANCEL, tintColor: theme.color.textHigh, onPress: cancel },
-        ],
-      }
-    : { headerLeft: () => <IconButton icon="close" label={CANCEL} onPress={cancel} /> }),
+  ...cancelButton(),
 };

@@ -34,6 +34,8 @@ interface ActionCellProps {
   isDisabled?: boolean;
   /** A line under it: another cell follows. */
   isSeparated?: boolean;
+  /** Leads to something that cannot be undone. */
+  isDanger?: boolean;
 }
 
 export function ActionCell({
@@ -43,6 +45,7 @@ export function ActionCell({
   isBusy = false,
   isDisabled = false,
   isSeparated = false,
+  isDanger = false,
 }: ActionCellProps) {
   const isOff = isBusy || isDisabled;
   return (
@@ -61,9 +64,13 @@ export function ActionCell({
       {isBusy ? (
         <ActivityIndicator color={theme.color.textMed} />
       ) : (
-        <Icon name={icon} size={theme.iconSize.xxl} />
+        <Icon
+          name={icon}
+          size={theme.iconSize.xxl}
+          color={isDanger ? theme.color.danger : theme.color.textMed}
+        />
       )}
-      <Text style={cellStyles.label}>{label}</Text>
+      <Text style={[cellStyles.label, isDanger && styles.danger]}>{label}</Text>
     </Pressable>
   );
 }
@@ -105,6 +112,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.lg,
     backgroundColor: theme.color.surface1,
   },
+  danger: { color: theme.color.danger },
   help: {
     ...nativeTextVariant('caption'),
     color: theme.color.textLow,

@@ -18,6 +18,7 @@ export default function SignedInLayout() {
             <Stack screenOptions={options}>
               <Stack.Screen name="dives/new" options={modalOptions} />
               <Stack.Screen name="dives/[id]/edit" options={modalOptions} />
+              <Stack.Screen name="delete-account" options={modalOptions} />
             </Stack>
           </DiveNoticeProvider>
         </SyncProvider>

@@ -334,6 +334,20 @@ describe('session at launch', () => {
 });
 
 describe('launch with a stored profile', () => {
+  it('deletes the account from the settings, and says so on the sign-in (screen 74)', async () => {
+    answer({ 'GET me': respond(200, meResponse()), 'DELETE me': respond(204) });
+    await renderRouter(APP_ROOT, { initialUrl: '/settings' });
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole('button', { name: 'Supprimer mon compte' }));
+    expect(screen).toHavePathname('/delete-account');
+    await user.type(await screen.findByLabelText(/^Mot de passe, saisis-le/), PASSWORD);
+    await user.press(screen.getByRole('button', { name: 'Supprimer définitivement' }));
+
+    expect(await screen.findByText('Compte supprimé')).toBeOnTheScreen();
+    expect(screen).toHavePathname('/login');
+    expect(device.token).toBeNull();
+  });
+
   it('says on the sign-in that every device is signed out, until the diver types', async () => {
     answer({ 'GET me': respond(200, meResponse()), 'POST auth/logout-all': respond(204) });
     await renderRouter(APP_ROOT, { initialUrl: '/settings' });
@@ -782,6 +796,214 @@ describe('401 of an authenticated call', () => {
       expect(current).toMatchObject({ lock: null, done: 'signed-out-everywhere' });
       expect(device).toEqual({ token: null, diverId: null, dbKey: false, isLocked: false });
     });
+  });
+
+  describe('deleting the account', () => {
+    const DELETED = { token: null, diverId: null, dbKey: false, isLocked: false };
+    const deletion = (reply: () => Promise<Response>) => answer({ 'DELETE me': reply });
+    const unauthenticated = respond(401, { code: 'unauthenticated' });
+    const noNetwork = () => Promise.reject(new TypeError('Network request failed'));
+    /** The answer comes when the test says so. */
+    const heldDeletion = () => {
+      let settle: (response: Response) => void = () => undefined;
+      deletion(() => new Promise((resolve) => (settle = resolve)));
+      return (status: number, body?: unknown) => settle(jsonResponse(status, body));
+    };
+    const writeSite = (id: string) =>
+      signedIn().localWrites.transaction((tx) => tx.upsert('sites', syncSite(id)));
+
+    it('erases the device once the API has deleted the account, and says so', async () => {
+      deletion(respond(204));
+      await act(() => signedIn().deleteAccount(PASSWORD));
+
+      expect(current).toMatchObject({ status: 'signed-out', lock: null, done: 'account-deleted' });
+      expect(device).toEqual(DELETED);
+      const [, init] = fetchSpy.mock.lastCall ?? [];
+      expect(init).toMatchObject({
+        method: 'DELETE',
+        body: JSON.stringify({ password: PASSWORD }),
+      });
+      expect(fetchedPaths()).not.toContain(`${API_BASE_URL}/mobile/auth/logout`);
+    });
+
+    it('keeps the session on a wrong password, a 401 as well', async () => {
+      deletion(respond(401, { code: 'invalid-credentials' }));
+      await act(() =>
+        expect(signedIn().deleteAccount('wrong')).rejects.toMatchObject({
+          failure: { code: 'invalid-credentials' },
+        }),
+      );
+
+      expect(screen.getByText('signed-in')).toBeOnTheScreen();
+      expect(device.token).toBe(TOKEN);
+      expect(purgeLocalData).not.toHaveBeenCalled();
+      await expect(writeSite('after')).resolves.toBeUndefined();
+    });
+
+    it.each([
+      ['there is no network', noNetwork],
+      ['the API fails', respond(503)],
+      ['there were too many attempts', respond(429, { code: 'too-many-attempts' })],
+    ])('changes nothing when %s', async (_case, reply) => {
+      deletion(reply);
+      await act(() => expect(signedIn().deleteAccount(PASSWORD)).rejects.toBeInstanceOf(Error));
+
+      expect(screen.getByText('signed-in')).toBeOnTheScreen();
+      expect(purgeLocalData).not.toHaveBeenCalled();
+    });
+
+    it('keeps the data when the session was over before', async () => {
+      deletion(unauthenticated);
+      await act(() => signedIn().deleteAccount(PASSWORD));
+
+      expect(await screen.findByText('signed-out')).toBeOnTheScreen();
+      expect(current).toMatchObject({ lock: { unsyncedCount: 0 } });
+      expect(purgeLocalData).not.toHaveBeenCalled();
+    });
+
+    it('lets its own answer tell how the session ends, whatever a sync hears first', async () => {
+      const reply = heldDeletion();
+      const { onUnauthenticated } = signedIn();
+      const deleting = signedIn().deleteAccount(PASSWORD);
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await act(() => onUnauthenticated());
+      expect(screen.getByText('signed-in')).toBeOnTheScreen();
+
+      await act(async () => {
+        reply(204);
+        await deleting;
+      });
+      expect(current).toMatchObject({ lock: null, done: 'account-deleted' });
+      expect(purgeLocalData).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses what is written meanwhile', async () => {
+      const reply = heldDeletion();
+      const deleting = signedIn().deleteAccount(PASSWORD);
+      await expect(writeSite('late')).rejects.toBeInstanceOf(WritesPausedError);
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await act(async () => {
+        reply(204);
+        await deleting;
+      });
+      expect(screen.getByText('signed-out')).toBeOnTheScreen();
+    });
+
+    it('erases the device, claiming nothing, when a deletion without an answer ends the session', async () => {
+      deletion(noNetwork);
+      await act(() => expect(signedIn().deleteAccount(PASSWORD)).rejects.toBeInstanceOf(ApiError));
+      deletion(unauthenticated);
+      await act(() => signedIn().deleteAccount(PASSWORD));
+
+      expect(await screen.findByText('signed-out')).toBeOnTheScreen();
+      expect(current).toMatchObject({ lock: null, done: 'device-erased' });
+      expect(device).toEqual(DELETED);
+    });
+
+    it('keeps the data when another call is refused after a mere network failure', async () => {
+      await seedUnsynced(3);
+      deletion(noNetwork);
+      await act(() => expect(signedIn().deleteAccount(PASSWORD)).rejects.toBeInstanceOf(ApiError));
+      await act(() => signedIn().onUnauthenticated());
+
+      expect(await screen.findByText('signed-out')).toBeOnTheScreen();
+      expect(current).toMatchObject({ lock: { unsyncedCount: 3 } });
+      expect(purgeLocalData).not.toHaveBeenCalled();
+    });
+
+    it('takes up the 401 heard meanwhile when its own answer never comes', async () => {
+      const reply = heldDeletion();
+      const { onUnauthenticated, deleteAccount } = signedIn();
+      const deleting = deleteAccount(PASSWORD);
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await act(async () => {
+        onUnauthenticated();
+        reply(504);
+        await deleting;
+      });
+      expect(screen.getByText('signed-out')).toBeOnTheScreen();
+      expect(current).toMatchObject({ lock: null, done: 'device-erased' });
+    });
+
+    it('learns nothing of the account from an answer asked before the deletion', async () => {
+      let identify: () => void = () => undefined;
+      answer({
+        'GET me': () =>
+          new Promise((resolve) => (identify = () => resolve(jsonResponse(200, meResponse())))),
+        'DELETE me': respond(504),
+      });
+      const checking = signedIn().check();
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await act(() => expect(signedIn().deleteAccount(PASSWORD)).rejects.toBeInstanceOf(ApiError));
+      await act(async () => {
+        identify();
+        await checking;
+      });
+      await act(() => signedIn().onUnauthenticated());
+      await waitFor(() => expect(current).toMatchObject({ done: 'device-erased' }));
+    });
+
+    it('erases it as well when another call is the one refused', async () => {
+      deletion(respond(502));
+      await act(() => expect(signedIn().deleteAccount(PASSWORD)).rejects.toBeInstanceOf(ApiError));
+      await act(() => signedIn().onUnauthenticated());
+
+      expect(await screen.findByText('signed-out')).toBeOnTheScreen();
+      expect(current).toMatchObject({ done: 'device-erased' });
+      expect(device).toEqual(DELETED);
+    });
+
+    it.each([
+      [
+        'the API recognises the session',
+        async () => {
+          answer({ 'GET me': respond(200, meResponse()) });
+          await signedIn().check();
+        },
+      ],
+      ['the diver writes in the log', () => writeSite('since')],
+      [
+        'the password is refused',
+        async () => {
+          deletion(respond(401, { code: 'invalid-credentials' }));
+          await signedIn()
+            .deleteAccount('wrong')
+            .catch(() => undefined);
+        },
+      ],
+    ])('keeps the data of a session that expires after %s', async (_case, goOn) => {
+      deletion(respond(504));
+      await act(() => expect(signedIn().deleteAccount(PASSWORD)).rejects.toBeInstanceOf(ApiError));
+      await act(async () => {
+        await goOn();
+      });
+      await act(() => signedIn().onUnauthenticated());
+
+      expect(await screen.findByText('signed-out')).toBeOnTheScreen();
+      expect(current).toMatchObject({ lock: { unsyncedCount: 0 } });
+      expect(purgeLocalData).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['with the token', { ...DELETED, token: TOKEN }],
+      ['once the token is gone', DELETED],
+    ])(
+      'says it is done only when the device is erased whole: a purge failed %s',
+      async (_, left) => {
+        deletion(respond(204));
+        jest.mocked(purgeLocalData).mockImplementationOnce(() => {
+          device.token = left.token;
+          return Promise.reject(new DatabasePurgeError());
+        });
+        await act(() => signedIn().deleteAccount(PASSWORD));
+        expect(current).toMatchObject({ status: 'unavailable', reason: 'sign-out' });
+
+        await act(() => current?.retry());
+        expect(await screen.findByText('signed-out')).toBeOnTheScreen();
+        expect(current).toMatchObject({ lock: null, done: 'account-deleted' });
+        expect(device).toEqual(DELETED);
+      },
+    );
   });
 
   it('leaves a session opened since then alone', async () => {

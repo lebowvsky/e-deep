@@ -5,7 +5,7 @@ import { nativeTextVariant, theme } from '@/theme/theme';
 
 import { Icon, type IconName } from './Icon';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'plain';
+export type ButtonVariant = 'primary' | 'secondary' | 'plain' | 'danger';
 
 interface ButtonProps {
   ref?: Ref<ComponentRef<typeof View>>;
@@ -35,6 +35,9 @@ export function Button({
   accessibilityHint,
 }: ButtonProps) {
   const isDisabled = disabled || busy;
+  // The danger button is never dimmed at rest: red on red would not be readable (critique, A1).
+  const isDanger = variant === 'danger';
+  const isDangerOff = isDanger && disabled && !busy;
   return (
     <Pressable
       ref={ref}
@@ -47,25 +50,27 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         styles[variant],
-        (pressed || isDisabled) && styles.dimmed,
+        (pressed || (isDisabled && !isDanger)) && styles.dimmed,
+        isDangerOff && styles.dangerOff,
       ]}
     >
-      {busy ? (
-        <ActivityIndicator
-          color={variant === 'primary' ? theme.color.accentInk : theme.color.textHigh}
-        />
-      ) : null}
+      {busy ? <ActivityIndicator color={INKS[variant]} /> : null}
       {icon === undefined ? null : (
-        <Icon
-          name={icon}
-          size={theme.iconSize.xl}
-          color={variant === 'primary' ? theme.color.accentInk : theme.color.textHigh}
-        />
+        <Icon name={icon} size={theme.iconSize.xl} color={INKS[variant]} />
       )}
-      <Text style={[styles.label, styles[`${variant}Label`]]}>{label}</Text>
+      <Text style={[styles.label, styles[`${variant}Label`], isDangerOff && styles.dangerOffLabel]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
+
+const INKS: Record<ButtonVariant, string> = {
+  primary: theme.color.accentInk,
+  secondary: theme.color.textHigh,
+  plain: theme.color.textHigh,
+  danger: theme.color.danger,
+};
 
 const styles = StyleSheet.create({
   button: {
@@ -88,6 +93,13 @@ const styles = StyleSheet.create({
   },
   /** Text alone, for the lesser of two actions. */
   plain: {},
+  /** On `abyss`, `surface0` or `surface1` only (contrast). */
+  danger: {
+    backgroundColor: theme.color.dangerSoft,
+  },
+  dangerOff: {
+    backgroundColor: theme.color.surface1,
+  },
   dimmed: {
     opacity: theme.opacity.busy,
   },
@@ -104,5 +116,11 @@ const styles = StyleSheet.create({
   },
   plainLabel: {
     color: theme.color.textMed,
+  },
+  dangerLabel: {
+    color: theme.color.danger,
+  },
+  dangerOffLabel: {
+    color: theme.color.textMuted,
   },
 });

@@ -23,6 +23,9 @@ import type { SessionMe } from '../api/sessionMe';
 import { lockSession, readLockedDiverId, type SessionLock } from './sessionLock';
 import {
   checkSession,
+  deletionTrace,
+  type DeletionTrace,
+  requestAccountDeletion,
   restoreSession,
   revokeEverySession,
   signInDiver,
@@ -75,15 +78,15 @@ export type SessionState =
   | {
       status: 'signed-out';
       lock: SessionLock | null;
-      /** What the diver has just done, said once on the sign-in screen. */
-      done?: 'signed-out-everywhere';
+      /** How the session ended, said once on the sign-in screen. */
+      done?: SignOutReport;
     }
   | ({ status: 'signed-in' } & SignedInSession)
   /**
    * A token is stored but the session could not be loaded (`network`, `storage`: retry or sign out),
-   * or could not be ended (`sign-out`: retry).
+   * or could not be ended (`sign-out`: retry; `done`: what is said once it is).
    */
-  | { status: 'unavailable'; reason: UnavailableReason };
+  | { status: 'unavailable'; reason: UnavailableReason; done?: SignOutReport };
 
 export interface SessionActions {
   /**
@@ -109,6 +112,15 @@ export interface SessionActions {
    */
   signOutEverywhere: () => Promise<void>;
   /**
+   * Signed in: deletes the account, then everything on the device. Nothing changes on the device
+   * until the API has answered. When it never does, the account may be gone: from then on, and until
+   * the API recognises the session or the diver writes again, the end of the session (`401`) erases
+   * the device instead of keeping its data. After a mere failure (no network), only asking again
+   * does, since nothing told the diver that the account may be gone.
+   * @throws what `requestAccountDeletion` throws.
+   */
+  deleteAccount: (password: string) => Promise<void>;
+  /**
    * Signed out: deletes everything the app keeps on the device.
    * @throws what `purgeLocalData` throws, when it may not all be gone; the next launch purges the rest.
    */
@@ -118,6 +130,13 @@ export interface SessionActions {
 }
 
 export type Session = SessionState & SessionActions;
+
+/** What the sign-in screen says of the end of the session. */
+export type SignOutReport =
+  | 'signed-out-everywhere'
+  | 'account-deleted'
+  /** A deletion was asked, its answer never came, and the session is over. */
+  | 'device-erased';
 
 /** A write refused for now: the session may go on, the diver can try again. */
 export class WritesPausedError extends Error {
@@ -130,7 +149,15 @@ export class WritesPausedError extends Error {
 const SessionContext = createContext<Session | null>(null);
 
 const SIGNED_OUT = { status: 'signed-out', lock: null } as const satisfies SessionState;
-const SIGNED_OUT_EVERYWHERE: SessionState = { ...SIGNED_OUT, done: 'signed-out-everywhere' };
+/** `done`: the API has already ended the session. */
+const signedOutWith = (done: SignOutReport | undefined): SessionState =>
+  done === undefined ? SIGNED_OUT : { ...SIGNED_OUT, done };
+/** There is no session to go back to: only the purge is left, which the retry does again. */
+const unfinishedWith = (done: SignOutReport | undefined): SessionState => ({
+  status: 'unavailable',
+  reason: 'sign-out',
+  ...(done === undefined ? {} : { done }),
+});
 
 /**
  * The session of the app, read once the device is prepared (it sits under `DeviceGate`). Nothing of
@@ -144,6 +171,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // The session whose writes wait while every session is being ended: they could never be sent.
   const pausedGeneration = useRef<number | null>(null);
   const isSigningIn = useRef(false);
+  // The session whose account is being deleted: its own answer tells how it ends, not the 401 that
+  // another call may get first.
+  const deletingGeneration = useRef<number | null>(null);
+  // Such a 401, taken up again when the deletion did not end the session.
+  const hasMissed401 = useRef(false);
+  // The last deletion that the API did not settle, and what the diver was told of it.
+  const unsettledDeletion = useRef<{ generation: number; trace: DeletionTrace } | null>(null);
+  const deletionCount = useRef(0);
   const openConnection = useRef<SqlConnection | null>(null);
   // The end of a session in progress, which a sign-out joins: a second one would settle later, and
   // could purge the next session.
@@ -167,11 +202,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Data this session must not keep: revoked and purged. Signed out only once the token is verifiably
   // gone; otherwise a blocking screen, whose retry ends it again.
   const purgeAndEnd = useCallback(
-    () =>
+    (done?: SignOutReport) =>
       endWith(() =>
-        signOutDiver().then(
-          () => SIGNED_OUT,
-          () => ({ status: 'unavailable', reason: 'sign-out' }) as const,
+        signOutDiver(done !== undefined).then(
+          () => signedOutWith(done),
+          () => unfinishedWith(done),
         ),
       ),
     [endWith],
@@ -183,10 +218,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const own = generation.current;
     return () => {
       if (generation.current !== own) return;
+      if (deletingGeneration.current === own) {
+        hasMissed401.current = true;
+        return;
+      }
+      // The diver was told that the account may be gone.
+      const unsettled = unsettledDeletion.current;
+      if (unsettled?.generation === own && unsettled.trace === 'unconfirmed') {
+        void purgeAndEnd('device-erased');
+        return;
+      }
       // A 401: the data is hidden and kept, its changes may not be on the server yet.
       void endWith(async () => ({ status: 'signed-out', lock: await lockSession() }));
     };
-  }, [endWith]);
+  }, [endWith, purgeAndEnd]);
 
   // `onUnauthenticated` was just bound: the current generation is this session's.
   const signedInState = useCallback(
@@ -194,6 +239,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const own = generation.current;
       openConnection.current = connection;
       const check = async (): Promise<CheckedSession> => {
+        const deletions = deletionCount.current;
         const checked = await checkSession({
           connection,
           diverId: me.diver.id,
@@ -202,6 +248,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         // A sign-out, or a 401 of another call, ended the session meanwhile.
         if (generation.current !== own) return { status: 'session-ended' };
         if (checked.status === 'verified') {
+          // Asked after the last deletion: the account is there.
+          if (deletionCount.current === deletions && deletingGeneration.current !== own) {
+            unsettledDeletion.current = null;
+          }
           setState((previous) =>
             previous.status === 'signed-in' ? { ...previous, me: checked.me } : previous,
           );
@@ -225,6 +275,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
               const result = await work(tx);
               // Ended while it wrote: rolled back, rather than purged once reported as saved.
               refuseOnceEnded();
+              // The diver goes on with this log: it is not to be erased for a deletion that failed.
+              unsettledDeletion.current = null;
               return result;
             }),
         },
@@ -298,15 +350,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setState(SIGNED_OUT);
   }, [forgetLostLock]);
 
-  // `isRevoked`: the API has already ended the session. `signedOut`: shown then.
+  // `done`: the API has already ended the session, the sign-in says how.
   const leave = useCallback(
-    async (isRevoked: boolean, signedOut: SessionState) => {
+    async (done?: SignOutReport) => {
       if (ending.current !== null) {
         const ended = await ending.current;
         if (ended.status !== 'signed-out') return;
         // The session expired meanwhile: its data was kept, the diver asked for the opposite.
-        if (ended.lock !== null) await eraseDevice();
-        setState(signedOut);
+        try {
+          if (ended.lock !== null) await eraseDevice();
+        } catch (error) {
+          if (done === undefined) throw error;
+          setState(unfinishedWith(done));
+          return;
+        }
+        setState(signedOutWith(done));
         return;
       }
       // The session ends now: a 401 of one of its calls arriving meanwhile starts no second purge.
@@ -314,28 +372,34 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const next = own + 1;
       generation.current = next;
       try {
-        await signOutDiver(isRevoked);
+        await signOutDiver(done !== undefined);
       } catch (error) {
-        if (isRevoked) {
-          // There is no session to go back to: only the purge is left, which the retry does again.
-          setState({ status: 'unavailable', reason: 'sign-out' });
+        if (done !== undefined) {
+          setState(unfinishedWith(done));
           return;
         }
         if (openConnection.current !== null && isClosing(openConnection.current)) {
-          // Purged halfway: the database is closed, there is no session to go back to.
-          setState({ status: 'unavailable', reason: 'sign-out' });
+          // Purged halfway: the database is closed.
+          setState(unfinishedWith(undefined));
         } else if (generation.current === next) {
           // The token may still be on the device: the session goes on, its handlers with it.
           generation.current = own;
         }
         throw error;
       }
-      setState(signedOut);
+      setState(signedOutWith(done));
     },
     [eraseDevice],
   );
 
-  const signOut = useCallback(() => leave(false, SIGNED_OUT), [leave]);
+  const signOut = useCallback(() => leave(), [leave]);
+
+  // Another session took the place of `own` while the API answered: neither the answer is about it,
+  // nor its data to erase. A 401 of a sync, one step further, is still the end of `own`.
+  const isReplaced = useCallback(
+    (own: number) => isSigningIn.current || generation.current > own + 1,
+    [],
+  );
 
   const onUnauthenticated = state.status === 'signed-in' ? state.onUnauthenticated : null;
   const signOutEverywhere = useCallback(async () => {
@@ -344,26 +408,63 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     pausedGeneration.current = own;
     try {
       if (!(await revokeEverySession(onUnauthenticated))) return;
-      // A sync may have found the session over first (one step further), and the diver signed in
-      // again since: the answer is not about that new session, nor is its data to erase.
-      if (isSigningIn.current || generation.current > own + 1) return;
-      await leave(true, SIGNED_OUT_EVERYWHERE);
+      if (isReplaced(own)) return;
+      await leave('signed-out-everywhere');
     } finally {
       if (pausedGeneration.current === own) pausedGeneration.current = null;
     }
-  }, [leave, onUnauthenticated]);
+  }, [isReplaced, leave, onUnauthenticated]);
+
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      if (onUnauthenticated === null) return;
+      const own = generation.current;
+      pausedGeneration.current = own;
+      deletingGeneration.current = own;
+      deletionCount.current += 1;
+      hasMissed401.current = false;
+      let isDeleted: boolean;
+      // Both handlers of a 401 may purge: the screen stays busy until they have.
+      const endRefused = async () => {
+        onUnauthenticated();
+        await ending.current;
+      };
+      try {
+        isDeleted = await requestAccountDeletion(password);
+      } catch (error) {
+        const trace = deletionTrace(error);
+        if (trace !== 'not-sent') {
+          unsettledDeletion.current = trace === 'refused' ? null : { generation: own, trace };
+        }
+        deletingGeneration.current = null;
+        if (!hasMissed401.current) throw error;
+        await endRefused();
+        return;
+      } finally {
+        if (pausedGeneration.current === own) pausedGeneration.current = null;
+        if (deletingGeneration.current === own) deletingGeneration.current = null;
+      }
+      if (isReplaced(own)) return;
+      if (isDeleted) await leave('account-deleted');
+      // Asked twice, and the first time may have been the one: the data is not kept.
+      else if (unsettledDeletion.current?.generation === own) await purgeAndEnd('device-erased');
+      else await endRefused();
+    },
+    [isReplaced, leave, onUnauthenticated, purgeAndEnd],
+  );
 
   // A session that had to end is ended again, never loaded: its stored profile would show the log.
   const mustEnd = state.status === 'unavailable' && state.reason === 'sign-out';
+  const endedAs = state.status === 'unavailable' ? state.done : undefined;
   const retry = useCallback(() => {
     setState({ status: 'loading' });
-    if (mustEnd) void purgeAndEnd();
+    if (mustEnd) void purgeAndEnd(endedAs);
     else setAttempt((previous) => previous + 1);
-  }, [mustEnd, purgeAndEnd]);
+  }, [endedAs, mustEnd, purgeAndEnd]);
 
   const session = useMemo<Session>(
-    () => ({ ...state, signIn, signOut, signOutEverywhere, eraseDevice, retry }),
-    [state, signIn, signOut, signOutEverywhere, eraseDevice, retry],
+    () => ({ ...state, signIn, signOut, signOutEverywhere, deleteAccount, eraseDevice, retry }),
+    [state, signIn, signOut, signOutEverywhere, deleteAccount, eraseDevice, retry],
   );
   return <SessionContext value={session}>{children}</SessionContext>;
 }

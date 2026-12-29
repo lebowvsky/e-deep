@@ -41,6 +41,7 @@ function withSession(state: SessionState): void {
     signIn: jest.fn(),
     signOut: jest.fn(),
     signOutEverywhere: jest.fn(),
+    deleteAccount: jest.fn(),
     eraseDevice: jest.fn(),
     retry: jest.fn(),
   });

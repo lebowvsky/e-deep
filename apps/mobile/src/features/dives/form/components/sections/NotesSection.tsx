@@ -7,7 +7,7 @@ import { nativeTextVariant, theme } from '@/theme/theme';
 import type { FormFields } from '../../formFields';
 import { FIELD_NAMES } from '../../formText';
 import { FieldSlot, LineInput } from '../BoundFields';
-import { InputField } from '../Field';
+import { InputField } from '@/shared/ui/Field';
 
 interface NotesSectionProps {
   form: FormFields;

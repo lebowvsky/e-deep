@@ -8,9 +8,10 @@ import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { theme } from '@/theme/theme';
 
 import type { FormFields } from '../formFields';
-import { FIELD_NAMES, spokenIssue } from '../formText';
+import { FIELD_NAMES } from '../formText';
 import { NUMBER_FIELDS, type NumberField, type TextField } from '../numberFields';
-import { FieldFrame, InputField } from './Field';
+import { FieldFrame, InputField } from '@/shared/ui/Field';
+import { spokenIssue } from '@/shared/ui/fieldText';
 
 /** Two fields side by side, or one under the other when the text is enlarged. */
 export function Pair({ form, children }: { form: FormFields; children: ReactNode }) {

@@ -21,7 +21,7 @@ import { theme } from '@/theme/theme';
 
 import { useCountAnnouncement } from '../../hooks/useCountAnnouncement';
 import { searchDivers, splitFullName, type TeamChoices } from '../teamChoices';
-import { InputField } from './Field';
+import { InputField } from '@/shared/ui/Field';
 import {
   KEYBOARD_DELAY_MS,
   PickerIcon,
