@@ -376,15 +376,16 @@ export class DiveWriteService {
     for (const buddy of sortedById<TeamMember & Pick<DiveWriteBuddy, 'linkedDiverId'>>(
       request.buddies,
     )) {
+      let level: DeferredLevel | null;
       if (buddy.isNew) {
         // No link from the sync (D85): its DTO refuses `linkedDiverId`, ignored here all the same.
         const linkedDiverId = mode === 'sync' ? null : (buddy.linkedDiverId ?? null);
-        await this.createBuddy(manager, diverId, buddy, linkedDiverId);
+        level = await this.createBuddy(manager, diverId, buddy, linkedDiverId);
       } else {
-        const level = await this.updateBuddyLevel(manager, diverId, buddy);
-        if (level !== null) {
-          deferred.push(level);
-        }
+        level = await this.updateBuddyLevel(manager, diverId, buddy);
+      }
+      if (level !== null) {
+        deferred.push(level);
       }
     }
     return deferred;
@@ -429,8 +430,10 @@ export class DiveWriteService {
 
   /**
    * A buddy known by its name (and level), linked to a connection when `linkedDiverId` says so
-   * (checked by `assertLinkableDiverIn`, RG-45). Already the diver's: left as is, like a site.
+   * (checked by `assertLinkableDiverIn`, RG-45). Already the diver's: left as is, like a site,
+   * except its level: another dive written offline may have created it with another one.
    *
+   * @returns like `updateBuddyLevel`.
    * @throws {InvalidReferenceError} when the id is another diver's buddy, the level unknown, or the
    *   diver to link not an accepted connection.
    * @throws {BuddyLinkConflictError} when another live contact is linked to that diver.
@@ -440,11 +443,11 @@ export class DiveWriteService {
     diverId: DiverId,
     buddy: TeamMember,
     linkedDiverId: string | null,
-  ): Promise<void> {
+  ): Promise<DeferredLevel | null> {
     const existing = await manager.findOneBy(Buddy, { id: buddy.id });
     if (existing !== null) {
       assertOwnedBy(existing.ownerId, diverId);
-      return;
+      return this.updateBuddyLevel(manager, diverId, buddy);
     }
     await this.buddies.upsertIn(manager, diverId, {
       id: buddy.id,
@@ -456,6 +459,7 @@ export class DiveWriteService {
       baseUpdatedAt: null,
       deleted: false,
     });
+    return null;
   }
 
   /**
@@ -590,8 +594,8 @@ async function syncDecisionOf(
  * the contact's. A level is part of what the write changes: without it, a write differing from the
  * server only by a buddy's level would be taken for a replay and the level never written.
  *
- * A buddy sent as new is left out: an existing contact is never rewritten by its creation
- * (`createBuddy`), so its level is not part of what the write changes.
+ * A buddy sent as new is left out: two dives written offline may name the same new buddy with two
+ * levels. Replaying the first one, once the second has set its own, is still a replay.
  *
  * @param write the request as it would be written onto `dive` (its participation kept).
  */
