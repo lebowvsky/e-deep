@@ -1,13 +1,22 @@
 // Dive form — what the page derives from the values: bar used, state and summary of each section,
 // live preview. Computed on every render, never stored.
 import {
+  capitalize,
   formatMeasure,
   formatSpeciesCount,
   formatDiveLongDate,
   splitMinutes,
   parseNumberInput,
 } from '../format';
-import { consumedBar, CURRENT_STRENGTH_LABELS, gasMixSpoken } from '../dives';
+import {
+  consumedBar,
+  CURRENT_STRENGTH_LABELS,
+  gasMixSpoken,
+  SUIT_TYPE_LABELS,
+  TANK_MATERIAL_LABELS,
+  TIME_OF_DAY_LABELS,
+  WEATHER_LABELS,
+} from '../dives';
 import { ENTRY_TYPE_LABELS, SEA_STATE_LABELS } from '../model';
 import { toGasMix } from './convert';
 import {
@@ -58,6 +67,7 @@ function expectedFields(section: DiveFormSection, values: DiveFormValues): Expec
               ['safetyStopDepthM', filled(values.safetyStopDepthM)],
             ] as const)
           : []),
+        ...(values.stopsOk ? ([['stopsOk', true]] as const) : []),
         // Detail of the deco stops and surface interval are not stored (D-16, D-17).
         ...(values.decompression ? ([['decompression', true]] as const) : []),
         ...(values.repetitive ? ([['repetitive', true]] as const) : []),
@@ -126,6 +136,10 @@ const measure = (raw: string, unit: string) => {
   return value === null ? null : `${formatMeasure(value)} ${unit}`;
 };
 
+/** « Lest 6 kg »: a value that would not be understood alone. */
+const labelled = (field: DiveFormField, value: string | null) =>
+  value === null ? null : `${FIELD_LABELS[field]} ${value}`;
+
 function runSummary(values: DiveFormValues): string {
   const stopDuration = num(values.safetyStopDurationMin);
   const stopDepth = num(values.safetyStopDepthM);
@@ -138,6 +152,10 @@ function runSummary(values: DiveFormValues): string {
     values.decompression ? 'Paliers de déco.' : null,
     values.repetitive ? 'Successive' : null,
   ]);
+}
+
+function runDetails(values: DiveFormValues): string {
+  return values.stopsOk ? FIELD_LABELS.stopsOk : '';
 }
 
 function teamSummary(values: DiveFormValues): string {
@@ -165,6 +183,15 @@ function equipmentSummary(values: DiveFormValues): string {
   return join([gas, others === '' ? null : others]);
 }
 
+function equipmentDetails(values: DiveFormValues): string {
+  return join([
+    values.tankMaterial === null ? null : capitalize(TANK_MATERIAL_LABELS[values.tankMaterial]),
+    labelled('endPressureBar', measure(values.endPressureBar, 'bar')),
+    values.suitType === null ? null : capitalize(SUIT_TYPE_LABELS[values.suitType]),
+    labelled('weightKg', measure(values.weightKg, 'kg')),
+  ]);
+}
+
 function waterSummary(values: DiveFormValues): string | null {
   const surface = num(values.surfaceTemperatureC);
   const bottom = num(values.bottomTemperatureC);
@@ -181,6 +208,16 @@ function conditionsSummary(values: DiveFormValues): string {
     values.seaState === null ? null : SEA_STATE_LABELS[values.seaState],
     values.currentStrength === null ? null : CURRENT_STRENGTH_LABELS[values.currentStrength],
     waterSummary(values),
+  ]);
+}
+
+function conditionsDetails(values: DiveFormValues): string {
+  return join([
+    values.timeOfDay === null ? null : capitalize(TIME_OF_DAY_LABELS[values.timeOfDay]),
+    values.weather === null ? null : WEATHER_LABELS[values.weather],
+    labelled('airTemperatureC', measure(values.airTemperatureC, '°C')),
+    labelled('visibilityM', measure(values.visibilityM, 'm')),
+    filled(values.diveCenter) ? values.diveCenter.trim() : null,
   ]);
 }
 
@@ -207,10 +244,19 @@ const SUMMARIES: Record<DiveFormSection, (values: DiveFormValues) => string> = {
   notes: notesSummary,
 };
 
-/** « Air · 12 L · 200 bar · 7 mm », or « Rien pour l'instant ». */
+/** What the summary leaves out, to keep it short: told only when it would be empty without it. */
+const DETAILS: Partial<Record<DiveFormSection, (values: DiveFormValues) => string>> = {
+  run: runDetails,
+  equipment: equipmentDetails,
+  conditions: conditionsDetails,
+};
+
+/**
+ * « Air · 12 L · 200 bar · 7 mm »; failing that, what else was entered (« Lest 6 kg »); else « Rien
+ * pour l'instant ».
+ */
 export function sectionSummary(section: DiveFormSection, values: DiveFormValues): string {
-  const summary = SUMMARIES[section](values);
-  return summary === '' ? EMPTY_SECTION_SUMMARY : summary;
+  return SUMMARIES[section](values) || DETAILS[section]?.(values) || EMPTY_SECTION_SUMMARY;
 }
 
 // ── Live preview (right column) ───────────────────────────────────────────────────────────────
