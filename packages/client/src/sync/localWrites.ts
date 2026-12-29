@@ -28,6 +28,8 @@ export interface LocalDiveContext {
   diverLevelId: string;
   /** The level of a contract code (`N3`), `null` when unknown. */
   levelIdOf: (code: string) => string | null;
+  /** The contract code of a level, `null` when unknown. */
+  levelCodeOf: (id: string) => string | null;
 }
 
 const latest = (left: SyncInstant, right: SyncInstant): SyncInstant =>
@@ -65,6 +67,21 @@ function newSiteRow({ id, name, details }: SyncDiveWrite['site']): SyncSiteRecor
   };
 }
 
+/**
+ * The buddy as the dive sends it. One the server has never served goes with the level its row holds,
+ * even when the write leaves it as it is: the dive that gave it may never reach the server.
+ */
+function sentBuddy(
+  buddy: SyncDiveBuddy,
+  stored: SyncBuddyRecord | null,
+  levelCodeOf: LocalDiveContext['levelCodeOf'],
+): SyncDiveBuddy {
+  if (isServed(stored)) return { ...buddy, isNew: false };
+  const levelId = stored?.certificationLevelId ?? null;
+  const known = levelId === null ? null : levelCodeOf(levelId);
+  return { ...buddy, levelCode: buddy.levelCode ?? known, isNew: true };
+}
+
 /** The local row of a buddy of the dive: a `null` level code leaves the level as it is (D-21). */
 function buddyRow(
   { id, firstName, lastName, levelCode }: SyncDiveBuddy,
@@ -88,7 +105,8 @@ function buddyRow(
  *
  * `isNew` is decided here, whatever the caller says: a site or a buddy no pull has served yet is
  * sent as new with each dive that names it. The server creates it with the first one it accepts and
- * leaves it as is for the others, so no dive depends on the fate of another. The new site travels in
+ * leaves it as is for the others, a buddy's level apart (the last one sent wins, D-21), so no dive
+ * depends on the fate of another. The new site travels in
  * the dive, not in an entry of its own: the server creates both or neither.
  *
  * `dive.baseUpdatedAt`: the version the edit started from, `null` for a new dive.
@@ -96,7 +114,7 @@ function buddyRow(
 export function saveDiveLocally(
   store: LocalStore,
   { baseUpdatedAt, ...dive }: SyncDiveWrite,
-  { participationId, diverLevelId, levelIdOf }: LocalDiveContext,
+  { participationId, diverLevelId, levelIdOf, levelCodeOf }: LocalDiveContext,
 ): Promise<void> {
   const eventId = dive.event.id;
   return store.transaction(async (tx) => {
@@ -112,7 +130,7 @@ export function saveDiveLocally(
       {
         ...dive,
         site: { ...dive.site, isNew: !isServed(site) },
-        buddies: buddies.map(({ buddy, stored }) => ({ ...buddy, isNew: !isServed(stored) })),
+        buddies: buddies.map(({ buddy, stored }) => sentBuddy(buddy, stored, levelCodeOf)),
       },
       base,
     );

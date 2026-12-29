@@ -18,6 +18,8 @@ interface ChipProps {
   trailing?: ReactNode;
   /** On a sheet (`surface2`), a chip is one step lighter. */
   onSheet?: boolean;
+  /** On a card (`surface1`), so is it. */
+  onSurface?: boolean;
 }
 
 /** A chip of 36 pt / 32 dp, its touch target widened to the minimum of the platform. */
@@ -30,6 +32,7 @@ export function Chip({
   leading,
   trailing,
   onSheet = false,
+  onSurface = false,
 }: ChipProps) {
   const isAccent = active || selected === true;
   return (
@@ -42,6 +45,7 @@ export function Chip({
       onPress={onPress}
       style={({ pressed }) => [
         chipStyles.chip,
+        onSurface && styles.onSurface,
         onSheet && styles.onSheet,
         isAccent && styles.accent,
         pressed && Platform.OS === 'ios' && styles.pressed,
@@ -49,7 +53,11 @@ export function Chip({
     >
       {leading ?? (selected === true ? <Icon name="check" color={theme.color.accent} /> : null)}
       <Text
-        style={[chipStyles.label, onSheet && styles.onSheetLabel, isAccent && styles.accentLabel]}
+        style={[
+          chipStyles.label,
+          (onSheet || onSurface) && styles.onSheetLabel,
+          isAccent && styles.accentLabel,
+        ]}
       >
         {label}
       </Text>
@@ -125,6 +133,7 @@ const chipStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  onSurface: { backgroundColor: theme.color.surface2 },
   onSheet: { backgroundColor: theme.color.surface3 },
   onSheetLabel: { color: theme.color.textHigh },
   accent: { backgroundColor: theme.color.accentSoft },

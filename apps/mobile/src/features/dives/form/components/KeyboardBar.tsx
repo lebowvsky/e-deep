@@ -8,15 +8,20 @@ interface KeyboardBarProps {
   onPrevious?: (() => void) | undefined;
   /** Left out on the last one. */
   onNext?: (() => void) | undefined;
+  /** Only for a number that may be negative: the number pad of iOS has no minus sign. */
+  onSwitchSign?: (() => void) | undefined;
   onDone: () => void;
 }
 
 /** Over the keyboard (screen 31): the number pads have no key to move on. */
-export function KeyboardBar({ onPrevious, onNext, onDone }: KeyboardBarProps) {
+export function KeyboardBar({ onPrevious, onNext, onSwitchSign, onDone }: KeyboardBarProps) {
   return (
     <View style={styles.bar}>
       <BarButton icon="up" label="Précédent" spoken="Champ précédent" onPress={onPrevious} />
       <BarButton icon="down" label="Suivant" spoken="Champ suivant" onPress={onNext} />
+      {onSwitchSign === undefined ? null : (
+        <BarButton label="±" spoken="Changer de signe" onPress={onSwitchSign} />
+      )}
       <View style={styles.space} />
       <BarButton label="OK" spoken="OK, fermer le clavier" onPress={onDone} />
     </View>

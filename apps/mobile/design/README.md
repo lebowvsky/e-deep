@@ -395,6 +395,16 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   « Ta saisie est toujours là. Réessaie. »).
 - **M2, lot 3 : sélecteurs (35)** : ceux du système. Sur Android, sans titre, et dessinés en clair sur
   l'émulateur API 35, comme les alertes.
+- **M2, lot 4 : sections 2 à 6 (30)** : replier une section retire ses champs de l'écran, la saisie reste.
+  « Autre » (gaz) ouvre un champ « % O₂ » (« Nitrox : 22 à 40 % »). Mer : « Peu agitée », libellé partagé
+  avec le web, au lieu de « Belle ». Aucune suggestion de structure ni d'espèce.
+- **M2, lot 4 : choix dans une liste (niveau, météo)** : feuille d'actions du système sur iOS, dialogue de
+  l'app sur Android.
+- **M2, lot 4 : palanquée (34)** : la sheet reste ouverte après l'ajout d'un plongeur connu (« Ajouté »).
+  Sans maquette : étape « Nouveau plongeur » (prénom, nom), sur le modèle de `33` ; elle ferme la sheet. Le
+  plongeur lui-même est affiché par son prénom seul.
+- **M2, lot 4 : touche « ± »** : dans la barre au-dessus du clavier, pour les températures seulement, lue
+  « Changer de signe ».
 - **M1, lot 3 : Android** : les couleurs de la barre d'onglets sont fixées par l'app (sinon Material prend
   celles de l'appareil, claires). Ouvert : l'alerte de déconnexion s'affiche en clair sur l'émulateur
   API 35, malgré le thème sombre.

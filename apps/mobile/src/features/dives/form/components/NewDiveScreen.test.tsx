@@ -10,6 +10,7 @@ import { act, fireEvent, render, screen, userEvent } from '@testing-library/reac
 import { Stack, usePreventRemove } from 'expo-router';
 import {
   AccessibilityInfo,
+  ActionSheetIOS,
   Alert,
   AppState,
   Keyboard,
@@ -138,7 +139,7 @@ async function open(): Promise<void> {
       </DiveNoticeProvider>
     </QueryClientProvider>,
   );
-  await screen.findByRole('header', { name: 'L’essentiel' });
+  await screen.findByRole('header', { name: 'L’essentiel, section 1 sur 6' });
 }
 const openWithDraft = (changes: Parameters<typeof validValues>[0] = {}) => {
   drafts.load.mockResolvedValue({
@@ -153,6 +154,14 @@ const input = (name: RegExp) => screen.getByLabelText(name);
 const press = (name: string | RegExp) => user.press(field(name));
 const save = () => press('Enregistrer la plongée');
 /** Turns the wheel of iOS. */
+/** « Enregistrer » of the header, drawn by the system: there even while the keyboard is. */
+const headerSave = () => {
+  const { options } = jest.mocked(Stack.Screen).mock.lastCall?.[0] ?? {};
+  const [item] = typeof options === 'object' ? (options.unstable_headerRightItems?.({}) ?? []) : [];
+  if (item?.type !== 'button') throw new Error('No « Enregistrer » in the header');
+  return item.onPress;
+};
+
 const turnTo = (hours: number, minutes: number) =>
   fireEvent(
     screen.getByTestId('moment-wheel'),
@@ -195,13 +204,15 @@ describe('the empty form (screen 30)', () => {
       </QueryClientProvider>,
     );
     await screen.findByRole('button', { name: 'Enregistrer la plongée' });
-    expect(screen.queryByRole('header', { name: 'L’essentiel' })).not.toBeOnTheScreen();
+    expect(
+      screen.queryByRole('header', { name: 'L’essentiel, section 1 sur 6' }),
+    ).not.toBeOnTheScreen();
 
     await act(async () => {
       answer(null);
       await Promise.resolve();
     });
-    expect(screen.getByRole('header', { name: 'L’essentiel' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'L’essentiel, section 1 sur 6' })).toBeOnTheScreen();
   });
 });
 
@@ -414,11 +425,9 @@ describe('saving', () => {
     await openWithDraft();
     await save();
     // The one of the header is never disabled.
-    const { options } = jest.mocked(Stack.Screen).mock.lastCall?.[0] ?? {};
-    const [item] =
-      typeof options === 'object' ? (options.unstable_headerRightItems?.({}) ?? []) : [];
+    const saveInHeader = headerSave();
     await act(async () => {
-      if (item?.type === 'button') item.onPress();
+      saveInHeader();
       release();
       await held;
     });
@@ -493,6 +502,13 @@ describe('leaving (screen 38)', () => {
     expect(isHeld()).toBe(false);
   });
 
+  it('asks for a species still in its field too', async () => {
+    await open();
+    await press(/^Notes et/);
+    await fireEvent.changeText(input(/^Ajouter une espèce/), 'Barracuda');
+    expect(isHeld()).toBe(true);
+  });
+
   it('asks first, then deletes the draft', async () => {
     await openWithDraft();
     expect(isHeld()).toBe(true);
@@ -518,5 +534,308 @@ describe('leaving (screen 38)', () => {
 
     expect(drafts.clear).not.toHaveBeenCalled();
     expect(repeat).not.toHaveBeenCalled();
+  });
+});
+
+describe('the sections (screen 30)', () => {
+  const isOpen = (name: RegExp) => field(name).props.accessibilityState as unknown;
+
+  it('starts folded, and says what each holds', async () => {
+    await openWithDraft({ safetyStop: true, safetyStopDurationMin: '3', safetyStopDepthM: '5' });
+
+    for (const spoken of [
+      'Déroulé, section 2 sur 6, complète',
+      'Palanquée, section 3 sur 6, vide, 1 plongeur',
+      'Équipement et gaz, section 4 sur 6, vide',
+      'Conditions, section 5 sur 6, vide',
+      'Notes et observations, section 6 sur 6, vide',
+    ]) {
+      expect(field(spoken)).toBeCollapsed();
+    }
+    expect(screen.getByText('Palier de sécurité 3 min à 5 m')).toBeOnTheScreen();
+    await press(/^Déroulé/);
+    expect(field(/^Déroulé/)).toBeExpanded();
+    expect(isOpen(/^Conditions/)).toMatchObject({ expanded: false });
+    await press(/^Déroulé/);
+    expect(field(/^Déroulé/)).toBeCollapsed();
+  });
+
+  it('proposes a safety stop and the surface interval, in words', async () => {
+    // Three hours and a half after the end of the dive 3, in its own day.
+    const start = new Date(Date.parse('2026-04-09T10:12:00+02:00') + (48 + 210) * 60_000);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    await openWithDraft({
+      date: `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`,
+      entryTime: `${pad(start.getHours())}:${pad(start.getMinutes())}`,
+    });
+    await press(/^Déroulé/);
+    await user.press(screen.getByRole('switch', { name: /^Palier de sécurité/ }));
+    expect(input(/^Durée du palier, en minutes$/)).toHaveProp('value', '3');
+    expect(input(/^Profondeur du palier, en mètres$/)).toHaveProp('value', '5');
+    expect(screen.queryByText(/^Proposé/, { includeHiddenElements: true })).toBeNull();
+    await user.press(screen.getByRole('switch', { name: /^Plongée successive/ }));
+
+    expect(
+      screen.getByRole('switch', {
+        name: 'Plongée successive, Moins de 12 h après la précédente, proposé : 3 heures 30 après la plongée 3',
+      }),
+    ).toBeChecked();
+    expect(
+      screen.getByText('Proposé : 3 h 30 après la n° 3', { includeHiddenElements: true }),
+    ).toBeOnTheScreen();
+  });
+
+  it('stacks the choices and drops the numbers for an enlarged text', async () => {
+    jest
+      .spyOn(
+        jest.requireActual<typeof import('react-native')>('react-native'),
+        'useWindowDimensions',
+      )
+      .mockReturnValue({ width: 393, height: 852, scale: 3, fontScale: 2 });
+    await open();
+
+    expect(screen.queryByText('2')).not.toBeOnTheScreen();
+    expect(field(/^Déroulé, section 2 sur 6/)).toBeOnTheScreen();
+  });
+
+  it('opens the section to fix, and the links lead to its field (screen 36)', async () => {
+    await openWithDraft({ startPressureBar: '200', endPressureBar: '210' });
+    await save();
+
+    expect(field('Équipement et gaz, section 4 sur 6, à corriger')).toBeExpanded();
+    expect(field(/^Conditions/)).toBeCollapsed();
+    await press(/^Équipement/);
+    expect(screen.queryByLabelText(/^Pression fin/)).not.toBeOnTheScreen();
+    await press('Pression fin');
+    expect(input(/^Pression fin, en bars, erreur, /)).toBeOnTheScreen();
+  });
+});
+
+describe('the dive team (screen 34)', () => {
+  const buddiesSaved = () => {
+    const [entry] = device.snapshot().outbox;
+    return entry?.change.kind === 'dive' ? entry.change.record.buddies : [];
+  };
+
+  it('adds the divers of the log, whose level stays theirs until another is chosen', async () => {
+    const sheet = jest
+      .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+      .mockImplementation((options, choose) => {
+        choose(options.options.indexOf('N4 · Niveau 4'));
+      });
+    await openWithDraft();
+    await press(/^Palanquée/);
+    expect(screen.getByLabelText(/, toi, N2$/)).toBeOnTheScreen();
+    await press('Ajouter Lucas Bernard');
+    await press('Ajouter un plongeur');
+    expect(field('Lucas Bernard, 2 plongées ensemble, déjà ajouté')).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText('Rechercher un plongeur'), 'moreau in');
+    await press('Inès Moreau, 1 plongée ensemble, ajouter');
+    await press('Fermer');
+
+    expect(field('Palanquée, section 3 sur 6, complète, 3 plongeurs')).toBeOnTheScreen();
+    expect(field('Niveau, N3')).toBeOnTheScreen();
+    await press('Niveau, non précisé');
+    // A level already known cannot be taken away; this one is not known.
+    expect(sheet.mock.lastCall?.[0]).toMatchObject({ title: 'Niveau de Inès Moreau' });
+    expect(sheet.mock.lastCall?.[0].options).toContain('Non précisé');
+    expect(field('Niveau, N4')).toBeOnTheScreen();
+    await save();
+
+    expect(buddiesSaved()).toEqual([
+      expect.objectContaining({ id: 'b1', lastName: 'Bernard', levelCode: null }),
+      expect.objectContaining({ id: 'b2', lastName: 'Moreau', levelCode: 'N4' }),
+    ]);
+  });
+
+  it('creates a diver by their full name', async () => {
+    await openWithDraft();
+    await press(/^Palanquée/);
+    await press('Ajouter un plongeur');
+    await fireEvent.changeText(screen.getByLabelText('Rechercher un plongeur'), 'nadia');
+    await press('Ajouter Nadia, nouveau plongeur');
+    expect(input(/^Prénom, obligatoire$/)).toHaveProp('value', 'Nadia');
+    await press('Ajouter');
+    expect(input(/^Nom, obligatoire, erreur, indique son nom\.$/)).toBeOnTheScreen();
+    await fireEvent.changeText(input(/^Nom, /), 'Benali');
+    await press('Ajouter');
+
+    expect(screen.queryByRole('header', { name: 'Nouveau plongeur' })).not.toBeOnTheScreen();
+    expect(screen.getByText('Nadia Benali')).toBeOnTheScreen();
+    await save();
+    expect(buddiesSaved()).toEqual([
+      expect.objectContaining({ firstName: 'Nadia', lastName: 'Benali', isNew: true }),
+    ]);
+    // Drawn on the device, and sent as it is.
+    expect(buddiesSaved()[0]?.id).toMatch(/^[\da-f-]{36}$/);
+  });
+
+  it('removes a diver, and says it', async () => {
+    await openWithDraft();
+    await press(/^Palanquée/);
+    await press('Ajouter Lucas Bernard');
+    await press('Retirer Lucas Bernard');
+
+    expect(announceNow).toHaveBeenLastCalledWith('Plongeur retiré : Lucas Bernard');
+    expect(field('Ajouter Lucas Bernard')).toBeOnTheScreen();
+  });
+});
+
+describe('the gas and the pressures', () => {
+  const gas = (name: string) => screen.getByRole('radio', { name: `Gaz, ${name}` });
+
+  it('asks for the share of another mix, and keeps its field while « 32 » is typed', async () => {
+    await openWithDraft();
+    await press(/^Équipement/);
+    expect(gas('Air')).toBeSelected();
+    await user.press(gas('Nitrox 36'));
+    expect(screen.queryByLabelText(/^Oxygène/)).not.toBeOnTheScreen();
+    await user.press(gas('Autre'));
+    await fireEvent.changeText(input(/^Oxygène, en pour cent/), '32');
+    expect(gas('Autre')).toBeSelected();
+    await fireEvent.changeText(input(/^Oxygène/), '28');
+    await save();
+
+    expect([...device.snapshot().tables.participations.values()][0]).toMatchObject({
+      gasMix: 'OTHER',
+      o2Percent: 28,
+    });
+  });
+
+  it('leaves no bar behind when a choice takes the field away', async () => {
+    await openWithDraft({ safetyStop: true });
+    await press(/^Équipement/);
+    await user.press(gas('Autre'));
+    await fireEvent(input(/^Oxygène/), 'focus');
+    await user.press(gas('Air'));
+    expect(screen.queryByRole('button', { name: 'Champ suivant' })).not.toBeOnTheScreen();
+
+    await press(/^Déroulé/);
+    await fireEvent(input(/^Durée du palier/), 'focus');
+    await user.press(screen.getByRole('switch', { name: /^Palier de sécurité/ }));
+    expect(field('Enregistrer la plongée')).toBeOnTheScreen();
+  });
+
+  it('computes what was used', async () => {
+    await openWithDraft({ startPressureBar: '200', endPressureBar: '70' });
+    await press(/^Équipement/);
+
+    expect(input(/^Pression fin, en bars, 130 bars consommés$/)).toBeOnTheScreen();
+  });
+
+  it('takes a choice back on a second press', async () => {
+    await openWithDraft();
+    await press(/^Équipement/);
+    const steel = () => screen.getByRole('radio', { name: 'Matériau, Acier' });
+    await user.press(steel());
+    expect(steel()).toBeSelected();
+    await user.press(steel());
+    expect(steel()).not.toBeSelected();
+  });
+});
+
+describe('the conditions', () => {
+  it('types a negative temperature with the key over the keyboard', async () => {
+    await openWithDraft();
+    await press(/^Conditions/);
+    await fireEvent(input(/^Visibilité/), 'focus');
+    expect(screen.queryByRole('button', { name: 'Changer de signe' })).not.toBeOnTheScreen();
+    await fireEvent(input(/^Air/), 'focus');
+    await fireEvent.changeText(input(/^Air/), '5');
+    await press('Changer de signe');
+    expect(input(/^Air, en degrés$/)).toHaveProp('value', '-5');
+    await fireEvent.changeText(input(/^Air/), '');
+    await press('Changer de signe');
+    await fireEvent(input(/^Air/), 'blur');
+
+    // A sign alone is nothing, and no error is said.
+    expect(announce).not.toHaveBeenCalled();
+    expect(input(/^Air, en degrés$/)).toHaveProp('value', '');
+  });
+
+  it('moves over what no keyboard fills', async () => {
+    await openWithDraft();
+    await press(/^Conditions/);
+    await fireEvent(input(/^Profondeur max/), 'focus');
+    expect(field('Champ suivant')).toBeEnabled();
+    await fireEvent(input(/^Visibilité/), 'focus');
+    expect(field('Champ suivant')).toBeDisabled();
+  });
+
+  it('leaves no bar behind when the section of the field is folded', async () => {
+    await openWithDraft();
+    await press(/^Conditions/);
+    await fireEvent(input(/^Visibilité/), 'focus');
+    await press(/^Conditions/);
+
+    expect(screen.queryByRole('button', { name: 'Champ suivant' })).not.toBeOnTheScreen();
+    expect(field('Enregistrer la plongée')).toBeOnTheScreen();
+  });
+
+  it('saves over a sign left alone, and says no error for it', async () => {
+    await openWithDraft();
+    await press(/^Conditions/);
+    await fireEvent(input(/^Air/), 'focus');
+    await press('Changer de signe');
+    await act(async () => {
+      headerSave()();
+      await Promise.resolve();
+    });
+
+    expect(mockRouter.dismissTo).toHaveBeenCalled();
+    expect([...device.snapshot().tables.events.values()][0]?.airTemperatureC).toBeNull();
+  });
+
+  it('chooses the weather in the list of the platform', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await openWithDraft();
+    // Not `user`: the ripple of Android needs a native view.
+    await fireEvent.press(field(/^Conditions/));
+    await fireEvent.press(field('Météo, aucun choix'));
+    expect(screen.getByRole('radio', { name: 'Non précisée' })).toBeChecked();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Nuageux' }));
+
+    expect(field('Météo, Nuageux')).toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Météo' })).not.toBeOnTheScreen();
+  });
+});
+
+describe('the notes and the species', () => {
+  const species = () =>
+    [...device.snapshot().tables.participations.values()][0]?.observations.map(
+      ({ label }) => label,
+    );
+
+  it('adds a species on « OK » of the keyboard, once, and removes it', async () => {
+    await openWithDraft();
+    await press(/^Notes et/);
+    for (const text of ['Mérou brun', ' mérou BRUN ', 'Murène']) {
+      await fireEvent.changeText(input(/^Ajouter une espèce/), text);
+      await fireEvent(input(/^Ajouter une espèce/), 'submitEditing');
+    }
+    expect(input(/^Ajouter une espèce/)).toHaveProp('value', '');
+    await press('Mérou brun, retirer');
+    expect(announceNow).toHaveBeenLastCalledWith('Espèce retirée : Mérou brun');
+    await save();
+
+    expect(species()).toEqual(['Murène']);
+  });
+
+  it('saves the species still in its field', async () => {
+    await openWithDraft();
+    await press(/^Notes et/);
+    await fireEvent.changeText(input(/^Ajouter une espèce/), 'Barracuda');
+    await save();
+
+    expect(species()).toEqual(['Barracuda']);
+  });
+
+  it('does not lose it either when the save is refused', async () => {
+    await openWithDraft({ maxDepthM: '' });
+    await press(/^Notes et/);
+    await fireEvent.changeText(input(/^Ajouter une espèce/), 'Barracuda');
+    await save();
+
+    expect(field('Barracuda, retirer')).toBeOnTheScreen();
   });
 });

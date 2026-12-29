@@ -12,6 +12,7 @@ import {
   type DiveFormTarget,
   type DiveFormValues,
   type SaveDiveInput,
+  type TeamMemberValue,
   type ValidationContext,
 } from '@e-deep/client/dive-form';
 import { useCallback, useEffect, useReducer, useRef } from 'react';
@@ -51,7 +52,13 @@ export interface DiveForm {
   change: <K extends DiveFormField>(field: K, value: DiveFormValues[K]) => void;
   /** The diver leaves the field: it is checked. */
   blur: (field: DiveFormField) => void;
-  submit: () => Promise<SubmitOutcome>;
+  /** The key of the new row is drawn here: it becomes the id of a new contact. */
+  addMember: (member: Omit<TeamMemberValue, 'key'>) => void;
+  removeMember: (key: string) => void;
+  /** `level`: a code of the contract, `''` for none. */
+  setMemberLevel: (key: string, level: string) => void;
+  /** `typed`: values still in a field that adds them on leaving it. */
+  submit: (typed?: Partial<DiveFormValues>) => Promise<SubmitOutcome>;
   /** The diver gives the entry up: its draft is deleted, and none is written any more. */
   abandon: () => void;
 }
@@ -142,13 +149,18 @@ export function useDiveForm({
     drafts.clear(draftKey).catch(() => undefined);
   };
 
-  const submit = async (): Promise<SubmitOutcome> => {
+  const submit = async (typed: Partial<DiveFormValues> = {}): Promise<SubmitOutcome> => {
     if (isClosed.current) return { status: 'busy' };
-    const issues = validateDiveForm(values, context);
+    const submitted = { ...values, ...typed };
+    if (Object.keys(typed).length > 0) {
+      dispatch({ type: 'merge', values: typed, context });
+      pending.current = { values: submitted, ids };
+    }
+    const issues = validateDiveForm(submitted, context);
     dispatch({ type: 'submitValidated', issues });
     if (issues.errors.length > 0) return { status: 'invalid', fields: issueFields(issues.errors) };
     // The local save tells by itself a site the server does not have.
-    const input = toSaveDiveInput(values, target, ids, () => true);
+    const input = toSaveDiveInput(submitted, target, ids, () => true);
     // The app may stop during the save: the draft is up to date first.
     flush();
     isClosed.current = true;
@@ -170,6 +182,15 @@ export function useDiveForm({
     isDirty,
     change: useCallback((field, value) => dispatch(changeAction(field, value, context)), [context]),
     blur: useCallback((field) => dispatch({ type: 'blur', field, context }), [context]),
+    addMember: useCallback(
+      (member) => dispatch({ type: 'addMember', member: { ...member, key: newId() }, context }),
+      [context],
+    ),
+    removeMember: useCallback((key) => dispatch({ type: 'removeMember', key, context }), [context]),
+    setMemberLevel: useCallback(
+      (key, level) => dispatch({ type: 'setMemberLevel', key, level, context }),
+      [context],
+    ),
     submit,
     abandon: () => {
       isClosed.current = true;

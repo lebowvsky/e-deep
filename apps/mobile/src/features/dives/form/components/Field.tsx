@@ -25,7 +25,14 @@ interface FieldFrameProps extends FieldIssues {
  * The label over a field and the help or the message under it. Both are hidden from the screen
  * readers: the field says them in its own name, in one go.
  */
-function FieldFrame({ label, required = false, hint, error, warning, children }: FieldFrameProps) {
+export function FieldFrame({
+  label,
+  required = false,
+  hint,
+  error,
+  warning,
+  children,
+}: FieldFrameProps) {
   return (
     <View style={styles.frame}>
       <Text style={styles.label} {...DECORATIVE}>
@@ -38,7 +45,7 @@ function FieldFrame({ label, required = false, hint, error, warning, children }:
   );
 }
 
-function FieldNote({ hint, error, warning }: FieldIssues & { hint?: string | undefined }) {
+export function FieldNote({ hint, error, warning }: FieldIssues & { hint?: string | undefined }) {
   const message = error ?? warning;
   if (message === undefined) {
     return hint === undefined ? null : (
@@ -136,10 +143,13 @@ type InputFieldProps = FieldIssues &
   Omit<TextInputProps, 'style' | 'accessibilityLabel' | 'editable'> & {
     ref?: Ref<ComponentRef<typeof TextInput>>;
     label: string;
-    required?: boolean;
+    /** Whole words, when the label counts on what is around it. */
+    spokenLabel?: string | undefined;
+    required?: boolean | undefined;
     hint?: string | undefined;
-    leading?: IconName;
-    /** « m », and in whole words « en mètres ». */
+    spokenHint?: string | undefined;
+    leading?: IconName | undefined;
+    /** « m », and in whole words « mètres ». */
     unit?: { short: string; spoken: string };
     isActive: boolean;
   };
@@ -148,8 +158,10 @@ type InputFieldProps = FieldIssues &
 export function InputField({
   ref,
   label,
+  spokenLabel = label,
   required,
   hint,
+  spokenHint = hint,
   error,
   warning,
   leading,
@@ -165,17 +177,17 @@ export function InputField({
         <TextInput
           ref={ref}
           accessibilityLabel={spokenField({
-            label,
+            label: spokenLabel,
             required: required ?? false,
-            unit: unit?.spoken,
-            hint,
+            unit: unit === undefined ? undefined : `en ${unit.spoken}`,
+            hint: spokenHint,
             ...issues,
           })}
           placeholderTextColor={theme.color.textLow}
           cursorColor={theme.color.accent}
           selectionColor={theme.color.accent}
           keyboardAppearance="dark"
-          style={styles.input}
+          style={input.multiline === true ? styles.area : styles.input}
           {...input}
         />
         {unit === undefined ? null : (
@@ -251,6 +263,14 @@ const styles = StyleSheet.create({
     minHeight: theme.size.field,
     color: theme.color.textHigh,
     fontVariant: ['tabular-nums'],
+  },
+  area: {
+    ...nativeTextVariant('body'),
+    flex: 1,
+    minHeight: theme.size.notesMin,
+    paddingVertical: theme.space[3],
+    textAlignVertical: 'top',
+    color: theme.color.textHigh,
   },
   unit: {
     ...nativeTextVariant('body'),

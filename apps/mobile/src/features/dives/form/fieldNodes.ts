@@ -46,13 +46,23 @@ export function createFieldNodes<Field extends string>() {
     onResize: (visibleHeight: number) => {
       height = visibleHeight;
     },
+    /** The typed fields on screen just before and after `field`, in the order given. */
+    neighboursOf: (field: Field, order: readonly Field[]) => {
+      const shown = order.filter((other) => inputs.get(other));
+      const index = shown.indexOf(field);
+      return { previous: shown[index - 1] ?? null, next: shown[index + 1] ?? null };
+    },
     scrollToTop: () => scroller?.scrollTo({ y: 0, animated: true }),
     /** Scrolls just enough to show the whole field. */
     reveal: (field: Field) => {
       if (content === null) return;
       frames.get(field)?.measureLayout(content, (_x, y, _width, fieldHeight) => {
         const bottom = y + fieldHeight;
-        if (y >= top && bottom <= top + height) return;
+        // Long notes: the system follows the cursor.
+        if (fieldHeight > height) return;
+        // The system stops at the text itself, which hides the edge of the field.
+        const edge = theme.space[2];
+        if (y - edge >= top && bottom + edge <= top + height) return;
         const margin = theme.space[4];
         const target = y < top ? y - margin : bottom - height + margin;
         scroller?.scrollTo({ y: Math.max(0, target), animated: true });

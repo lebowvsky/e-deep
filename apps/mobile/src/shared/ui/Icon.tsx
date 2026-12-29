@@ -32,6 +32,9 @@ const SYMBOLS = {
   device: { ios: 'iphone', android: 'smartphone' },
   error: { ios: 'exclamationmark.circle', android: 'error' },
   done: { ios: 'checkmark.circle', android: 'check_circle' },
+  empty: { ios: 'circle', android: 'radio_button_unchecked' },
+  partial: { ios: 'circle.lefthalf.filled', android: 'contrast' },
+  addDiver: { ios: 'person.badge.plus', android: 'person_add' },
   signOut: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
 } as const satisfies Record<string, Exclude<SymbolViewProps['name'], string>>;
 
