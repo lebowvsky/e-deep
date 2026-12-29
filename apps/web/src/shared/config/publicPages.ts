@@ -17,11 +17,10 @@ export const BETA_CONTACT_MESSAGE = 'Contacte la personne qui t’a invité à l
 
 /**
  * Who answers for the personal data (GDPR, art. 13), named by the privacy policy.
- * To fill in before the policy is published: both values are still placeholders.
  */
 export const DATA_CONTROLLER = {
-  name: '[nom du responsable]',
-  email: '[adresse e-mail de contact]',
+  name: 'Brice Le Gallo Tastet',
+  email: 'contact@edeep-diving.com',
 } as const;
 
 /** Date of the privacy policy: changes with its text. */

@@ -127,8 +127,9 @@ export function PrivacyPage() {
           </li>
           <li>
             <strong>OVHcloud</strong> (OVH SAS, France) héberge le service à Londres, au
-            Royaume-Uni, et les sauvegardes chiffrées à Gravelines, en France. La Commission
-            européenne reconnaît que le Royaume-Uni protège les données de façon équivalente.
+            Royaume-Uni, et les sauvegardes chiffrées à Gravelines, en France, et reçoit les e-mails
+            que tu nous écris. La Commission européenne reconnaît que le Royaume-Uni protège les
+            données de façon équivalente.
           </li>
           <li>
             <strong>OpenFreeMap</strong> (Hyperknot Software Kft., Hongrie) fournit le fond de
