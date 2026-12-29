@@ -210,6 +210,45 @@ describe('createSyncController', () => {
     expect(controller.getSnapshot().isRunning).toBe(false);
   });
 
+  /** Opens the check of the first cycle only once released. */
+  function gatedCheck() {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const check = jest.fn(() => gate.then(() => verified));
+    return { check, release: () => release() };
+  }
+
+  it('runs another cycle for a write made during one, whose push may have passed', async () => {
+    answerPulls(page(), page(), page());
+    const { check, release } = gatedCheck();
+    const controller = createSyncController();
+    const session = sessionOf(createMemoryLocalStore({ syncState: PULLED }), check);
+
+    const running = controller.run(session, 'automatic');
+    void controller.run(session, 'write');
+    void controller.run(session, 'write');
+    release();
+    await running;
+
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(controller.getSnapshot()).toMatchObject({ isRunning: false, issue: null });
+  });
+
+  it('does not insist after a failure: the write goes with the next cycle', async () => {
+    answerPulls();
+    const { check, release } = gatedCheck();
+    const controller = createSyncController();
+    const session = sessionOf(createMemoryLocalStore({ syncState: PULLED }), check);
+
+    const running = controller.run(session, 'automatic');
+    void controller.run(session, 'write');
+    release();
+    await running;
+
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(controller.getSnapshot().issue).toBe('unreachable');
+  });
+
   it('ends the session when its token is gone', async () => {
     jest.mocked(readToken).mockResolvedValue(null);
     const session = sessionOf(createMemoryLocalStore());

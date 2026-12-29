@@ -11,6 +11,10 @@ import {
 } from '@e-deep/client/format';
 import { othersInTeam } from '@e-deep/client/model';
 
+import type { UnsentState } from '@/shared/lib/localStore/logbook';
+
+import { UNSENT_TEXT } from './unsentText';
+
 /** « 8 plongées trouvées », for a search */
 export function foundDives(count: number): string {
   return count === 0
@@ -48,8 +52,14 @@ function spokenList(names: readonly string[]): string {
 /**
  * « Plongée 127, jeudi 9 avril, Pointe de la Revellata, Calvi, Corse, 32,4 mètres, plongée la plus
  * profonde, 48 minutes, avec Lucas Bernard et Inès Moreau ». `withYear`: outside the months.
+ * `unsent`: said last, « en attente de synchronisation ».
  */
-export function spokenDive(dive: LoggedDive, isDeepest: boolean, withYear = false): string {
+export function spokenDive(
+  dive: LoggedDive,
+  isDeepest: boolean,
+  withYear = false,
+  unsent: UnsentState | null = null,
+): string {
   const others = othersInTeam(dive.team).map((member) =>
     formatFullName(member.firstName, member.lastName),
   );
@@ -62,6 +72,7 @@ export function spokenDive(dive: LoggedDive, isDeepest: boolean, withYear = fals
     isDeepest ? 'plongée la plus profonde' : null,
     spokenDuration(dive.durationMin),
     others.length > 0 ? `avec ${spokenList(others)}` : null,
+    unsent === null ? null : UNSENT_TEXT[unsent].spoken,
   ]
     .filter((part) => part !== null && part !== undefined)
     .join(', ');

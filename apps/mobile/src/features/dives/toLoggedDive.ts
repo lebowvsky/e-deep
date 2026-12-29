@@ -5,13 +5,15 @@ import { formatInitials, placeLabel } from '@e-deep/client/format';
 import { toGeoPoint, type DiveMember } from '@e-deep/client/model';
 
 import type { SessionMe } from '@/features/auth/api/sessionMe';
-import type { LocalBuddy, LocalDive } from '@/shared/lib/localStore/logbook';
+import type { LocalBuddy, LocalDive, UnsentState } from '@/shared/lib/localStore/logbook';
 
 /**
  * A dive of the log with all its detail: the device holds it whole. Without what the sync leaves out:
  * the connection that proposed it and its technical instants.
  */
-export type LogbookDive = Omit<DiveDetailView, 'sharedBy' | 'createdAt' | 'updatedAt'>;
+export type LogbookDive = Omit<DiveDetailView, 'sharedBy' | 'createdAt' | 'updatedAt'> & {
+  unsent: UnsentState | null;
+};
 
 /** The diver in their own teams: the device only keeps their first name. */
 export function toSelfMember({ id, firstName }: SessionMe['diver']): DiveMember {
@@ -29,8 +31,32 @@ function toBuddyMember({ id, firstName, lastName, level }: LocalBuddy) {
   };
 }
 
+/** `site` is missing only between a conflict and the pull that follows it. */
+function toLoggedSite(siteId: string, site: LocalDive['site']): LogbookDive['site'] {
+  if (site === null) {
+    return {
+      id: siteId,
+      name: 'Site à synchroniser',
+      place: null,
+      region: null,
+      regionName: null,
+      position: null,
+      area: null,
+    };
+  }
+  return {
+    id: site.id,
+    name: site.name,
+    place: placeLabel(site.locality, site.region),
+    region: site.region === null ? null : toRegionKey(site.region),
+    regionName: site.region,
+    position: toGeoPoint(site.latitude, site.longitude),
+    area: site.area,
+  };
+}
+
 export function toLoggedDive(
-  { number, event, participation, site, buddies, diverLevel }: LocalDive,
+  { number, event, participation, site, buddies, diverLevel, unsent }: LocalDive,
   self: DiveMember,
 ): LogbookDive {
   const { safetyStopDurationMin: stopMin, safetyStopDepthM: stopM } = participation;
@@ -39,15 +65,7 @@ export function toLoggedDive(
     number,
     date: event.startedAt,
     utcOffsetMinutes: event.utcOffsetMinutes,
-    site: {
-      id: site.id,
-      name: site.name,
-      place: placeLabel(site.locality, site.region),
-      region: site.region === null ? null : toRegionKey(site.region),
-      regionName: site.region,
-      position: toGeoPoint(site.latitude, site.longitude),
-      area: site.area,
-    },
+    site: toLoggedSite(event.siteId, site),
     team: [{ ...self, level: diverLevel }, ...buddies.map(toBuddyMember)],
     depthMaxM: participation.maxDepthM,
     durationMin: participation.durationMin,
@@ -81,5 +99,6 @@ export function toLoggedDive(
       weightKg: participation.weightKg,
     },
     observations: participation.observations,
+    unsent,
   };
 }

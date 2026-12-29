@@ -20,10 +20,16 @@ const SYMBOLS = {
   diver: { ios: 'person', android: 'person' },
   close: { ios: 'xmark', android: 'close' },
   check: { ios: 'checkmark', android: 'check' },
+  waiting: { ios: 'clock', android: 'schedule' },
+  menu: { ios: 'ellipsis', android: 'more_vert' },
+  delete: { ios: 'trash', android: 'delete' },
   signOut: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
 } as const satisfies Record<string, Exclude<SymbolViewProps['name'], string>>;
 
 export type IconName = keyof typeof SYMBOLS;
+
+/** For the items that iOS draws itself (bar, menu). */
+export const iosSymbolOf = (name: IconName) => SYMBOLS[name].ios;
 
 interface IconProps {
   name: IconName;

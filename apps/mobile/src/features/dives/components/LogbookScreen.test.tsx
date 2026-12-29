@@ -7,11 +7,12 @@ import { AccessibilityInfo, BackHandler } from 'react-native';
 import { useSession, type Session } from '@/features/auth/session/SessionProvider';
 import { DIVER_ID, meResponse } from '@/features/auth/testing/sessionFixtures';
 import { useSync, type Sync } from '@/features/sync/SyncProvider';
-import type { LocalDive } from '@/shared/lib/localStore/logbook';
+import type { LocalChanges, LocalDive } from '@/shared/lib/localStore/logbook';
 import { MalformedLocalRowError } from '@/shared/lib/localStore/rows';
 import { queryClient } from '@/shared/lib/query/queryClient';
 
 import { ANNOUNCEMENT_DELAY_MS } from '../hooks/useCountAnnouncement';
+import { DiveNoticeProvider } from '../DiveNotice';
 import { LogbookScreen } from './LogbookScreen';
 
 // No native side gives the insets of the sheet, which waits for them.
@@ -32,6 +33,7 @@ jest.mock('@/features/auth/session/SessionProvider', () => ({ useSession: jest.f
 jest.mock('@/features/sync/SyncProvider', () => ({ useSync: jest.fn() }));
 
 const read = jest.fn<Promise<LocalDive[]>, []>();
+const countChanges = jest.fn<Promise<LocalChanges>, []>();
 const refresh = jest.fn<Promise<void>, []>();
 let announce: jest.SpiedFunction<typeof AccessibilityInfo.announceForAccessibility>;
 
@@ -42,13 +44,15 @@ const UP_TO_DATE: Sync = {
   lastPulledAt: new Date().toISOString(),
   issue: null,
   refresh,
+  sendLocalWrite: jest.fn(),
 };
 
 const session: Session = {
   status: 'signed-in',
   me: meResponse(),
   store: { transaction: jest.fn() },
-  logbook: { read },
+  localWrites: { transaction: jest.fn() },
+  logbook: { read, countChanges },
   downloadMark: { read: jest.fn(), write: jest.fn() },
   countUnsynced: () => Promise.resolve(0),
   check: jest.fn(),
@@ -75,6 +79,7 @@ const DIVES: LocalDive[] = [
       { ...syncBuddy('b2', { firstName: 'Inès', lastName: 'Moreau' }), level: null },
     ],
     diverLevel: null,
+    unsent: null,
   },
   {
     number: 2,
@@ -83,6 +88,7 @@ const DIVES: LocalDive[] = [
     site: syncSite('s2', { name: 'La Bibliothèque', region: 'Corse' }),
     buddies: [],
     diverLevel: null,
+    unsent: null,
   },
   {
     number: 1,
@@ -91,6 +97,7 @@ const DIVES: LocalDive[] = [
     site: syncSite('s3', { name: 'Épave du Donator' }),
     buddies: [],
     diverLevel: null,
+    unsent: null,
   },
 ];
 
@@ -103,7 +110,9 @@ function pullToRefresh(): void {
 
 const page = () => (
   <QueryClientProvider client={queryClient}>
-    <LogbookScreen />
+    <DiveNoticeProvider>
+      <LogbookScreen />
+    </DiveNoticeProvider>
   </QueryClientProvider>
 );
 function withSync(change: Partial<Sync>): void {
@@ -119,6 +128,7 @@ beforeEach(() => {
   jest.mocked(useSession).mockReturnValue(session);
   withSync({});
   read.mockResolvedValue(DIVES);
+  countChanges.mockResolvedValue({ waiting: 0, blocked: 0 });
   refresh.mockResolvedValue(undefined);
 });
 
@@ -192,6 +202,43 @@ describe('the log (screen 10)', () => {
     await act(() => finish());
 
     expect(announce.mock.calls).toEqual([['Synchronisation en cours'], ['À jour']]);
+  });
+
+  it('says what a requested sync has left to send', async () => {
+    countChanges.mockResolvedValue({ waiting: 0, blocked: 1 });
+    let finish: () => void = () => undefined;
+    refresh.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { rerender } = await render(page());
+    await screen.findByText('La Bibliothèque');
+    await act(() => pullToRefresh());
+    withSync({ isRunning: true });
+    await rerender(page());
+    withSync({});
+    await rerender(page());
+    await act(() => finish());
+
+    expect(announce).toHaveBeenLastCalledWith('1 modification bloquée');
+  });
+
+  it('marks the dives the server does not have as they are', async () => {
+    countChanges.mockResolvedValue({ waiting: 3, blocked: 2 });
+    const [first, second, third] = DIVES;
+    if (!first || !second || !third) throw new Error('three dives');
+    read.mockResolvedValue([
+      { ...first, unsent: 'waiting' },
+      { ...second, unsent: 'to-fix' },
+      { ...third, unsent: 'refused' },
+    ]);
+    await render(page());
+
+    expect(
+      await screen.findByLabelText('3 modifications en attente, 2 bloquées'),
+    ).toHaveTextContent('3 en attente·2 bloquées');
+    expect(
+      screen.getByLabelText(/^Plongée 3, .*, en attente de synchronisation$/),
+    ).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Plongée 2, .*, à corriger$/)).toHaveTextContent(/À corriger$/);
+    expect(screen.getByLabelText(/^Plongée 1, .*, refusée$/)).toHaveTextContent(/Refusée$/);
   });
 
   it('says that an automatic sync failed', async () => {
@@ -456,5 +503,8 @@ it('keeps nothing of another diver in the same cache entry', async () => {
       .getQueryCache()
       .getAll()
       .map(({ queryKey }) => queryKey),
-  ).toEqual([['local', 'logbook', DIVER_ID]]);
+  ).toEqual([
+    ['local', 'logbook', DIVER_ID],
+    ['local', 'changes', DIVER_ID],
+  ]);
 });

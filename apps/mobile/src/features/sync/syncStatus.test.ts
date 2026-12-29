@@ -1,4 +1,10 @@
-import { APP_OUTDATED, FINISH_ON_THE_WEB, spokenTimeAgo, syncStatusOf } from './syncStatus';
+import {
+  APP_OUTDATED,
+  FINISH_ON_THE_WEB,
+  spokenChanges,
+  spokenTimeAgo,
+  syncStatusOf,
+} from './syncStatus';
 
 const NOW = new Date('2026-12-28T12:00:00.000Z');
 const PULLED = '2026-12-28T11:58:00.000000Z';
@@ -13,6 +19,27 @@ describe('syncStatusOf', () => {
       spoken: 'À jour, synchronisé il y a 2 minutes',
       canRetry: false,
     });
+  });
+
+  it.each([
+    [{ waiting: 1, blocked: 0 }, 'neutral', '1 en attente', undefined],
+    [{ waiting: 3, blocked: 2 }, 'neutral', '3 en attente', '2 bloquées'],
+    [{ waiting: 0, blocked: 1 }, 'warning', '1 bloquée', undefined],
+  ])('is not « À jour » with changes to send (%j)', (changes, tone, label, blockedLabel) => {
+    const status = syncStatusOf(idle, NOW, changes);
+    expect(status).toMatchObject({ tone, label, spoken: spokenChanges(changes) });
+    expect(status?.blockedLabel).toBe(blockedLabel);
+  });
+
+  it.each([
+    [{ waiting: 1, blocked: 0 }, 'Ta modification reste sur l’appareil.'],
+    [{ waiting: 1, blocked: 2 }, 'Tes 3 modifications restent sur l’appareil.'],
+  ])('says after a failure that nothing entered is lost (%j)', (changes, note) => {
+    expect(syncStatusOf({ ...idle, issue: 'unreachable' }, NOW, changes)).toMatchObject({ note });
+    // What to do about it comes first.
+    expect(syncStatusOf({ ...idle, issue: 'client-outdated' }, NOW, changes)?.note).toBe(
+      APP_OUTDATED,
+    );
   });
 
   it('says nothing before the first cycle', () => {
@@ -52,4 +79,13 @@ it.each([
   ['à l’instant', 'à l’instant'],
 ])('spells out the units of « %s »', (short, spoken) => {
   expect(spokenTimeAgo(short)).toBe(spoken);
+});
+
+it.each([
+  [{ waiting: 0, blocked: 0 }, 'À jour'],
+  [{ waiting: 1, blocked: 0 }, '1 modification en attente'],
+  [{ waiting: 3, blocked: 2 }, '3 modifications en attente, 2 bloquées'],
+  [{ waiting: 0, blocked: 2 }, '2 modifications bloquées'],
+])('says the changes left to send (%j)', (changes, spoken) => {
+  expect(spokenChanges(changes)).toBe(spoken);
 });

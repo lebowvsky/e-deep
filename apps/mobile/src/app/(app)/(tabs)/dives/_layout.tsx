@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 
+import { DiveNoticeProvider } from '@/features/dives/DiveNotice';
 import { tabStackOptions } from '@/shared/ui/tabStackOptions';
 
 const options = { title: 'Carnet' } as const;
@@ -15,9 +16,11 @@ export const unstable_settings = { anchor: 'index' };
 
 export default function DivesLayout() {
   return (
-    <Stack screenOptions={tabStackOptions}>
-      <Stack.Screen name="index" options={options} />
-      <Stack.Screen name="[id]" options={detailOptions} />
-    </Stack>
+    <DiveNoticeProvider>
+      <Stack screenOptions={tabStackOptions}>
+        <Stack.Screen name="index" options={options} />
+        <Stack.Screen name="[id]" options={detailOptions} />
+      </Stack>
+    </DiveNoticeProvider>
   );
 }

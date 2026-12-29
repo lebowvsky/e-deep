@@ -547,3 +547,31 @@ describe('the participation of a dive created on the device', () => {
     expect(idsOf(store, 'participations')).toEqual([]);
   });
 });
+
+describe('a site deleted on the server', () => {
+  const localTables = { sites: [syncSite('s1')], events: [syncEvent('e1', 's1')] };
+
+  it('stays while the outbox holds a dive that names it', async () => {
+    const store = createMemoryLocalStore({
+      tables: localTables,
+      outbox: [outboxEntry(1, diveChange('e1', 'S1', null))],
+    });
+
+    const counts = await applyPage(store, syncPage({ sites: [siteTombstone('s1')] }));
+
+    expect(counts).toMatchObject({ held: 1, deleted: 0 });
+    expect(idsOf(store, 'sites')).toEqual(['s1']);
+  });
+
+  it('goes when it was merged, the held dive moved to its target', async () => {
+    const store = createMemoryLocalStore({
+      tables: { ...localTables, sites: [syncSite('s1'), syncSite('s2')] },
+      outbox: [outboxEntry(1, diveChange('e1', 's1', null))],
+    });
+
+    await applyPage(store, syncPage({ sites: [siteTombstone('s1', 's2')] }));
+
+    expect(idsOf(store, 'sites')).toEqual(['s2']);
+    expect(store.snapshot().tables.events.get('e1')?.siteId).toBe('s2');
+  });
+});

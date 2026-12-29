@@ -36,6 +36,12 @@ export interface SignedInSession {
   me: SessionMe;
   /** The diver's encrypted database; refuses every transaction once the session is purged. */
   store: LocalStore;
+  /**
+   * The same database, for what the diver writes: refused as soon as the session starts to end. A
+   * sign-out has already told what it loses; a write accepted after that would be lost in silence.
+   * @throws ConnectionClosingError then.
+   */
+  localWrites: LocalStore;
   /** The dives of that database, as the screens read them. */
   logbook: Logbook;
   /** Whether this device once held the whole log. */
@@ -175,10 +181,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (checked.status === 'other-diver') await purgeAndEnd();
         return checked;
       };
+      const store = createSqliteLocalStore(connection);
+      const refuseOnceEnded = () => {
+        if (generation.current !== own) throw new ConnectionClosingError();
+      };
       return {
         status: 'signed-in',
         me,
-        store: createSqliteLocalStore(connection),
+        store,
+        localWrites: {
+          transaction: (work) =>
+            store.transaction(async (tx) => {
+              refuseOnceEnded();
+              const result = await work(tx);
+              // Ended while it wrote: rolled back, rather than purged once reported as saved.
+              refuseOnceEnded();
+              return result;
+            }),
+        },
         logbook: createLogbook(connection),
         downloadMark: createDownloadMark(connection),
         countUnsynced: () =>

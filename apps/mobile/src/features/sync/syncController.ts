@@ -38,8 +38,11 @@ export interface SyncSnapshot {
   issue: SyncIssue | null;
 }
 
-/** `automatic`: launch, sign-in, return to the foreground. `manual`: the diver asked. */
-export type SyncTrigger = 'automatic' | 'manual';
+/**
+ * `automatic`: launch, sign-in, return to the foreground. `manual`: the diver asked. `write`: a local
+ * write to send, which waits like an automatic one after a 429.
+ */
+export type SyncTrigger = 'automatic' | 'manual' | 'write';
 
 export type SyncSession = Pick<
   SignedInSession,
@@ -87,6 +90,8 @@ export function createSyncController(now: () => number = Date.now): SyncControll
   let running: Promise<void> | null = null;
   // Back in the foreground during a cycle: the system may have cut its requests in the background.
   let askedMeanwhile = false;
+  // Written during a cycle, whose push may have passed: another one follows.
+  let writtenMeanwhile = false;
   let throttledUntil = 0;
 
   const publish = (change: Partial<SyncSnapshot>) => {
@@ -147,9 +152,15 @@ export function createSyncController(now: () => number = Date.now): SyncControll
   const cycle = async (session: SyncSession): Promise<void> => {
     askedMeanwhile = false;
     publish({ isRunning: true, issue: null });
-    let issue = await settle(session);
-    if (issue === 'unreachable' && askedMeanwhile) issue = await settle(session);
-    const logState = await readLogState(session).catch(() => ({}));
+    let issue: SyncIssue | null;
+    let logState: Partial<SyncSnapshot>;
+    do {
+      writtenMeanwhile = false;
+      issue = await settle(session);
+      if (issue === 'unreachable' && askedMeanwhile) issue = await settle(session);
+      logState = await readLogState(session).catch(() => ({}));
+      // Nothing is awaited between this test and the end of the cycle: no write is missed.
+    } while (writtenMeanwhile && issue === null);
     running = null;
     publish({ isRunning: false, issue, ...logState });
   };
@@ -162,10 +173,11 @@ export function createSyncController(now: () => number = Date.now): SyncControll
     },
     run: (session, trigger) => {
       if (running !== null) {
-        askedMeanwhile = true;
+        if (trigger === 'write') writtenMeanwhile = true;
+        else askedMeanwhile = true;
         return running;
       }
-      if (trigger === 'automatic' && now() < throttledUntil) return Promise.resolve();
+      if (trigger !== 'manual' && now() < throttledUntil) return Promise.resolve();
       running = cycle(session);
       return running;
     },

@@ -9,7 +9,7 @@ import { Alert, AppState, Text, type AppStateStatus } from 'react-native';
 import { openDiverDatabase } from '@/shared/lib/db/database';
 import { DatabasePurgeError, purgeLocalData } from '@/shared/lib/db/purge';
 import { writeLock } from '@/shared/lib/secureStore/secureStore';
-import { endTransactions } from '@/shared/lib/db/transaction';
+import { ConnectionClosingError, endTransactions } from '@/shared/lib/db/transaction';
 
 import { toStoredProfile } from '../api/sessionMe';
 import { installFakeDevice, type FakeDevice } from '../testing/fakeDevice';
@@ -619,6 +619,40 @@ describe('401 of an authenticated call', () => {
     expect(writeLock).toHaveBeenCalledTimes(1);
     expect(purgeLocalData).not.toHaveBeenCalled();
     expect(device).toEqual({ token: null, diverId: DIVER_ID, dbKey: false, isLocked: true });
+  });
+
+  it('refuses a local write once a sign-out has begun, which would lose it', async () => {
+    const { localWrites, store } = signedIn();
+    await localWrites.transaction((tx) => tx.upsert('sites', syncSite('before')));
+    let revoke: () => void = () => undefined;
+    answer({
+      'POST mobile/auth/logout': () =>
+        new Promise((resolve) => (revoke = () => resolve(jsonResponse(204)))),
+    });
+
+    // One write is under way, another comes while the API is told.
+    let finish: () => void = () => undefined;
+    const underWay = localWrites.transaction(async (tx) => {
+      await tx.upsert('sites', syncSite('during'));
+      await new Promise<void>((resolve) => (finish = resolve));
+    });
+    const settled = Promise.allSettled([underWay]);
+    const signingOut = signedIn().signOut();
+    const late = localWrites.transaction((tx) => tx.upsert('sites', syncSite('late')));
+    const lateSettled = Promise.allSettled([late]);
+    finish();
+
+    const refused = { status: 'rejected', reason: new ConnectionClosingError() };
+    await expect(settled).resolves.toEqual([refused]);
+    await expect(lateSettled).resolves.toEqual([refused]);
+    await expect(store.transaction((tx) => tx.listIds('sites'))).resolves.toEqual(['before']);
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+    await act(async () => {
+      revoke();
+      await signingOut;
+    });
+    expect(screen.getByText('signed-out')).toBeOnTheScreen();
   });
 
   it('leaves a session opened since then alone', async () => {
