@@ -229,6 +229,7 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   (`Stack.Toolbar.Menu` y demande `@expo/ui`, non installé).
 - Icônes : `shared/ui/Icon.tsx` (`expo-symbols`), noms de la critique § 3.4 ; toujours décoratives, le
   texte voisin dit la même chose.
+  Jamais `SymbolView` directement : sur Android il agrandit l'icône avec le texte, dans une boîte qui la rogne.
 - `features/dives/` : `useLogbook` (base locale → `LogbookDive`, la plongée entière), seule lecture du carnet :
   le détail (`components/detail/`) y prend la sienne, sans autre requête. `LogGate` : rien du carnet
   avant le premier téléchargement complet. `diveText.ts` et `detailText.ts` : textes affichés et lus.

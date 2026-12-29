@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import type { ColorValue } from 'react-native';
+import { Platform, useWindowDimensions, type ColorValue } from 'react-native';
 
 import { theme } from '@/theme/theme';
 
@@ -52,12 +52,21 @@ interface IconProps {
   color?: ColorValue | undefined;
 }
 
-/** A decorative icon: the text beside it says the same, so the screen readers skip it. */
+/**
+ * A decorative icon: the text beside it says the same, so the screen readers skip it. It keeps its size
+ * whatever the text size of the system, as iOS draws it. On Android `expo-symbols` draws it as text,
+ * which the system enlarges, in a box that does not grow: it would be clipped.
+ */
 export function Icon({ name, size = theme.iconSize.md, color = theme.color.textMed }: IconProps) {
+  const { fontScale } = useWindowDimensions();
+  const fixedSize =
+    Platform.OS === 'android'
+      ? { size: size / fontScale, style: { width: size, height: size } }
+      : { size };
   return (
     <SymbolView
       name={SYMBOLS[name]}
-      size={size}
+      {...fixedSize}
       tintColor={color}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
