@@ -1,13 +1,14 @@
 // The log as the screens read it: each dive joined with its site and its buddies, and its number.
 import type {
   SyncBuddyRecord,
+  SyncChange,
   SyncEventRecord,
   SyncLevel,
   SyncParticipationRecord,
   SyncSiteRecord,
 } from '@e-deep/shared';
 import { refusedFieldErrors, type DiveFormFieldErrors } from '@e-deep/client/dive-form';
-import { isSyncLevel, syncIdKey as key } from '@e-deep/client/sync';
+import { isSyncLevel, syncIdKey as key, type OutboxServerCopy } from '@e-deep/client/sync';
 
 import type { SqlConnection } from '../db/connection';
 import { inTransaction } from '../db/transaction';
@@ -16,9 +17,12 @@ import {
   integerOf,
   isStoredBlockReason,
   isStoredChange,
+  isStoredDraft,
+  isStoredServerCopy,
   jsonOf,
   nullableJsonOf,
   RECORD_GUARDS,
+  textOf,
 } from './rows';
 
 /** `level`: as their contact card declares it (D-21), `null` when unknown. */
@@ -68,6 +72,21 @@ export interface LocalDive {
   isServed: boolean;
 }
 
+/**
+ * A change whose dive is not in the log: deleted here and still to be sent, or deleted elsewhere while
+ * it was changed here. Named by its site and its date: it has no number any more.
+ */
+export interface UnlistedChange {
+  /** The id of the dive, in lower case. */
+  id: string;
+  /** `deleted-elsewhere`: the version of this device was not applied, and is kept as a draft. */
+  state: 'waiting' | 'refused' | 'deleted-elsewhere';
+  isDeletion: boolean;
+  /** With the offset of the dive; `null` when the device no longer knows it. */
+  startedAt: string | null;
+  siteName: string | null;
+}
+
 export interface Logbook {
   /**
    * Every dive, the latest first, read in one transaction.
@@ -85,6 +104,11 @@ export interface Logbook {
    */
   readLevels: () => Promise<SyncLevel[]>;
   countChanges: () => Promise<LocalChanges>;
+  /**
+   * The changes `countChanges` counts and `read` does not show, the oldest first.
+   * @throws MalformedLocalRowError
+   */
+  readUnlistedChanges: () => Promise<UnlistedChange[]>;
 }
 
 /** A write waiting to be sent says more than the conflict it follows. */
@@ -131,6 +155,52 @@ const NUMBERED_DIVES = `
     LEFT JOIN outbox o ON o.id_key = e.id_key
     LEFT JOIN conflict_drafts d ON d.id_key = e.id_key
    ORDER BY number DESC`;
+
+// The app never queues a site alone (`saveDiveLocally`): only dives are read here.
+const UNLISTED_CHANGES = `
+  SELECT c.* FROM (
+    SELECT id_key, seq, change, server_copy, blocked IS NOT NULL AS is_refused,
+           delete_after_creation, 0 AS is_draft
+      FROM outbox
+    UNION ALL
+    SELECT id_key, NULL, draft, NULL, 0, 0, 1
+      FROM conflict_drafts WHERE id_key NOT IN (SELECT id_key FROM outbox)
+  ) c
+   WHERE NOT EXISTS (SELECT 1 FROM events e JOIN participations p ON p.event_key = e.id_key
+                      WHERE e.id_key = c.id_key)
+   ORDER BY c.is_draft, c.seq, c.id_key`;
+
+type UnlistedDive = Pick<UnlistedChange, 'startedAt'> & { siteId: string; siteName: string | null };
+
+/** What is still known of the dive of a change: its own version, else the server's. */
+function unlistedDiveOf(change: SyncChange, copy: OutboxServerCopy): UnlistedDive | null {
+  if (change.kind === 'dive') {
+    const { event, site } = change.record;
+    return { startedAt: event.startedAt, siteId: site.id, siteName: site.name };
+  }
+  if (copy?.kind !== 'dive' || copy.event === null || copy.event.deletedAt !== null) return null;
+  return { startedAt: copy.event.startedAt, siteId: copy.event.siteId, siteName: null };
+}
+
+function toUnlistedChange(
+  row: unknown,
+  siteNames: ReadonlyMap<string, string>,
+): UnlistedChange | null {
+  const isDraft = integerOf(row, 'is_draft') === 1;
+  const change = isDraft
+    ? jsonOf(row, 'change', isStoredDraft).change
+    : jsonOf(row, 'change', isStoredChange);
+  if (change.kind === 'site') return null;
+  const dive = unlistedDiveOf(change, nullableJsonOf(row, 'server_copy', isStoredServerCopy));
+  const isRefused = integerOf(row, 'is_refused') === 1;
+  return {
+    id: textOf(row, 'id_key'),
+    state: isDraft ? 'deleted-elsewhere' : isRefused ? 'refused' : 'waiting',
+    isDeletion: change.kind === 'dive-delete' || integerOf(row, 'delete_after_creation') === 1,
+    startedAt: dive?.startedAt ?? null,
+    siteName: dive === null ? null : (siteNames.get(key(dive.siteId)) ?? dive.siteName),
+  };
+}
 
 export function createLogbook(connection: SqlConnection): Logbook {
   const levelsIn = async (): Promise<SyncLevel[]> =>
@@ -192,6 +262,20 @@ export function createLogbook(connection: SqlConnection): Logbook {
           [],
         );
         return { waiting: integerOf(row, 'waiting'), blocked: integerOf(row, 'blocked') };
+      }),
+    readUnlistedChanges: () =>
+      inTransaction(connection, async () => {
+        const rows = await connection.getAllAsync(UNLISTED_CHANGES, []);
+        if (rows.length === 0) return [];
+        const siteNames = new Map(
+          (await connection.getAllAsync('SELECT record FROM sites', [])).map((row) => {
+            const site = jsonOf(row, 'record', RECORD_GUARDS.sites);
+            return [key(site.id), site.name];
+          }),
+        );
+        return rows
+          .map((row) => toUnlistedChange(row, siteNames))
+          .filter((change) => change !== null);
       }),
   };
 }

@@ -477,7 +477,7 @@ Règles communes à toutes les phases :
   repart avec la saisie suivante ; l'abandonner demande une resynchronisation complète. Supprimer une création bloquée déjà envoyée demande au serveur s'il l'a
   (`dive-delete` sur `NEVER_SERVED`) : `not-found` = rien à supprimer, sinon le conflit donne la version à supprimer.
 - **À faire, relevé par la revue du lot 2** : M3,
-  annoncer ce qu'une resynchronisation complète a abandonné, et relancer l'envoi à la fin d'un 429.
+  annoncer ce qu'une resynchronisation complète a abandonné (lot 3) ; relancer l'envoi à la fin d'un 429 : livré au M3, lot 1.
 - **Reporté du durcissement de la session (2026-12-22)**, livré au lot 1 (« aujourd'hui » : avant ce lot) : un 401 masque les données au lieu de les purger (plan fondations §2.5 ; aujourd'hui,
   le 401 purge tout) ; un échec passager pendant la reconnexion du même plongeur ne purge pas ; un
   fichier de base dont la clé et l'id du
@@ -506,6 +506,17 @@ Règles communes à toutes les phases :
 - **Revue** : §6.1 puis **revue sécurité** (aucune donnée d'un autre plongeur après reconnexion,
   purge proposée).
 - **RGPD** : un brouillon de conflit est une donnée de santé : base chiffrée, purgé avec le reste.
+- **Lots** (validés par le porteur le 2026-12-29) : 1. détail de la sync (61), ligne d'état ouvrable, envoi
+  relancé à la fin d'un 429 ; 2. 🔒 conflit (62) ; 3. 🔒 avis (63), app trop ancienne (64), revue sécurité,
+  clôture.
+- **Décidé le 2026-12-29** : une suppression en conflit prend le même écran que 62 (« Plongée supprimée »,
+  « Supprimer quand même », « Garder la version du serveur ») ; l'heure de « Ma version » est enregistrée par une
+  migration locale, absente des conflits déjà présents ; app trop ancienne : écran d'information qu'on peut
+  fermer, carnet lisible et modifiable ; « Mettre à jour » masqué jusqu'à la publication sur les stores ;
+  avis « Site fusionné » reporté au M4, avec la fiche de site.
+- **Lot 1, choix** : la liste vient du carnet déjà lu (`unsent`) et de `logbook.readUnlistedChanges()` pour ce qui
+  n'y est plus (suppressions, plongée supprimée ailleurs) : ses totaux sont ceux de la ligne d'état. Après un
+  429, `SyncProvider` relance un cycle à la fin de l'attente (1 s au moins).
 
 ### M4 : carte et sites
 

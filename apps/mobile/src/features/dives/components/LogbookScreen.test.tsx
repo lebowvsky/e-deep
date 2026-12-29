@@ -2,12 +2,13 @@ import { syncBuddy, syncEvent, syncParticipation, syncSite } from '@e-deep/clien
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, userEvent, within } from '@testing-library/react-native';
 import { Stack, useIsFocused } from 'expo-router';
-import { AccessibilityInfo, BackHandler } from 'react-native';
+import { AccessibilityInfo, Alert, BackHandler } from 'react-native';
 
 import { useSession, type Session } from '@/features/auth/session/SessionProvider';
 import { DIVER_ID, meResponse } from '@/features/auth/testing/sessionFixtures';
 import { useSync, type Sync } from '@/features/sync/SyncProvider';
-import type { LocalChanges, LocalDive } from '@/shared/lib/localStore/logbook';
+import { APP_OUTDATED } from '@/features/sync/syncStatus';
+import type { LocalChanges, LocalDive, UnlistedChange } from '@/shared/lib/localStore/logbook';
 import { MalformedLocalRowError } from '@/shared/lib/localStore/rows';
 import { queryClient } from '@/shared/lib/query/queryClient';
 
@@ -34,6 +35,7 @@ jest.mock('@/features/sync/SyncProvider', () => ({ useSync: jest.fn() }));
 
 const read = jest.fn<Promise<LocalDive[]>, []>();
 const countChanges = jest.fn<Promise<LocalChanges>, []>();
+const readUnlistedChanges = jest.fn<Promise<UnlistedChange[]>, []>();
 const refresh = jest.fn<Promise<void>, []>();
 let announce: jest.SpiedFunction<typeof AccessibilityInfo.announceForAccessibility>;
 
@@ -52,7 +54,7 @@ const session: Session = {
   me: meResponse(),
   store: { transaction: jest.fn() },
   localWrites: { transaction: jest.fn() },
-  logbook: { read, countChanges, readSites: jest.fn(), readLevels: jest.fn() },
+  logbook: { read, countChanges, readSites: jest.fn(), readLevels: jest.fn(), readUnlistedChanges },
   drafts: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
   downloadMark: { read: jest.fn(), write: jest.fn() },
   countUnsynced: () => Promise.resolve(0),
@@ -138,6 +140,7 @@ beforeEach(() => {
   jest.mocked(useSession).mockReturnValue(session);
   withSync({});
   read.mockResolvedValue(DIVES);
+  readUnlistedChanges.mockResolvedValue([]);
   countChanges.mockResolvedValue({ waiting: 0, blocked: 0 });
   refresh.mockResolvedValue(undefined);
 });
@@ -242,7 +245,9 @@ describe('the log (screen 10)', () => {
     await render(page());
 
     expect(
-      await screen.findByLabelText('3 modifications en attente, 2 bloquées'),
+      await screen.findByLabelText(
+        '3 modifications en attente, 2 bloquées, voir le détail de la synchronisation',
+      ),
     ).toHaveTextContent('3 en attente·2 bloquées');
     expect(
       screen.getByLabelText(/^Plongée 3, .*, en attente de synchronisation$/),
@@ -546,5 +551,122 @@ describe('a new dive', () => {
     expect(headerItems()).toEqual([]);
     await userEvent.press(screen.getByRole('button', { name: 'Enregistrer ma première plongée' }));
     expect(mockRouter.navigate).toHaveBeenCalledWith('/dives/new');
+  });
+});
+
+describe('the details of the sync (screen 61)', () => {
+  const [last, middle, first] = DIVES as [LocalDive, LocalDive, LocalDive];
+  const openDetails = async () => {
+    await render(page());
+    await userEvent
+      .setup()
+      .press(
+        await screen.findByRole('button', { name: /, voir le détail de la synchronisation$/ }),
+      );
+  };
+
+  it('lists what is blocked, with what to do about it, and what waits', async () => {
+    read.mockResolvedValue([
+      { ...last, unsent: 'waiting', isServed: false },
+      { ...middle, unsent: 'refused' },
+      {
+        ...first,
+        unsent: 'to-fix',
+        toFix: { team: 'Un membre de la palanquée n’existe plus : retire-le.' },
+      },
+    ]);
+    const unlisted = { startedAt: '2026-02-01T10:00:00+01:00', siteName: 'Les Moines' };
+    readUnlistedChanges.mockResolvedValue([
+      { ...unlisted, id: 'gone', state: 'waiting', isDeletion: true },
+      { ...unlisted, id: 'elsewhere', state: 'deleted-elsewhere', isDeletion: false },
+    ]);
+    countChanges.mockResolvedValue({ waiting: 2, blocked: 3 });
+    withSync({ lastPulledAt: new Date(Date.now() - 12 * 60_000).toISOString() });
+    await openDetails();
+
+    expect(await screen.findByLabelText('Bloquées, 3')).toBeOnTheScreen();
+    expect(screen.getByLabelText('En attente, 2')).toBeOnTheScreen();
+    expect(screen.getByText('Dernière synchronisation : il y a 12 min')).toBeOnTheScreen();
+    for (const name of [
+      'Plongée 3, Pointe de la Revellata, nouvelle plongée',
+      'Plongée du dimanche 1 février 2026, Les Moines, suppression',
+      /^Plongée 1, Épave du Donator, À corriger\. Un membre/,
+      /^Plongée 2, La Bibliothèque, Refusée par le serveur\./,
+      /^Plongée du dimanche 1 février 2026, Les Moines, Supprimée ailleurs\./,
+    ]) {
+      expect(screen.getByLabelText(name)).toBeOnTheScreen();
+    }
+
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Corriger la plongée 1' }));
+    expect(mockRouter.navigate).toHaveBeenCalledWith({
+      pathname: '/dives/[id]/edit',
+      params: { id: 'e1' },
+    });
+    expect(screen.queryByLabelText('Bloquées, 3')).not.toBeOnTheScreen();
+  });
+
+  it('asks before giving a refused change up, and stays open', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    read.mockResolvedValue([{ ...last, unsent: 'refused' }]);
+    countChanges.mockResolvedValue({ waiting: 0, blocked: 1 });
+    await openDetails();
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: 'Abandonner cette modification, plongée 3' }));
+
+    expect(alert.mock.lastCall?.[0]).toBe('Abandonner cette modification ?');
+    expect(screen.getByLabelText('Bloquées, 1')).toBeOnTheScreen();
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
+  });
+
+  it('opens the dive when the sheet has nothing better to offer', async () => {
+    read.mockResolvedValue([{ ...last, unsent: 'changed-elsewhere' }]);
+    countChanges.mockResolvedValue({ waiting: 0, blocked: 1 });
+    await openDetails();
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Voir la plongée 3' }));
+
+    expect(mockRouter.navigate).toHaveBeenCalledWith({
+      pathname: '/dives/[id]',
+      params: { id: 'e3' },
+    });
+  });
+
+  it('syncs now, and says it is busy meanwhile', async () => {
+    const { rerender } = await render(page());
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole('button', { name: /^À jour, / }));
+    await user.press(screen.getByRole('button', { name: 'Synchroniser maintenant' }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    withSync({ isRunning: true });
+    await rerender(page());
+    expect(screen.getByRole('button', { name: 'Synchroniser maintenant' })).toBeBusy();
+  });
+
+  it('says why it cannot sync, and offers it only when it may work', async () => {
+    withSync({ issue: 'client-outdated' });
+    await render(page());
+    await userEvent.setup().press(
+      await screen.findByRole('button', {
+        name: 'Échec de la synchronisation, voir le détail',
+      }),
+    );
+
+    expect(screen.getAllByText(APP_OUTDATED).length).toBeGreaterThan(1);
+    expect(screen.queryByRole('button', { name: 'Synchroniser maintenant' })).toBeNull();
+  });
+
+  it('says that some changes cannot be read, and shows the others', async () => {
+    readUnlistedChanges.mockRejectedValue(new MalformedLocalRowError('change'));
+    read.mockResolvedValue([{ ...last, unsent: 'waiting' }]);
+    countChanges.mockResolvedValue({ waiting: 2, blocked: 0 });
+    await openDetails();
+
+    expect(
+      await screen.findByText('Certaines modifications n’ont pas pu être lues.'),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Plongée 3, Pointe de la Revellata, modification'),
+    ).toBeOnTheScreen();
   });
 });

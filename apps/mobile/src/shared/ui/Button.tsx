@@ -56,7 +56,11 @@ export function Button({
         />
       ) : null}
       {icon === undefined ? null : (
-        <Icon name={icon} size={theme.iconSize.xl} color={theme.color.textHigh} />
+        <Icon
+          name={icon}
+          size={theme.iconSize.xl}
+          color={variant === 'primary' ? theme.color.accentInk : theme.color.textHigh}
+        />
       )}
       <Text style={[styles.label, styles[`${variant}Label`]]}>{label}</Text>
     </Pressable>

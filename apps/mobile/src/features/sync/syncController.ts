@@ -54,6 +54,8 @@ export interface SyncController {
   subscribe: (listener: () => void) => () => void;
   /** Runs a cycle, or joins the one running. Never rejects: the outcome is in the snapshot. */
   run: (session: SyncSession, trigger: SyncTrigger) => Promise<void>;
+  /** What is left of the wait a 429 asked for, 0 without one. */
+  throttledForMs: () => number;
 }
 
 const INITIAL: SyncSnapshot = {
@@ -76,6 +78,8 @@ async function readLogState({
 
 /** The wait after a 429 that gives none. */
 const DEFAULT_RETRY_AFTER_S = 60;
+/** The shortest one: a cycle follows by itself, which must never loop on « 0 ». */
+const MIN_RETRY_AFTER_S = 1;
 
 function issueOf(error: unknown): SyncIssue {
   if (!(error instanceof ApiError)) return 'failed';
@@ -100,7 +104,7 @@ export function createSyncController(now: () => number = Date.now): SyncControll
   };
 
   const throttle = (retryAfterS = DEFAULT_RETRY_AFTER_S): SyncIssue => {
-    throttledUntil = now() + retryAfterS * 1000;
+    throttledUntil = now() + Math.max(retryAfterS, MIN_RETRY_AFTER_S) * 1000;
     return 'throttled';
   };
 
@@ -181,5 +185,6 @@ export function createSyncController(now: () => number = Date.now): SyncControll
       running = cycle(session);
       return running;
     },
+    throttledForMs: () => Math.max(0, throttledUntil - now()),
   };
 }

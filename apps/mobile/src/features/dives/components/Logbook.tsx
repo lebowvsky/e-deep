@@ -26,6 +26,7 @@ import { useCountAnnouncement } from '../hooks/useCountAnnouncement';
 import { useLocalChanges, useLogbook } from '../hooks/useLogbook';
 import { useLogbookSelection } from '../hooks/useLogbookSelection';
 import type { LogbookRow } from '../logbookRows';
+import type { LogbookDive } from '../toLoggedDive';
 import { DiveCard } from './DiveCard';
 import { FilterBar } from './FilterBar';
 import { FiltersSheet, type SheetSection } from './FiltersSheet';
@@ -35,9 +36,11 @@ import { NoResults } from './NoResults';
 import { Page, pageStyles } from './Page';
 import { ResultsLine } from './ResultsLine';
 import { SearchBar, SearchField } from './SearchBar';
+import { SyncDetailsSheet } from './SyncDetailsSheet';
 import { UnreadableLog } from './UnreadableLog';
 
 const NO_DIVES: LoggedDive[] = [];
+const NO_LOG: LogbookDive[] = [];
 const NEW_DIVE = '/dives/new';
 const keyOf = (row: LogbookRow) => row.key;
 
@@ -61,6 +64,7 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
   }, [onSearch]);
   /** The open sheet, and the section it opens on. */
   const [sheet, setSheet] = useState<{ section?: SheetSection | undefined } | null>(null);
+  const [isSyncOpen, setIsSyncOpen] = useState(false);
   useCountAnnouncement(selection.query, foundDives(selection.summary.count));
 
   const router = useRouter();
@@ -131,7 +135,14 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
         renderItem={renderRow}
         ListHeaderComponent={
           <>
-            {isSearching ? null : <SyncLine sync={sync} changes={changes} onRetry={requestSync} />}
+            {isSearching ? null : (
+              <SyncLine
+                sync={sync}
+                changes={changes}
+                onRetry={requestSync}
+                onOpen={() => setIsSyncOpen(true)}
+              />
+            )}
             {hasDives ? (
               <>
                 {isSearching ? null : <SearchField onPress={() => setIsSearching(true)} />}
@@ -178,6 +189,15 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
       />
       {hasFab ? <NewDiveFab onPress={addDive} /> : null}
       <DiveNoticeToast kind="deleted" isRaised={hasFab} />
+      {isSyncOpen ? (
+        <SyncDetailsSheet
+          session={session}
+          sync={sync}
+          dives={data ?? NO_LOG}
+          onSync={requestSync}
+          onClose={() => setIsSyncOpen(false)}
+        />
+      ) : null}
       {sheet !== null ? (
         <FiltersSheet
           query={query}

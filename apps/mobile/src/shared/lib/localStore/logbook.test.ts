@@ -1,5 +1,10 @@
 import { MISSING_MEMBER_MESSAGE } from '@e-deep/client/dive-form';
-import type { LocalStore, OutboxBlockReason, OutboxServerCopy } from '@e-deep/client/sync';
+import {
+  deleteDiveLocally,
+  type LocalStore,
+  type OutboxBlockReason,
+  type OutboxServerCopy,
+} from '@e-deep/client/sync';
 import {
   diveChange,
   diveDeleteChange,
@@ -230,6 +235,77 @@ describe('createLogbook', () => {
     );
     await expect(logbook.read()).resolves.toMatchObject([{ unsent: 'waiting' }]);
     await expect(logbook.countChanges()).resolves.toEqual({ waiting: 1, blocked: 0 });
+  });
+
+  it('tells the changes whose dive has left the log', async () => {
+    const startedAt = '2026-04-09T12:00:00+02:00';
+    const named = { startedAt, siteName: 'Site site' };
+    await addDive('LISTED', startedAt);
+    await addDive('DELETED', startedAt);
+    await addDive('REFUSED', startedAt);
+    const refusedId = 'refused';
+    await store.transaction(async (tx) => {
+      await tx.putOutbox({
+        id: 'listed',
+        change: diveChange('LISTED', 'site', T1),
+        serverCopy: null,
+        sent: false,
+        deleteAfterCreation: false,
+      });
+      await tx.putConflictDraft({
+        id: 'elsewhere',
+        change: diveChange('elsewhere', 'site', T1),
+        reason: 'stale-restore',
+        current: null,
+      });
+      // Its creation may have reached the server: it is sent again, then deleted.
+      await tx.putOutbox({
+        id: 'created',
+        change: diveChange('created', 'site', null),
+        serverCopy: null,
+        sent: true,
+        deleteAfterCreation: true,
+      });
+      await tx.putOutbox({
+        id: 'unknown',
+        change: diveDeleteChange('unknown', T1),
+        serverCopy: { kind: 'unknown' },
+        sent: false,
+        deleteAfterCreation: false,
+      });
+    });
+    await deleteDiveLocally(store, 'DELETED');
+    await deleteDiveLocally(store, 'REFUSED');
+    await store.transaction(async (tx) => {
+      const entry = await tx.readOutbox(refusedId);
+      await tx.markOutboxBlocked(refusedId, entry?.seq ?? 0, { kind: 'failed', code: 'not-found' });
+    });
+    const logbook = createLogbook(connection);
+    const changes = await logbook.readUnlistedChanges();
+
+    expect(changes).toEqual([
+      {
+        id: 'created',
+        state: 'waiting',
+        isDeletion: true,
+        ...named,
+        startedAt: syncEvent('any', 'site').startedAt,
+      },
+      { id: 'unknown', state: 'waiting', isDeletion: true, startedAt: null, siteName: null },
+      { id: 'deleted', state: 'waiting', isDeletion: true, ...named },
+      { id: 'refused', state: 'refused', isDeletion: true, ...named },
+      {
+        id: 'elsewhere',
+        state: 'deleted-elsewhere',
+        isDeletion: false,
+        ...named,
+        startedAt: syncEvent('any', 'site').startedAt,
+      },
+    ]);
+    // With the dives of the log, exactly what the state line counts.
+    const { waiting, blocked } = await logbook.countChanges();
+    const listed = (await logbook.read()).filter(({ unsent }) => unsent !== null);
+    expect(waiting + blocked).toBe(changes.length + listed.length);
   });
 
   it('reads every site, dived or not, and the levels', async () => {
