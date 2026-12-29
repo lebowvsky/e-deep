@@ -887,7 +887,8 @@ enregistrement, contournement de l'`OriginGuard`, rejeu, tailles) et, pour l'app
 
 ### 8.11 Politique de confidentialité
 
-- **Constat** : `/privacy` est un placeholder ; les stores exigent une URL publique.
+- **Constat** : `/privacy` était un placeholder ; les stores exigent une URL publique. Première version rédigée le 2026-12-29
+  (`PrivacyPage.tsx`), publiée après relecture du porteur.
 - **Recommandation** : rédiger la notice complète (carnet, mise en relation, app mobile) en amont
   de M7, dans une PR web dédiée, relue par le porteur. Bloquant pour M7.
 

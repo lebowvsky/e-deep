@@ -1,0 +1,66 @@
+@use '@/styles/tokens' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: $space-7;
+
+  a {
+    @include focus-ring;
+
+    color: $color-text-high;
+    text-decoration: underline;
+    text-underline-offset: $space-1;
+    overflow-wrap: anywhere;
+    border-radius: $radius-xs;
+  }
+
+  strong {
+    font-weight: 600;
+    color: $color-text-high;
+  }
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+}
+
+.title {
+  @include type($type-h-1);
+}
+
+.date {
+  @include type($type-body);
+
+  color: $color-text-low;
+}
+
+.section {
+  @include type($type-body-xl);
+
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  color: $color-text-med;
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: $space-3;
+    padding-left: $space-5;
+    margin: 0;
+    list-style: disc;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.heading {
+  @include type($type-h-2);
+
+  color: $color-text-high;
+}
