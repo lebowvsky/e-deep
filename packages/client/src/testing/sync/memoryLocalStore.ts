@@ -8,6 +8,7 @@ import {
   type LocalStore,
   type LocalStoreTransaction,
   type OutboxEntry,
+  type SiteMerge,
   type SyncRecordByTable,
   type SyncState,
   type SyncTable,
@@ -23,6 +24,7 @@ export interface MemoryLocalState {
   /** By increasing `seq`. */
   outbox: readonly OutboxEntry[];
   conflictDrafts: ReadonlyMap<string, ConflictDraft>;
+  siteMerges: readonly SiteMerge[];
 }
 
 /** Rows to start from, e.g. local events of a site about to be merged. */
@@ -67,6 +69,7 @@ interface MemoryState {
   syncState: SyncState;
   outbox: Map<string, OutboxEntry>;
   conflictDrafts: Map<string, ConflictDraft>;
+  siteMerges: Map<string, SiteMerge>;
   /** The last `seq` drawn. */
   seq: number;
 }
@@ -78,6 +81,7 @@ function copyState(state: MemoryState): MemoryState {
     tables: copyTables(state.tables),
     outbox: new Map(state.outbox),
     conflictDrafts: new Map(state.conflictDrafts),
+    siteMerges: new Map(state.siteMerges),
   };
 }
 
@@ -122,6 +126,7 @@ export function createMemoryLocalStore(
     syncState: seed.syncState ?? INITIAL_SYNC_STATE,
     outbox: new Map(outbox.map((entry) => [key(entry.id), entry])),
     conflictDrafts: new Map((seed.conflictDrafts ?? []).map((draft) => [key(draft.id), draft])),
+    siteMerges: new Map(),
     seq: Math.max(0, ...outbox.map(({ seq }) => seq)),
   };
   let queue: Promise<unknown> = Promise.resolve();
@@ -232,6 +237,15 @@ export function createMemoryLocalStore(
         write(() => {
           draft.conflictDrafts.delete(key(id));
         }),
+      listSiteMerges: () => within(() => [...draft.siteMerges.values()]),
+      putSiteMerge: (merge) =>
+        write(() => {
+          draft.siteMerges.set(key(merge.id), merge);
+        }),
+      removeSiteMerge: (id) =>
+        write(() => {
+          draft.siteMerges.delete(key(id));
+        }),
     };
     try {
       const result = await work(tx);
@@ -255,6 +269,7 @@ export function createMemoryLocalStore(
       syncState: { ...committed.syncState },
       outbox: bySeq(committed.outbox.values()),
       conflictDrafts: new Map(committed.conflictDrafts),
+      siteMerges: [...committed.siteMerges.values()],
     }),
   };
 }

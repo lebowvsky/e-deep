@@ -90,8 +90,18 @@ const VERSION_4 = `
   ALTER TABLE outbox ADD COLUMN written_at INTEGER;
 `;
 
+/** Version 5: the sites merged into another on the web, still to be told to the diver. */
+const VERSION_5 = `
+  CREATE TABLE site_merges (
+    position INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_key TEXT NOT NULL UNIQUE,
+    into_key TEXT NOT NULL,
+    record TEXT NOT NULL
+  );
+`;
+
 /** In order; a script already released is never edited, a change is a new one at the end. */
-const MIGRATIONS: readonly string[] = [VERSION_1, VERSION_2, VERSION_3, VERSION_4];
+const MIGRATIONS: readonly string[] = [VERSION_1, VERSION_2, VERSION_3, VERSION_4, VERSION_5];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 

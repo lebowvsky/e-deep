@@ -136,6 +136,15 @@ export interface ConflictDraft {
   writtenAt: number | null;
 }
 
+/** A site of the device merged into another on the server, until the diver has read it. */
+export interface SiteMerge {
+  /** Of the site that is gone. */
+  id: string;
+  /** Its name, which no row holds any more. */
+  name: string;
+  intoId: string;
+}
+
 /** The tables whose rows carry the `updatedAt` an outbox entry is based on. */
 export type StampedTable = 'sites' | 'events';
 
@@ -210,6 +219,13 @@ export interface LocalStoreTransaction {
   putConflictDraft(draft: ConflictDraft): Promise<void>;
   /** Removes the draft of `id`, a no-op when there is none. */
   removeConflictDraft(id: string): Promise<void>;
+
+  /** Every merge still to be told, the oldest first. */
+  listSiteMerges(): Promise<SiteMerge[]>;
+  /** Creates the merge of `merge.id`, or replaces it in its place. */
+  putSiteMerge(merge: SiteMerge): Promise<void>;
+  /** Removes the merge of `id`, a no-op when there is none. */
+  removeSiteMerge(id: string): Promise<void>;
 }
 
 export interface LocalStore {

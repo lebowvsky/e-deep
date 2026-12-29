@@ -29,6 +29,7 @@ describe('migrateDatabase', () => {
         'outbox',
         'participations',
         'profile',
+        'site_merges',
         'sites',
         'sync_state',
       ].map((name) => ({ name })),
@@ -51,7 +52,7 @@ describe('migrateDatabase', () => {
     await migrateDatabase(connection);
     // Back to version 3: the outbox without its dates.
     await connection.execAsync(
-      'ALTER TABLE outbox DROP COLUMN written_at; PRAGMA user_version = 3;',
+      'DROP TABLE site_merges; ALTER TABLE outbox DROP COLUMN written_at; PRAGMA user_version = 3;',
     );
     await connection.runAsync(
       `INSERT INTO outbox (id_key, change, sent, delete_after_creation) VALUES ('e1', '{}', 0, 0)`,

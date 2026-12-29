@@ -17,6 +17,7 @@ import { inTransaction } from '@/shared/lib/db/transaction';
 import {
   columnOf,
   integerOf,
+  isSiteMerge,
   isStoredBlockReason,
   isStoredChange,
   isStoredServerCopy,
@@ -242,6 +243,23 @@ function transactionOn(connection: SqlConnection, now: () => number | null): Loc
     },
     async removeConflictDraft(id) {
       await run('DELETE FROM conflict_drafts WHERE id_key = ?', key(id));
+    },
+
+    async listSiteMerges() {
+      const rows = await all('SELECT record FROM site_merges ORDER BY position');
+      return rows.map((row) => jsonOf(row, 'record', isSiteMerge));
+    },
+    async putSiteMerge(merge) {
+      await run(
+        `INSERT INTO site_merges (id_key, into_key, record) VALUES (?, ?, ?)
+         ON CONFLICT (id_key) DO UPDATE SET into_key = excluded.into_key, record = excluded.record`,
+        key(merge.id),
+        key(merge.intoId),
+        JSON.stringify(merge),
+      );
+    },
+    async removeSiteMerge(id) {
+      await run('DELETE FROM site_merges WHERE id_key = ?', key(id));
     },
   };
 }

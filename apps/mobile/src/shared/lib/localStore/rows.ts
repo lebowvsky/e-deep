@@ -21,6 +21,7 @@ import {
   type DiveServerCopy,
   type OutboxBlockReason,
   type OutboxServerCopy,
+  type SiteMerge,
   type SyncRecordByTable,
   type SyncTable,
 } from '@e-deep/client/sync';
@@ -115,6 +116,9 @@ export function isStoredBlockReason(value: unknown): value is OutboxBlockReason 
   if (value.kind === 'failed') return isString(value.code);
   return value.kind === 'too-large';
 }
+
+export const isSiteMerge = (value: unknown): value is SiteMerge =>
+  isRecord(value) && isString(value.id) && isString(value.name) && isString(value.intoId);
 
 const isServedSite = isLiveOr(isSyncSiteRecord, isSyncSiteTombstone);
 const isServedEvent = isLiveOr(isSyncEventRecord, isSyncTombstone);

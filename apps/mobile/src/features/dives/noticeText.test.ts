@@ -1,6 +1,6 @@
-import type { LostChange } from '@/shared/lib/localStore/logbook';
+import type { LostChange, MergedSite } from '@/shared/lib/localStore/logbook';
 
-import { lostChangeText } from './lostChangeText';
+import { lostChangeText, mergedSiteText } from './noticeText';
 
 const CHANGE: LostChange = {
   id: 'e1',
@@ -30,4 +30,16 @@ it.each<[Partial<LostChange>, string]>([
   ],
 ])('names the dive by what is known of it (%j)', (change, message) => {
   expect(lostChangeText({ ...CHANGE, ...change }).message).toBe(message);
+});
+
+it('speaks of the dives of a merged site only when there are some', () => {
+  const site: MergedSite = {
+    id: 's1',
+    name: 'Revellata',
+    into: { id: 's2', name: 'Pointe de la Revellata' },
+    hasDives: true,
+  };
+  const merge = 'Le site Revellata a été fusionné avec Pointe de la Revellata sur le web.';
+  expect(mergedSiteText(site).message).toBe(`${merge} Tes plongées y sont déjà rattachées.`);
+  expect(mergedSiteText({ ...site, hasDives: false }).message).toBe(merge);
 });

@@ -13,6 +13,7 @@ import type {
   OutboxEntry,
   OutboxServerCopy,
 } from './localStore';
+import { mergeSiteIn } from './siteMerges';
 import { sameSyncId } from './syncIds';
 
 /** A server version the client cannot rebuild as a pull record (`OutboxServerCopy`). */
@@ -83,7 +84,7 @@ export async function applyServerRecord(
   if (record.kind === 'site') {
     const { row } = record;
     if (row.deletedAt === null) return tx.upsert('sites', row);
-    if (row.mergedIntoId !== null) await tx.repointEvents(row.id, row.mergedIntoId);
+    if (row.mergedIntoId !== null) return mergeSiteIn(tx, row.id, row.mergedIntoId);
     return tx.delete('sites', row.id);
   }
   const { event, participation } = record;

@@ -3,6 +3,7 @@ import {
   diveChange,
   diveDeleteChange,
   syncDiveWrite,
+  syncSite,
   T1,
   type MemoryLocalStore,
 } from '@e-deep/client/testing';
@@ -44,6 +45,9 @@ jest.mock('react-native-safe-area-context', () => {
   );
   return mock;
 });
+jest.mock('@maplibre/maplibre-react-native', (): object =>
+  jest.requireActual('@/shared/ui/map/testing/maplibre'),
+);
 jest.mock('@/features/auth/session/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/sync/SyncProvider', () => ({ useSync: jest.fn() }));
 
@@ -75,6 +79,7 @@ const session: Session = {
     readLevels: () => Promise.resolve([]),
     readUnlistedChanges: jest.fn(),
     readLostChanges: jest.fn(),
+    readMergedSites: jest.fn(),
     readConflict,
   },
   drafts,
@@ -127,8 +132,12 @@ async function answer(button: string): Promise<void> {
   });
 }
 
+const served = jest.spyOn(globalThis, 'fetch');
+
 beforeEach(() => {
   jest.clearAllMocks();
+  // No network: the page says everything without its map.
+  served.mockRejectedValue(new TypeError('Network request failed'));
   device = createMemoryLocalStore({
     tables: { events: [FULL_DIVE.event], participations: [FULL_DIVE.participation] },
   });
@@ -585,6 +594,36 @@ describe('the site of the dive', () => {
     expect(heading).toHaveProp('accessibilityHint', 'Ouvre la fiche du site');
     await userEvent.press(heading);
     expect(mockRouter.navigate).toHaveBeenCalledWith({ pathname, params: { id: 's1' } });
+  });
+
+  it('is shown on a map', async () => {
+    served.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          version: 8,
+          glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+          sources: {
+            openmaptiles: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
+          },
+          layers: [{ id: 'background', type: 'background' }],
+        }),
+      ),
+    );
+    const site = syncSite('s1', { latitude: 42.585, longitude: 8.723 });
+    read.mockResolvedValue([{ ...FULL_DIVE, site }]);
+    await show('e3');
+    expect(await screen.findByRole('image', { name: 'Carte, position du site' })).toBeOnTheScreen();
+  });
+
+  it('opens from its card too', async () => {
+    await show('e3');
+    await userEvent.press(
+      await screen.findByRole('link', { name: 'Pointe de la Revellata, Calvi, Corse' }),
+    );
+    expect(mockRouter.navigate).toHaveBeenCalledWith({
+      pathname: '/dives/sites/[id]',
+      params: { id: 's1' },
+    });
   });
 
   it('opens nothing while the device does not hold it', async () => {

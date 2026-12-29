@@ -22,6 +22,7 @@ import { inTransaction } from '../db/transaction';
 import {
   columnOf,
   integerOf,
+  isSiteMerge,
   isStoredBlockReason,
   isStoredChange,
   isStoredServerCopy,
@@ -103,6 +104,16 @@ export interface LostChange extends UnlistedDive {
   writtenAt: number | null;
 }
 
+/** A site merged into another on the web, to be told once (screen 63). */
+export interface MergedSite {
+  /** Of the site that is gone. */
+  id: string;
+  name: string;
+  into: { id: string; name: string };
+  /** The diver has dives on the site that stays. */
+  hasDives: boolean;
+}
+
 /** The version of this device of a dive changed elsewhere, waiting for the diver's choice. */
 export interface LocalConflict {
   /** `null`: the diver deleted the dive here. */
@@ -143,6 +154,12 @@ export interface Logbook {
    * @throws MalformedLocalRowError
    */
   readLostChanges: () => Promise<LostChange[]>;
+  /**
+   * The merges of sites, until the diver has read them, the oldest first; none before the site that
+   * stays has come, nor once it is gone.
+   * @throws MalformedLocalRowError
+   */
+  readMergedSites: () => Promise<MergedSite[]>;
   /**
    * What the diver has to choose about a dive of the log; `null` when there is nothing (any more).
    * @throws MalformedLocalRowError
@@ -255,6 +272,13 @@ function toLostChange(row: unknown, siteNames: ReadonlyMap<string, string>): Los
     ...namesOf(knownDiveOf(change, current), siteNames),
   };
 }
+
+const MERGED_SITES = `
+  SELECT m.record, s.record AS site,
+         EXISTS (SELECT 1 FROM events e WHERE e.site_key = m.into_key) AS has_dives
+    FROM site_merges m
+    JOIN sites s ON s.id_key = m.into_key
+   ORDER BY m.position`;
 
 const CONFLICT = `
   SELECT d.draft, p.record AS participation
@@ -420,5 +444,14 @@ export function createLogbook(connection: SqlConnection): Logbook {
       }),
     readUnlistedChanges: () => readNamed(UNLISTED_CHANGES, toUnlistedChange),
     readLostChanges: () => readNamed(LOST_CHANGES, toLostChange),
+    readMergedSites: () =>
+      inTransaction(connection, async () =>
+        (await connection.getAllAsync(MERGED_SITES, [])).map((row) => {
+          const { id, name } = jsonOf(row, 'record', isSiteMerge);
+          const into = jsonOf(row, 'site', RECORD_GUARDS.sites);
+          const hasDives = integerOf(row, 'has_dives') === 1;
+          return { id, name, into: { id: into.id, name: into.name }, hasDives };
+        }),
+      ),
   };
 }

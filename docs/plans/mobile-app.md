@@ -2,7 +2,7 @@
 
 Statut : **validé le 2026-12-12, en cours** (fondations F1 à F4 et M0 terminés le 2026-12-22 ;
 phase D terminée le 2026-12-22 ; M1 terminé avec le lot 5 le 2026-12-29, sur le SDK 58, D93 ;
-lot 1f, formulaire pur dans le paquet, le 2026-12-29, D89 ; M2 terminé avec le lot 5 le 2026-12-29).
+lot 1f, formulaire pur dans le paquet, le 2026-12-29, D89 ; M2 terminé avec le lot 5 le 2026-12-29 ; M3, M5 et M4 terminés le 2026-12-29).
 Feuille de route et phases validées ; décisions validées : **D89 et D90**, **D85 et D-54**
 (2026-12-15, au début de F3), **D87 et D88** (2026-12-15, M0), **D86** (2026-12-22, avant la
 phase D), **D91** (2026-12-22, session S1 de la phase D), **D92** (2026-12-22, tokens natifs), **D93** (2026-12-22, M1 sur le SDK 58). Ce plan reprend le plan fondations
@@ -453,15 +453,129 @@ Règles communes à toutes les phases :
 - **Lot 1, choix** : un verrou dans SecureStore distingue une session expirée d'une purge interrompue ; tout
   échec de stockage garde les données. À faire au lot 2 : refuser une écriture locale pendant la
   déconnexion (elle serait perdue entre le compte et la purge).
+- **Lot 2, choix** : une seule entrée d'outbox par plongée, un nouveau site voyage dedans (créés ensemble
+  ou pas du tout) ; `NEVER_SERVED` marque une ligne que le serveur n'a jamais servie, jamais envoyé ; toute écriture est
+  refusée dès que la déconnexion commence ; une app sans SQLCipher ne purge plus (« Données
+  illisibles ») ; une suppression refusée car la plongée a changé ailleurs se voit (« Modifiée
+  ailleurs ») ; un site supprimé sur le web reste en local tant qu'une plongée non envoyée le nomme.
+- **Lot 3, choix** : seule la première section est affichée, les autres arrivent au lot 4 (une plongée qui
+  finit après minuit ne se saisit donc pas encore) ; le brouillon (table `form_drafts`) s'écrit après
+  500 ms sans changement et au passage en arrière-plan, et se reprend après une session expirée ; il
+  part sans avertissement à la déconnexion, qui ne compte que les plongées enregistrées ; le
+  niveau du plongeur vient du profil, et le serveur garde le dernier mot ; `localWrites` qui refuse garde
+  la saisie et son brouillon.
+- **Lot 4, choix** : le niveau d'un contact connu est affiché mais n'est envoyé que s'il est modifié (vide =
+  gardé, D-21) ; le niveau donné à un contact créé hors ligne par deux plongées n'est plus perdu : le serveur
+  garde celui de la dernière reçue (`createBuddy`, seul changement d'API du lot), et chaque plongée envoie
+  le niveau local d'un contact que le serveur n'a pas encore servi (`saveDiveLocally`) ; une espèce encore dans
+  le champ est ajoutée en le quittant et à l'enregistrement ; pas de suggestion de structure ni d'espèce.
+- **Lot 5, choix** : le formulaire est le même pour une nouvelle plongée et une plongée modifiée
+  (`form/formSubject.ts`) ; la plongée est lue une fois à l'ouverture, une sync n'y change rien, et l'envoi
+  part de la version lue (gardée avec le brouillon, et son contenu) : une modification faite ailleurs entre-temps
+  donne un conflit, jamais un écrasement ; si le contenu n'a pas bougé (envoi de sa propre saisie
+  précédente), l'envoi part de la version actuelle. Un niveau de contact pas encore reçu par le serveur
+  repart avec la saisie suivante ; l'abandonner demande une resynchronisation complète. Supprimer une création bloquée déjà envoyée demande au serveur s'il l'a
+  (`dive-delete` sur `NEVER_SERVED`) : `not-found` = rien à supprimer, sinon le conflit donne la version à supprimer.
+- **À faire, relevé par la revue du lot 2** : M3,
+  annoncer ce qu'une resynchronisation complète a abandonné : livré au M3, lot 3 ; relancer l'envoi à la fin d'un 429 : livré au M3, lot 1.
+- **Reporté du durcissement de la session (2026-12-22)**, livré au lot 1 (« aujourd'hui » : avant ce lot) : un 401 masque les données au lieu de les purger (plan fondations §2.5 ; aujourd'hui,
+  le 401 purge tout) ; un échec passager pendant la reconnexion du même plongeur ne purge pas ; un
+  fichier de base dont la clé et l'id du
+  plongeur sont tous deux perdus (Keystore Android invalidé) n'est jamais purgé à un changement
+  de plongeur : M2 liste les `diver-*.db` et supprime ceux qui ne sont pas du plongeur courant.
+
+### M3 🔒 : état de la sync et conflits
+
+- **Objectif** : rendre la sync lisible et ses échecs récupérables.
+- **Prérequis** : M2, maquettes D de l'état et du conflit.
+- **Périmètre** : `apps/mobile/src/features/sync/{status,conflicts}`, bandeau d'état, écran de
+  conflit, écran « Mise à jour requise ».
+- **Agent** : `react-native-developer`. Skills : `developing-react-native`, `offline-sync`,
+  `implement-native-screen`.
+- **Critères d'acceptation** :
+  - états visibles et annoncés (`announceForAccessibility`) : à jour, N en attente, en cours,
+    échec (avec « Réessayer ») ;
+  - `rejected: conflict` : version serveur appliquée, version locale gardée en brouillon de conflit,
+    choix « Réappliquer ma version » ou « Garder la version du serveur » ;
+  - `stale-restore` et `merged` expliqués ; `409 client-outdated` : écran de mise à jour, file
+    conservée ;
+  - cas limites d'authentification du plan fondations §2.5 : 401 en cours de cycle, 403
+    `consent-required` (renvoi vers M5), `onboarding-required`, changement de mot de passe sur le
+    web, autre plongeur après reconnexion.
+- **Tests** : Jest + RNTL de chaque état ; Vitest du rebase et de la reprise après 401.
+- **Revue** : §6.1 puis **revue sécurité** (aucune donnée d'un autre plongeur après reconnexion,
+  purge proposée).
+- **RGPD** : un brouillon de conflit est une donnée de santé : base chiffrée, purgé avec le reste.
+- **Lots** (validés par le porteur le 2026-12-29) : 1. détail de la sync (61), ligne d'état ouvrable, envoi
+  relancé à la fin d'un 429 ; 2. 🔒 conflit (62) ; 3. 🔒 avis (63), app trop ancienne (64), revue sécurité,
+  clôture.
+- **Décidé le 2026-12-29** : une suppression en conflit prend le même écran que 62 (« Plongée supprimée »,
+  « Supprimer quand même », « Garder la version du serveur ») ; l'heure de « Ma version » est enregistrée par une
+  migration locale, absente des conflits déjà présents ; app trop ancienne : écran d'information qu'on peut
+  fermer, carnet lisible et modifiable ; « Mettre à jour » masqué jusqu'à la publication sur les stores ;
+  avis « Site fusionné » reporté au M4, avec la fiche de site.
+- **Lot 1, choix** : la liste vient du carnet déjà lu (`unsent`) et de `logbook.readUnlistedChanges()` pour ce qui
+  n'y est plus (suppressions, plongée supprimée ailleurs) : ses totaux sont ceux de la ligne d'état. Après un
+  429, `SyncProvider` relance un cycle à la fin de l'attente (1 s au moins).
+- **Lot 2, choix** : règles dans `packages/client/src/sync/conflicts.ts`. Un choix ne vaut que pour les deux
+  versions affichées (`SeenVersions`) : la base du push est la version du serveur vue, donc une version arrivée
+  depuis redonne un conflit, jamais un écrasement. Un contact ou un site supprimé ailleurs et nommé par ma version
+  est restauré par le serveur, comme pour toute plongée enregistrée (D-12 b). Un pull en cours n'écrase plus une
+  demande de resynchronisation complète. Reste au lot 3 : la plongée supprimée ailleurs.
+- **Lot 3, choix** : une modification abandonnée par une resynchronisation complète devient un brouillon de
+  conflit `purged`, écrit dans la même transaction (aucune migration) ; une suppression abandonnée n'annonce rien,
+  son but est atteint. `logbook.readLostChanges()` lit les modifications perdues avec leur plongée,
+  `dismissLostChange` (« J'ai compris ») les retire. Elles ne comptent plus comme bloquées dans la ligne d'état,
+  mais comptent dans `countUnsynced` jusqu'à leur lecture : se déconnecter effacerait un avis jamais lu. L'écran 64
+  prend la place du Carnet, sans fenêtre, une fois par lancement ; jamais par-dessus un formulaire ou une sheet.
+  Après plusieurs 429 de suite, l'attente minimale double (1 s à 64 s).
+- **M3 terminé avec le lot 3.** Les cas limites d'authentification étaient livrés avant lui (M1 lot 2, M2 lot 1) et
+  testés : 401 en cours de cycle, 403, mot de passe changé sur le web, autre plongeur. Revue sécurité du M3 : aucun
+  constat critique, élevé ni moyen. Restent : le lien vers les stores (64), l'avis « Site fusionné » (M4), le
+  re-consentement dans l'app (M5).
+
+### M4 : carte et sites
+
+- **Objectif** : carte des sites en ligne (MapLibre), liste des sites hors ligne, fiche de site en
+  lecture.
+- **Prérequis** : M1 ; **point 5 du §8 tranché** (fournisseur de tuiles et clé) ; maquettes D.
+- **Périmètre** : `apps/mobile/src/features/sites/`, `apps/mobile/src/shared/ui/MapView/`, route
+  `(app)/(tabs)/sites`.
+- **Agent** : `react-native-developer`. Skills : `developing-react-native` (plateformes et
+  permissions, listes et performance), `implement-native-screen`.
+- **Critères d'acceptation** : carte affichée en ligne avec l'attribution exigée ; hors ligne, la
+  carte affiche un état explicite et la liste reste utilisable ; aucune permission de localisation
+  en V1 (sinon validation et texte d'usage) ; cache de tuiles purgé avec le reste (D57).
+- **Tests** : Jest + RNTL (liste, fiche, état hors ligne), MapLibre mocké par son enveloppe.
+- **Revue** : §6.1. Pas de revue sécurité dédiée (aucune écriture).
+- **RGPD** : les tuiles ne portent pas de donnée de santé, mais la position des sites est envoyée
+  au fournisseur de tuiles par les requêtes de zone : à mentionner dans la politique (M7).
+- **Lots** (validés par le porteur le 2026-12-29) : 1. sites hors ligne : onglet, liste et recherche (43), fiche (44)
+  sans carte, accès depuis le détail d'une plongée ; 2. 🔒 carte et groupes (40), aperçu (41), « Carte indisponible »
+  (42), cache de tuiles purgé avec le reste et exclu d'iCloud, revue sécurité ; 3. mini-cartes (fiche, détail), avis
+  « Site fusionné » (63), clôture. Fond de carte : OpenFreeMap (§8.5) ; le web change dans une petite PR à part.
+- **Lot 1, choix** : une plongée et un site s'ouvrent depuis les deux onglets, chacun dans sa pile
+  (`features/dives/logRoutes.ts`) : « retour » mène d'où l'on vient. La règle des régions quitte `apps/web` pour
+  `@e-deep/client/sites` (`regionGroupOf`), seule modification du web admise dans ce lot. Pas de « Carte / Liste » avant
+  la carte. Fin de l'écart provisoire à D91 : trois onglets. Aucun build natif. Écarts de maquette : design § 9.
 - **Lot 2, choix** : le style est demandé au réseau (`Cache-Control: no-cache`) quand la carte est montrée ou que l'app
   revient au premier plan, si la dernière réponse a plus de 5 minutes ou a échoué. Sans réponse, « Carte indisponible »,
   même à la place d'une carte déjà affichée : elle serait vide hors des zones déjà vues. Rien n'est demandé à
-  OpenFreeMap avant l'ouverture de l'onglet, ni sans site placé. Un style qui pointe hors d'OpenFreeMap est refusé. Les
+  OpenFreeMap avant l'ouverture d'une carte (l'onglet, ou une mini-carte depuis le lot 3), ni sans site placé. Un style qui pointe hors d'OpenFreeMap est refusé. Les
   marqueurs natifs portent l'appui ; des boutons invisibles, aux mêmes places, servent les lecteurs d'écran. Cache de
   tuiles vidé par la purge (`shared/lib/mapCache.ts`), déjà exclu d'iCloud par MapLibre. Aucun build natif, aucune
   permission ; la localisation reste bloquée. Limites : des sites de part et d'autre de l'antiméridien sont cadrés par le
   long côté ; sur Android, MapLibre écrit lui-même ses avertissements dans logcat (aucune tuile citée lors des essais) ;
   sur le simulateur iOS, le journal du système montre les adresses des tuiles, à vérifier sur un vrai iPhone.
+- **Lot 3, choix** : la mini-carte (`shared/ui/map/MiniMap.tsx`) est une illustration : ni geste ni appui, le marqueur
+  toujours au centre ; sans réseau elle n'est pas affichée, la page dit la même chose sans elle. Ouvrir une plongée ou
+  un site placé demande donc le fond de carte autour de lui. L'avis « Site fusionné » est écrit par la sync, dans la
+  transaction qui applique la fusion (`packages/client/src/sync/siteMerges.ts`, table `site_merges`, migration locale 5) :
+  seulement pour un site que l'appareil avait, une seule fois, et jusqu'au dernier site d'une suite de fusions. Il
+  attend que le site gardé soit reçu. Il ne contient aucune saisie : ni dans `countChanges`, ni dans `countUnsynced`.
+  Aucun build natif.
+- **M4 terminé avec le lot 3.** Reportés : adresse du fond de carte modifiable sans publication, politique de
+  confidentialité et écran 76 (M7) ; contrôles VoiceOver, TalkBack et appareils réels (M6).
 
 ### M5 🔒 : compte
 

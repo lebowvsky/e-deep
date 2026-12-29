@@ -51,6 +51,7 @@ const session: Session = {
     readLevels: jest.fn(),
     readUnlistedChanges: jest.fn(),
     readLostChanges: jest.fn(),
+    readMergedSites: jest.fn(),
     readConflict: jest.fn(),
   },
   drafts: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
@@ -473,6 +474,7 @@ describe('the page of a site (screen 44)', () => {
     await show(<SiteDetailScreen id="s1" tab="sites" />);
 
     expect(await screen.findByRole('header', { name: 'Pointe de la Revellata' })).toBeOnTheScreen();
+    expect(await screen.findByRole('image', { name: 'Carte, position du site' })).toBeOnTheScreen();
     for (const spoken of [
       'Calvi, Corse',
       'Plongées ici, 2, depuis mars 2026',

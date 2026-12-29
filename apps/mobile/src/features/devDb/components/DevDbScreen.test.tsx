@@ -139,6 +139,7 @@ describe('DevDbScreen', () => {
           readLevels: jest.fn(),
           readUnlistedChanges: jest.fn(),
           readLostChanges: jest.fn(),
+          readMergedSites: jest.fn(),
           readConflict: jest.fn(),
         },
         drafts: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },

@@ -1,10 +1,10 @@
-// What the log says of a change lost with its dive (screen 63).
+// What the log says of a change lost with its dive, and of a site merged on the web (screen 63).
 import { formatLongDate } from '@e-deep/client/format';
 
-import type { LostChange } from '@/shared/lib/localStore/logbook';
+import type { LostChange, MergedSite } from '@/shared/lib/localStore/logbook';
 import type { IconName } from '@/shared/ui/Icon';
 
-export interface LostChangeText {
+export interface LogNoticeText {
   icon: IconName;
   title: string;
   message: string;
@@ -16,7 +16,7 @@ export function lostChangeText({
   isDeletion,
   startedAt,
   siteName,
-}: LostChange): LostChangeText {
+}: LostChange): LogNoticeText {
   // The day written in its date, whatever the time zone of the device: noon there, as local time.
   const date = startedAt === null ? null : formatLongDate(`${startedAt.slice(0, 10)}T12:00:00`);
   if (reason === 'purged') {
@@ -37,5 +37,14 @@ export function lostChangeText({
     icon: 'delete',
     title: 'Plongée supprimée ailleurs',
     message: `${dive === '' ? '' : `${dive}. `}Cette plongée a été supprimée ailleurs : ${outcome}`,
+  };
+}
+
+export function mergedSiteText({ name, into, hasDives }: MergedSite): LogNoticeText {
+  const merge = `Le site ${name} a été fusionné avec ${into.name} sur le web.`;
+  return {
+    icon: 'merged',
+    title: 'Site fusionné',
+    message: hasDives ? `${merge} Tes plongées y sont déjà rattachées.` : merge,
   };
 }

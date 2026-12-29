@@ -17,6 +17,7 @@ import type {
 import { deletionProbe, isDeletionProbe, nextBatch, sentKeyOf } from './outbox';
 import { applyServerRecord, UNKNOWN_SERVER_COPY } from './serverCopy';
 import { SYNC_PROTOCOL_VERSION, type SyncApi } from './syncApi';
+import { mergeSiteIn } from './siteMerges';
 import { sameSyncId } from './syncIds';
 import { latestInstant } from './syncInstants';
 
@@ -202,8 +203,7 @@ async function settle(
         // The site is gone into another: its local dives follow, its edit is dropped. The outbox
         // entries of its dives keep its id: the server redirects them to the target (RG-36).
         await tx.removeOutbox(latest.id, latest.seq);
-        await tx.repointEvents(sent.id, mergedIntoId);
-        await tx.delete('sites', sent.id);
+        await mergeSiteIn(tx, sent.id, mergedIntoId);
         counts.merged += 1;
         return;
       }

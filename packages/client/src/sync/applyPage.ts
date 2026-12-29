@@ -2,6 +2,7 @@ import type { SyncPullResponse } from '@e-deep/shared';
 import { retainedStateAfter } from './cursor';
 import type { LocalStore, OutboxServerCopy } from './localStore';
 import { upsertServedParticipation, withServedEvent, withServedParticipation } from './serverCopy';
+import { mergeSiteIn } from './siteMerges';
 import { syncIdKey } from './syncIds';
 
 /** What one page changed locally. */
@@ -153,17 +154,21 @@ export function applyPage(
       counts.deleted += 1;
     }
     for (const dead of sites.dead) {
-      // Moving the local dives is no overwrite: done even when the site itself is held.
+      const isHeld = outboxIds.has(syncIdKey(dead.id));
       if (dead.mergedIntoId !== null) {
-        await tx.repointEvents(dead.id, dead.mergedIntoId);
-      } else if (namedSites.has(syncIdKey(dead.id)) && !outboxIds.has(syncIdKey(dead.id))) {
+        // Moving the local dives is no overwrite: done even when the site itself is held.
+        if (isHeld) await tx.repointEvents(dead.id, dead.mergedIntoId);
+      } else if (namedSites.has(syncIdKey(dead.id)) && !isHeld) {
         counts.held += 1;
         continue;
       }
       await unlessHeld(
         dead.id,
         'deleted',
-        () => tx.delete('sites', dead.id),
+        () =>
+          dead.mergedIntoId === null
+            ? tx.delete('sites', dead.id)
+            : mergeSiteIn(tx, dead.id, dead.mergedIntoId),
         () => ({ kind: 'site', row: dead }),
       );
     }

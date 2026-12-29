@@ -80,6 +80,7 @@ const session: Session = {
     readLevels: () => Promise.resolve([syncLevel('n2', { code: 'N2', agency: 'FFESSM' })]),
     readUnlistedChanges: jest.fn(),
     readLostChanges: jest.fn(),
+    readMergedSites: jest.fn(),
     readConflict: jest.fn(),
   },
   drafts,
