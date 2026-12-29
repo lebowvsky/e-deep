@@ -9,7 +9,7 @@ import {
   surfaceIntervalProposalText,
   teamCount,
 } from './derived';
-import { emptyDiveFormValues } from './model';
+import { emptyDiveFormValues, type DiveFormSection, type DiveFormValues } from './model';
 
 const lucas = { key: 'b1', id: 'b1', firstName: 'Lucas', lastName: 'Bernard', level: 'N3' };
 
@@ -108,6 +108,27 @@ describe('sectionSummary', () => {
     expect(sectionSummary('equipment', validValues({ gas: 'NITROX', o2Percent: '32' }))).toBe(
       'Nitrox 32',
     );
+  });
+
+  it.each<[DiveFormSection, Partial<DiveFormValues>, string]>([
+    ['run', { stopsOk: true }, 'Paliers respectés'],
+    ['equipment', { tankMaterial: 'STEEL' }, 'Acier'],
+    ['equipment', { endPressureBar: '60' }, 'Pression fin 60 bar'],
+    ['equipment', { suitType: 'SEMI_DRY' }, 'Semi-étanche'],
+    ['equipment', { weightKg: '6' }, 'Lest 6 kg'],
+    ['conditions', { timeOfDay: 'NIGHT' }, 'Nuit'],
+    ['conditions', { weather: 'CLOUDY', airTemperatureC: '-5' }, 'Nuageux · Air -5 °C'],
+    ['conditions', { visibilityM: '15' }, 'Visibilité 15 m'],
+    ['conditions', { diveCenter: ' Club de Calvi ' }, 'Club de Calvi'],
+  ])('never says %s is empty when it holds %o', (section, changes, summary) => {
+    const values = { ...emptyDiveFormValues(), ...changes };
+    expect(sectionSummary(section, values)).toBe(summary);
+    expect(sectionStatus(section, values).status).not.toBe('empty');
+  });
+
+  it('leaves the details out of a summary that already says something', () => {
+    const values = validValues({ entryType: 'BOAT', weather: 'CLOUDY', visibilityM: '15' });
+    expect(sectionSummary('conditions', values)).toBe('Bateau');
   });
 
   it('says « Rien pour l’instant » for an untouched section', () => {
