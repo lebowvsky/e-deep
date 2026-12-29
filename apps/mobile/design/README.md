@@ -424,7 +424,7 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   modifications n'ont pas pu être lues. » ; « Échec de la synchronisation » sous la date. Une plongée sortie du
   carnet est nommée par son site et sa date. « Synchroniser maintenant » est masqué quand l'app est trop
   ancienne.
-- **Ouvert, Android** : avec un texte agrandi, les icônes sont rognées dans toute l'app.
+- **Texte agrandi** : les icônes gardent leur taille sur les deux plateformes (critique, A6).
 - **M1, lot 3 : Android** : les couleurs de la barre d'onglets sont fixées par l'app (sinon Material prend
   celles de l'appareil, claires). Ouvert : l'alerte de déconnexion s'affiche en clair sur l'émulateur
   API 35, malgré le thème sombre.
