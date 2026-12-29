@@ -11,12 +11,12 @@ import { newId } from '@/shared/lib/newId';
 const UNKNOWN_LEVEL_ID = '';
 
 /**
- * Saves a new dive on the device, with its new site if any, ready to be sent.
+ * Saves a new or edited dive on the device, with its new site if any, ready to be sent.
  * @throws ConnectionClosingError when the session is ending, or a SQLite error: nothing is saved.
  */
-export async function saveNewDive(
+export async function saveDive(
   { me, logbook, localWrites }: Pick<SignedInSession, 'me' | 'logbook' | 'localWrites'>,
-  { event, participation, observations, contacts }: SaveDiveInput,
+  { event, participation, observations, contacts, baseUpdatedAt }: SaveDiveInput,
 ): Promise<void> {
   const levels = await logbook.readLevels();
   const own = me.diver.level;
@@ -36,7 +36,7 @@ export async function saveNewDive(
         levelCode,
         isNew,
       })),
-      baseUpdatedAt: null,
+      baseUpdatedAt,
     },
     {
       participationId: newId(),

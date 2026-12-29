@@ -2,7 +2,7 @@
 
 Statut : **validé le 2026-12-12, en cours** (fondations F1 à F4 et M0 terminés le 2026-12-22 ;
 phase D terminée le 2026-12-22 ; M1 terminé avec le lot 5 le 2026-12-29, sur le SDK 58, D93 ;
-lot 1f, formulaire pur dans le paquet, le 2026-12-29, D89).
+lot 1f, formulaire pur dans le paquet, le 2026-12-29, D89 ; M2 terminé avec le lot 5 le 2026-12-29).
 Feuille de route et phases validées ; décisions validées : **D89 et D90**, **D85 et D-54**
 (2026-12-15, au début de F3), **D87 et D88** (2026-12-15, M0), **D86** (2026-12-22, avant la
 phase D), **D91** (2026-12-22, session S1 de la phase D), **D92** (2026-12-22, tokens natifs), **D93** (2026-12-22, M1 sur le SDK 58). Ce plan reprend le plan fondations
@@ -469,8 +469,14 @@ Règles communes à toutes les phases :
   garde celui de la dernière reçue (`createBuddy`, seul changement d'API du lot), et chaque plongée envoie
   le niveau local d'un contact que le serveur n'a pas encore servi (`saveDiveLocally`) ; une espèce encore dans
   le champ est ajoutée en le quittant et à l'enregistrement ; pas de suggestion de structure ni d'espèce.
-- **À faire, relevé par la revue du lot 2** : lot 5, la suppression d'une création
-  bloquée dont un premier envoi a peut-être abouti (réponse perdue) doit partir au serveur ; M3,
+- **Lot 5, choix** : le formulaire est le même pour une nouvelle plongée et une plongée modifiée
+  (`form/formSubject.ts`) ; la plongée est lue une fois à l'ouverture, une sync n'y change rien, et l'envoi
+  part de la version lue (gardée avec le brouillon, et son contenu) : une modification faite ailleurs entre-temps
+  donne un conflit, jamais un écrasement ; si le contenu n'a pas bougé (envoi de sa propre saisie
+  précédente), l'envoi part de la version actuelle. Un niveau de contact pas encore reçu par le serveur
+  repart avec la saisie suivante ; l'abandonner demande une resynchronisation complète. Supprimer une création bloquée déjà envoyée demande au serveur s'il l'a
+  (`dive-delete` sur `NEVER_SERVED`) : `not-found` = rien à supprimer, sinon le conflit donne la version à supprimer.
+- **À faire, relevé par la revue du lot 2** : M3,
   annoncer ce qu'une resynchronisation complète a abandonné, et relancer l'envoi à la fin d'un 429.
 - **Reporté du durcissement de la session (2026-12-22)**, livré au lot 1 (« aujourd'hui » : avant ce lot) : un 401 masque les données au lieu de les purger (plan fondations §2.5 ; aujourd'hui,
   le 401 purge tout) ; un échec passager pendant la reconnexion du même plongeur ne purge pas ; un

@@ -75,7 +75,7 @@ const VERSION_2 = `
 `;
 
 /**
- * Version 3: the entries of the dive form not saved yet. `draft_key`: `new`, or `edit:<dive id>`.
+ * Version 3: the entries of the dive form not saved yet. `draft_key`: `new`, or the id of the dive.
  * Health data like the rest: only here, purged with the database.
  */
 const VERSION_3 = `

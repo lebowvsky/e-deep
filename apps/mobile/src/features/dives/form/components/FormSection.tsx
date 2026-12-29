@@ -3,7 +3,7 @@ import {
   type DiveFormSection,
   type DiveFormValues,
 } from '@e-deep/client/dive-form';
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/shared/ui/Icon';
@@ -19,6 +19,8 @@ const STATE_ICONS: Record<SectionState, { name: IconName; color: string }> = {
 };
 
 interface FormSectionProps {
+  /** Its header. */
+  ref?: Ref<ComponentRef<typeof View>> | undefined;
   section: DiveFormSection;
   state: SectionState;
   values: DiveFormValues;
@@ -33,6 +35,7 @@ interface FormSectionProps {
 
 /** A section that folds: its title and what it holds, then its fields once open. */
 export function FormSection({
+  ref,
   section,
   state,
   values,
@@ -47,6 +50,7 @@ export function FormSection({
   return (
     <View style={sectionStyles.card}>
       <Pressable
+        ref={ref}
         accessibilityRole="button"
         accessibilityLabel={[spokenSection(section, state), aside]
           .filter((part) => part !== undefined)

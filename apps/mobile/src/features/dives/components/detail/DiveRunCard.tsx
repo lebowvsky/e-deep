@@ -7,15 +7,20 @@ import { nativeTextVariant, theme } from '@/theme/theme';
 import { runFacts, spokenTime } from '../../detailText';
 import { spokenDuration } from '../../diveText';
 import type { LogbookDive } from '../../toLoggedDive';
-import { DetailCard, FactRows } from './DetailCard';
+import { DetailCard, FactRows, type Completion } from './DetailCard';
+
+interface DiveRunCardProps {
+  dive: LogbookDive;
+  completion?: Completion | undefined;
+}
 
 /** « Déroulé »: from the immersion to the exit, then the stops. No profile curve in V1. */
-export function DiveRunCard({ dive }: { dive: LogbookDive }) {
+export function DiveRunCard({ dive, completion }: DiveRunCardProps) {
   const { date, utcOffsetMinutes, durationMin, safetyStop } = dive;
   const immersion = formatImmersionTime(date, utcOffsetMinutes);
   const exit = formatExitTime(date, utcOffsetMinutes, durationMin);
   return (
-    <DetailCard title="Déroulé">
+    <DetailCard title="Déroulé" completion={completion}>
       <View style={styles.times}>
         <Time label="Immersion" value={immersion} spoken={spokenTime(immersion)} />
         <Time

@@ -1,24 +1,39 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { UnsentState } from '@/shared/lib/localStore/logbook';
 import { Icon } from '@/shared/ui/Icon';
+import { InlineLink } from '@/shared/ui/InlineLink';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
-import { UNSENT_TEXT } from '../../unsentText';
+import type { LogbookDive } from '../../toLoggedDive';
+import { isAbandonable, UNSENT_TEXT, unsentMessage } from '../../unsentText';
+
+interface UnsentBannerProps {
+  dive: LogbookDive;
+  onFix: () => void;
+  onAbandon: () => void;
+}
 
 /** Between the tags and the measures of a dive the server does not have as it is (screen 23). */
-export function UnsentBanner({ state }: { state: UnsentState }) {
-  const { tone, icon, title, message } = UNSENT_TEXT[state];
+export function UnsentBanner({ dive, onFix, onAbandon }: UnsentBannerProps) {
+  const { unsent } = dive;
+  if (unsent === null) return null;
+  const { tone, icon, title } = UNSENT_TEXT[unsent];
   return (
-    <View accessible style={[styles.banner, tone === 'warning' && styles.warning]}>
+    <View style={[styles.banner, tone === 'warning' && styles.warning]}>
       <Icon
         name={icon}
         size={theme.iconSize.xl}
         color={tone === 'warning' ? theme.color.warning : theme.color.textMed}
       />
-      <View style={styles.texts}>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.message}>{message}</Text>
+      <View style={styles.content}>
+        <View accessible style={styles.texts}>
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.message}>{unsentMessage(unsent, dive)}</Text>
+        </View>
+        {unsent === 'to-fix' ? <InlineLink label="Corriger" onPress={onFix} /> : null}
+        {isAbandonable(dive) ? (
+          <InlineLink label="Abandonner cette modification" onPress={onAbandon} />
+        ) : null}
       </View>
     </View>
   );
@@ -35,8 +50,10 @@ const styles = StyleSheet.create({
   warning: {
     backgroundColor: theme.color.warningSoft,
   },
-  texts: {
+  content: {
     flex: 1,
+  },
+  texts: {
     gap: theme.space[1],
   },
   title: {

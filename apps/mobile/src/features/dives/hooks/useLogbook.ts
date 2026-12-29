@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { SignedInSession } from '@/features/auth/session/SessionProvider';
 import { LOCAL_DATA } from '@/shared/lib/query/queryClient';
 
-import { toLoggedDive, toSelfMember } from '../toLoggedDive';
+import { toLoggedDive, toSelfMember, type LogbookDive } from '../toLoggedDive';
 
 /** The local changes still to send; read again like the log. */
 export function useLocalChanges({ me, logbook }: Pick<SignedInSession, 'me' | 'logbook'>) {
@@ -13,14 +13,20 @@ export function useLocalChanges({ me, logbook }: Pick<SignedInSession, 'me' | 'l
   });
 }
 
-/** Every dive of the local base, the latest first; read again after each sync cycle. */
+/** Every dive of the local base, the latest first. */
+export async function readLog({
+  me,
+  logbook,
+}: Pick<SignedInSession, 'me' | 'logbook'>): Promise<LogbookDive[]> {
+  const self = toSelfMember(me.diver);
+  return (await logbook.read()).map((dive) => toLoggedDive(dive, self));
+}
+
+/** `readLog`, read again after each sync cycle. */
 export function useLogbook({ me, logbook }: Pick<SignedInSession, 'me' | 'logbook'>) {
   return useQuery({
     queryKey: [LOCAL_DATA, 'logbook', me.diver.id],
-    queryFn: async () => {
-      const self = toSelfMember(me.diver);
-      return (await logbook.read()).map((dive) => toLoggedDive(dive, self));
-    },
+    queryFn: () => readLog({ me, logbook }),
   });
 }
 

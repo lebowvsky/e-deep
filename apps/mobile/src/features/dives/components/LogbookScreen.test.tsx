@@ -80,7 +80,10 @@ const DIVES: LocalDive[] = [
       { ...syncBuddy('b2', { firstName: 'Inès', lastName: 'Moreau' }), level: null },
     ],
     diverLevel: null,
+    missingBuddyIds: [],
     unsent: null,
+    toFix: null,
+    isServed: true,
   },
   {
     number: 2,
@@ -89,7 +92,10 @@ const DIVES: LocalDive[] = [
     site: syncSite('s2', { name: 'La Bibliothèque', region: 'Corse' }),
     buddies: [],
     diverLevel: null,
+    missingBuddyIds: [],
     unsent: null,
+    toFix: null,
+    isServed: true,
   },
   {
     number: 1,
@@ -98,7 +104,10 @@ const DIVES: LocalDive[] = [
     site: syncSite('s3', { name: 'Épave du Donator' }),
     buddies: [],
     diverLevel: null,
+    missingBuddyIds: [],
     unsent: null,
+    toFix: null,
+    isServed: true,
   },
 ];
 

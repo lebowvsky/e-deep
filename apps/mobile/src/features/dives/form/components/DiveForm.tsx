@@ -3,7 +3,6 @@ import {
   DIVE_FORM_SECTIONS,
   diveNumberFor,
   FIELD_SECTIONS,
-  newDiveValues,
   proposeSurfaceIntervalFor,
   sectionStatus,
   teamCount,
@@ -11,7 +10,6 @@ import {
   validateField,
   type DiveFormField,
   type DiveFormSection,
-  type DiveFormTarget,
   type ValidationContext,
 } from '@e-deep/client/dive-form';
 import { teamSizeLabel } from '@e-deep/client/dives';
@@ -35,7 +33,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  type Text,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -43,13 +40,14 @@ import {
 import type { SignedInSession } from '@/features/auth/session/SessionProvider';
 import type { Sync } from '@/features/sync/SyncProvider';
 import { ConnectionClosingError } from '@/shared/lib/db/transaction';
-import { NEW_DIVE_DRAFT } from '@/shared/lib/localStore/formDrafts';
 import { theme } from '@/theme/theme';
 
+import { readLog } from '../../hooks/useLogbook';
 import { useDiveNotice } from '../../DiveNotice';
 import type { LogbookDive } from '../../toLoggedDive';
 import { createFieldNodes, speakFrom } from '../fieldNodes';
 import type { FormFields } from '../formFields';
+import { editedDiveSubject, type FormSubject } from '../formSubject';
 import { announcedField, type SectionState } from '../formText';
 import {
   NUMBER_FIELDS,
@@ -59,7 +57,7 @@ import {
   type TypedField,
 } from '../numberFields';
 import { fromPickerDate, toPickerDate, type MomentField } from '../pickedMoment';
-import { saveNewDive } from '../saveNewDive';
+import { saveDive } from '../saveDive';
 import type { SiteChoices } from '../siteChoices';
 import { teamChoicesOf } from '../teamChoices';
 import { useDiveForm } from '../useDiveForm';
@@ -78,7 +76,11 @@ import { TeamSection } from './sections/TeamSection';
 import { SitePicker } from './SitePicker';
 import { TeamPicker } from './TeamPicker';
 
-interface DiveFormProps {
+export interface DiveFormProps {
+  /** Keep it stable. */
+  subject: FormSubject;
+  /** Where the form opens, rather than at its top. */
+  section?: DiveFormSection | undefined;
   session: SignedInSession;
   sync: Sync;
   /** The log, latest first. */
@@ -93,29 +95,42 @@ const FOLDING_SECTIONS = DIVE_FORM_SECTIONS.filter(isFolding);
 /** « ± » pressed in an empty field: no number yet. */
 const isSignAlone = (value: unknown) => value === '-';
 
-const NEW_DIVE: DiveFormTarget = { kind: 'create' };
 /** From this text size on, two fields no longer fit side by side. */
 const ONE_COLUMN_FONT_SCALE = 1.5;
 
-/** « Nouvelle plongée » (screens 30 to 38). */
-export function DiveForm({ session, sync, log, siteChoices }: DiveFormProps) {
+/** The form of a dive, new or not (screens 30 to 38). */
+export function DiveForm({
+  subject,
+  section: openedOn,
+  session,
+  sync,
+  log,
+  siteChoices,
+}: DiveFormProps) {
   const router = useRouter();
   const { setNotice } = useDiveNotice();
   const today = toDayValue(new Date());
   const diverLevel = session.me.diver.level?.code ?? null;
   const context = useMemo<ValidationContext>(() => ({ today, diverLevel }), [today, diverLevel]);
-  const [initialValues] = useState(() => newDiveValues({ today }));
+  const { refused } = subject;
   const { state, isDirty, change, blur, addMember, removeMember, setMemberLevel, submit, abandon } =
     useDiveForm({
-      initialValues,
-      target: NEW_DIVE,
+      initialValues: subject.initialValues,
+      target: subject.target,
+      readLatest: async () => {
+        const { target } = subject;
+        if (target.kind === 'create') return null;
+        const dive = (await readLog(session)).find(({ id }) => id === target.diveId);
+        return dive === undefined ? null : editedDiveSubject(dive);
+      },
       context,
-      save: (input) => saveNewDive(session, input),
+      save: (input) => saveDive(session, input),
       drafts: session.drafts,
-      draftKey: NEW_DIVE_DRAFT,
+      draftKey: subject.draftKey,
+      refused,
     });
   const { values, errors, warnings, ids } = state;
-  const number = diveNumberFor(log, values, NEW_DIVE, ids.eventId);
+  const number = diveNumberFor(log, values, subject.target, ids.eventId);
   const teamChoices = useMemo(() => teamChoicesOf(log), [log]);
 
   /** A species typed and not added yet. */
@@ -248,7 +263,14 @@ export function DiveForm({ session, sync, log, siteChoices }: DiveFormProps) {
 
   // ── Folding ───────────────────────────────────────────────────────────────────────────────
   const [openSections, setOpenSections] = useState<ReadonlySet<DiveFormSection>>(
-    () => new Set<DiveFormSection>(['essential']),
+    () =>
+      new Set<DiveFormSection>([
+        'essential',
+        ...(openedOn === undefined ? [] : [openedOn]),
+        ...DIVE_FORM_FIELDS.filter((field) => refused?.[field] !== undefined).map(
+          (field) => FIELD_SECTIONS[field],
+        ),
+      ]),
   );
   const unfold = (sections: readonly DiveFormSection[]) =>
     setOpenSections((current) => new Set([...current, ...sections]));
@@ -274,16 +296,31 @@ export function DiveForm({ session, sync, log, siteChoices }: DiveFormProps) {
   };
 
   // ── Saving ────────────────────────────────────────────────────────────────────────────────
-  const summaryTitle = useRef<ComponentRef<typeof Text>>(null);
+  const summary = useRef<ComponentRef<typeof View>>(null);
+  /** The summary says what the server refused, until the diver saves again. */
+  const [isFromServer, setIsFromServer] = useState(refused !== null);
   const [refusals, setRefusals] = useState(0);
   useEffect(() => {
     if (refusals === 0) return;
     nodes.scrollToTop();
-    speakFrom(summaryTitle.current);
+    speakFrom(summary.current);
   }, [refusals, nodes]);
+
+  const openedSection = useRef<ComponentRef<typeof View>>(null);
+  const isReady = state.draft.status === 'ready';
+  useEffect(() => {
+    if (!isReady) return;
+    if (openedSection.current === null) {
+      speakFrom(summary.current);
+      return;
+    }
+    nodes.revealFromTop(openedSection.current);
+    speakFrom(openedSection.current);
+  }, [isReady, nodes]);
 
   const save = async () => {
     settle();
+    setIsFromServer(false);
     const species = speciesWithTyped();
     setTypedSpecies('');
     const outcome = await submit({
@@ -337,7 +374,9 @@ export function DiveForm({ session, sync, log, siteChoices }: DiveFormProps) {
     settle,
   };
   const contents: Record<FoldingSection, ReactNode> = {
-    run: <RunSection form={form} proposal={proposeSurfaceIntervalFor(log, values, NEW_DIVE)} />,
+    run: (
+      <RunSection form={form} proposal={proposeSurfaceIntervalFor(log, values, subject.target)} />
+    ),
     team: (
       <TeamSection
         form={form}
@@ -376,7 +415,7 @@ export function DiveForm({ session, sync, log, siteChoices }: DiveFormProps) {
       keyboardVerticalOffset={headerHeight}
       style={styles.screen}
     >
-      <FormHeader title="Nouvelle plongée" number={number} onSave={() => void save()} />
+      <FormHeader title={subject.title} number={number} onSave={() => void save()} />
       <ScrollView
         ref={attachScroller}
         testID="dive-form"
@@ -393,7 +432,12 @@ export function DiveForm({ session, sync, log, siteChoices }: DiveFormProps) {
       >
         <View ref={attachContent} collapsable={false} style={styles.content}>
           {saving.status === 'invalid' ? (
-            <ErrorSummary titleRef={summaryTitle} fields={saving.fields} onOpen={openField} />
+            <ErrorSummary
+              headRef={summary}
+              fields={saving.fields}
+              isFromServer={isFromServer}
+              onOpen={openField}
+            />
           ) : null}
           {/* Nothing to fill before the draft is read: it would be lost, or lose what is typed. */}
           {draft.status === 'checking' ? null : (
@@ -412,6 +456,7 @@ export function DiveForm({ session, sync, log, siteChoices }: DiveFormProps) {
               {FOLDING_SECTIONS.map((section) => (
                 <FormSection
                   key={section}
+                  ref={section === openedOn ? openedSection : undefined}
                   section={section}
                   state={stateOf(section)}
                   values={values}
@@ -451,6 +496,7 @@ export function DiveForm({ session, sync, log, siteChoices }: DiveFormProps) {
       ) : null}
       {typing === null && picking === null ? (
         <SaveBar
+          label={subject.saveLabel}
           busy={saving.status === 'submitting' || saving.status === 'saved'}
           draftSavedAt={draft.status === 'ready' ? draft.savedAt : null}
           onSave={() => void save()}

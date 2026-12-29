@@ -1,13 +1,17 @@
 import {
   changeAction,
+  DIVE_FORM_FIELDS,
   diveFormReducer,
   initDiveFormState,
   isDirtyValues,
+  isSameValue,
   issueFields,
   toSaveDiveInput,
   validateDiveForm,
   type DiveDraft,
   type DiveFormField,
+  type DiveFormFieldErrors,
+  type DiveFormOrigin,
   type DiveFormState,
   type DiveFormTarget,
   type DiveFormValues,
@@ -25,8 +29,12 @@ import { newId } from '@/shared/lib/newId';
 export const DRAFT_DELAY_MS = 500;
 
 interface DiveFormOptions {
+  /** Keep it stable. */
   initialValues: DiveFormValues;
+  /** Keep it stable. */
   target: DiveFormTarget;
+  /** The edited dive as the device has it now; `null` for a new one, or one gone from the log. */
+  readLatest: () => Promise<DiveVersion | null>;
   /** Keep it stable. */
   context: ValidationContext;
   /** Rejects when nothing was saved. */
@@ -34,6 +42,14 @@ interface DiveFormOptions {
   /** Keep it stable. */
   drafts: FormDrafts;
   draftKey: string;
+  /** What the server refused of `initialValues`, shown until corrected. */
+  refused: DiveFormFieldErrors | null;
+}
+
+/** What the form opens with, and what its save builds on. */
+export interface DiveVersion {
+  initialValues: DiveFormValues;
+  target: DiveFormTarget;
 }
 
 export type SubmitOutcome =
@@ -63,6 +79,37 @@ export interface DiveForm {
   abandon: () => void;
 }
 
+/** `refused` without the fields that `values` has changed since. */
+function stillRefused(
+  refused: DiveFormFieldErrors | null,
+  initial: DiveFormValues,
+  values: DiveFormValues,
+): DiveFormFieldErrors | null {
+  const left = Object.entries(refused ?? {}).filter(([field]) =>
+    DIVE_FORM_FIELDS.some((known) => known === field && isSameValue(values[known], initial[known])),
+  );
+  return left.length === 0 ? null : Object.fromEntries(left);
+}
+
+const originOf = ({ target, initialValues }: DiveVersion): DiveFormOrigin | null =>
+  target.kind === 'update' ? { values: initialValues, baseUpdatedAt: target.baseUpdatedAt } : null;
+
+/**
+ * What the save builds on: the dive as it is now if it still holds what the entry started from (its
+ * version may have moved, an earlier save having reached the server meanwhile). Changed elsewhere,
+ * the version the entry started from: the server then answers with a conflict.
+ */
+function targetOf(
+  opened: DiveFormTarget,
+  origin: DiveFormOrigin | null,
+  latest: DiveVersion | null,
+): DiveFormTarget {
+  if (opened.kind !== 'update' || origin === null) return opened;
+  return latest !== null && !isDirtyValues(latest.initialValues, origin.values)
+    ? latest.target
+    : { ...opened, baseUpdatedAt: origin.baseUpdatedAt };
+}
+
 const drawIds = () => ({ eventId: newId(), newSiteId: newId() });
 
 /**
@@ -73,10 +120,12 @@ const drawIds = () => ({ eventId: newId(), newSiteId: newId() });
 export function useDiveForm({
   initialValues,
   target,
+  readLatest,
   context,
   save,
   drafts,
   draftKey,
+  refused,
 }: DiveFormOptions): DiveForm {
   const [state, dispatch] = useReducer(diveFormReducer, initialValues, (values) =>
     initDiveFormState(values, drawIds()),
@@ -87,6 +136,8 @@ export function useDiveForm({
   const hasDraft = draft.status === 'ready' && draft.savedAt !== null;
   /** What the stored draft lacks; `null` when it is up to date. */
   const pending = useRef<Omit<DiveDraft, 'savedAt'> | null>(null);
+  /** What the entry started from: a resumed draft brings its own. */
+  const origin = useRef(originOf({ target, initialValues }));
   /** Saved or given up: no draft any more. Also set while saving, against a second press. */
   const isClosed = useRef(false);
 
@@ -97,17 +148,25 @@ export function useDiveForm({
       .load(draftKey)
       .catch(() => null)
       .then((stored) => {
-        if (isCurrent) dispatch({ type: 'draftChecked', draft: stored });
+        if (!isCurrent) return;
+        if (stored?.origin !== undefined) origin.current = stored.origin;
+        dispatch({ type: 'draftChecked', draft: stored });
+        const fieldErrors = stillRefused(refused, initialValues, stored?.values ?? initialValues);
+        if (fieldErrors !== null) dispatch({ type: 'submitRejected', fieldErrors });
       });
     return () => {
       isCurrent = false;
     };
-  }, [drafts, draftKey]);
+  }, [drafts, draftKey, refused, initialValues]);
 
   const flush = useCallback(() => {
     if (pending.current === null || isClosed.current) return;
     const savedAt = Date.now();
-    const written = { ...pending.current, savedAt };
+    const written = {
+      ...pending.current,
+      savedAt,
+      ...(origin.current === null ? {} : { origin: origin.current }),
+    };
     pending.current = null;
     drafts.save(draftKey, written).then(
       () => dispatch({ type: 'draftSaved', savedAt }),
@@ -120,6 +179,8 @@ export function useDiveForm({
     if (!isDraftReady || isClosed.current) return;
     if (!isDirty) {
       pending.current = null;
+      // Whatever draft it was, nothing is left of it: the entry starts again from here.
+      origin.current = originOf({ target, initialValues });
       if (hasDraft) {
         drafts.clear(draftKey).then(
           () => dispatch({ type: 'draftCleared' }),
@@ -131,7 +192,18 @@ export function useDiveForm({
     pending.current = { values, ids };
     const timer = setTimeout(flush, DRAFT_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [isDraftReady, isDirty, hasDraft, drafts, draftKey, flush, values, ids]);
+  }, [
+    isDraftReady,
+    isDirty,
+    hasDraft,
+    drafts,
+    draftKey,
+    flush,
+    values,
+    ids,
+    target,
+    initialValues,
+  ]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
@@ -145,7 +217,8 @@ export function useDiveForm({
 
   const forgetDraft = () => {
     pending.current = null;
-    // One left behind is deleted at the next opening: its dive is in the log, or it gets too old.
+    // One left behind is of no harm: that of a new dive in the log is deleted at the next opening,
+    // that of an edit holds what the dive now does.
     drafts.clear(draftKey).catch(() => undefined);
   };
 
@@ -159,22 +232,25 @@ export function useDiveForm({
     const issues = validateDiveForm(submitted, context);
     dispatch({ type: 'submitValidated', issues });
     if (issues.errors.length > 0) return { status: 'invalid', fields: issueFields(issues.errors) };
-    // The local save tells by itself a site the server does not have.
-    const input = toSaveDiveInput(submitted, target, ids, () => true);
     // The app may stop during the save: the draft is up to date first.
     flush();
     isClosed.current = true;
+    let id: string;
     try {
+      const builtOn = targetOf(target, origin.current, await readLatest());
+      // The local save tells by itself a site the server does not have.
+      const input = toSaveDiveInput(submitted, builtOn, ids, () => true);
       if (input === null) throw new Error('Validated dive form values could not be converted');
       await save(input);
+      id = input.event.id;
     } catch (error) {
       isClosed.current = false;
       dispatch({ type: 'submitFailed' });
       return { status: 'failed', error };
     }
     forgetDraft();
-    dispatch({ type: 'submitSucceeded', id: input.event.id });
-    return { status: 'saved', id: input.event.id };
+    dispatch({ type: 'submitSucceeded', id });
+    return { status: 'saved', id };
   };
 
   return {

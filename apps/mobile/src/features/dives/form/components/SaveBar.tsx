@@ -9,6 +9,7 @@ import { nativeTextVariant, theme } from '@/theme/theme';
 import { spokenTime } from '../../detailText';
 
 interface SaveBarProps {
+  label: string;
   busy: boolean;
   /** Epoch milliseconds, `null` without a draft. */
   draftSavedAt: number | null;
@@ -16,11 +17,11 @@ interface SaveBarProps {
 }
 
 /** The main action, always in sight under the form (screen 30), and what is kept meanwhile. */
-export function SaveBar({ busy, draftSavedAt, onSave }: SaveBarProps) {
+export function SaveBar({ label, busy, draftSavedAt, onSave }: SaveBarProps) {
   const clock = draftSavedAt === null ? null : formatClock(new Date(draftSavedAt));
   return (
     <SafeAreaView edges={BOTTOM} style={styles.bar}>
-      <Button label="Enregistrer la plongée" busy={busy} onPress={onSave} />
+      <Button label={label} busy={busy} onPress={onSave} />
       {clock === null ? null : (
         <View
           accessible

@@ -1,9 +1,13 @@
-import type { TeamMemberValue } from '@e-deep/client/dive-form';
+import {
+  isMissingMember,
+  MISSING_MEMBER_NAME,
+  type TeamMemberValue,
+} from '@e-deep/client/dive-form';
 import { TEAM_LEVELS } from '@e-deep/client/dives';
 import { formatFullName, formatInitials } from '@e-deep/client/format';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar, SelfAvatar } from '@/shared/ui/AvatarGroup';
+import { Avatar, MissingAvatar, SelfAvatar } from '@/shared/ui/AvatarGroup';
 import { Button } from '@/shared/ui/Button';
 import { Chip, ChipGroup } from '@/shared/ui/Chip';
 import { useChoiceMenu } from '@/shared/ui/choiceMenu';
@@ -90,6 +94,9 @@ export function TeamSection({
         </View>
       </View>
       {team.map((member) => {
+        if (isMissingMember(member)) {
+          return <MissingMember key={member.key} onRemove={() => onRemove(member.key)} />;
+        }
         const name = formatFullName(member.firstName, member.lastName);
         const known = member.id === null ? undefined : choices.levels.get(member.id);
         const level = member.level === '' ? known : member.level;
@@ -170,6 +177,26 @@ export function TeamSection({
   );
 }
 
+/** Deleted elsewhere: the server does not say who it was. */
+function MissingMember({ onRemove }: { onRemove: () => void }) {
+  return (
+    <View style={[styles.member, styles.separated]}>
+      <MissingAvatar />
+      <View style={styles.identity} accessible accessibilityLabel="Membre introuvable">
+        <Text style={[styles.name, styles.missing]}>{MISSING_MEMBER_NAME}</Text>
+      </View>
+      <IconButton
+        icon="close"
+        label="Retirer le membre introuvable"
+        onPress={() => {
+          onRemove();
+          AccessibilityInfo.announceForAccessibility('Membre introuvable retiré');
+        }}
+      />
+    </View>
+  );
+}
+
 const RIPPLE = { color: theme.ripple };
 
 const styles = StyleSheet.create({
@@ -196,6 +223,9 @@ const styles = StyleSheet.create({
   name: {
     ...nativeTextVariant('body'),
     color: theme.color.textHigh,
+  },
+  missing: {
+    color: theme.color.danger,
   },
   level: {
     ...nativeTextVariant('label'),
