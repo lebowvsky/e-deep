@@ -209,7 +209,7 @@ describe('DiveWriteService', () => {
     it('leaves a site or a buddy already created by the diver as is', async () => {
       const request = diveWriteRequest({
         site: { isNew: true },
-        buddies: [buddy({ isNew: true, levelCode: 'N3' })],
+        buddies: [buddy({ isNew: true })],
       });
       const { service, sites, buddies, dives } = setup(
         { status: 'absent' },
@@ -224,6 +224,33 @@ describe('DiveWriteService', () => {
       expect(sites.upsertIn).not.toHaveBeenCalled();
       expect(buddies.upsertIn).not.toHaveBeenCalled();
       expect(dives.upsertDiveIn).toHaveBeenCalledTimes(1);
+    });
+
+    it('writes only the level of a new buddy another offline dive already created', async () => {
+      const request = diveWriteRequest({
+        buddies: [buddy({ isNew: true, firstName: 'Luke', levelCode: 'N3' })],
+      });
+      const created = {
+        id: BUDDY_ID,
+        ownerId: DIVER_ID,
+        firstName: 'Lucas',
+        lastName: 'Bernard',
+        certificationLevelId: null,
+        deletedAt: null,
+      };
+      const { service, buddies } = setup({ status: 'absent' }, { buddies: [created] });
+
+      await service.create(DIVER_ID, request);
+
+      expect(buddies.upsertIn).toHaveBeenCalledTimes(1);
+      expect(buddies.upsertIn).toHaveBeenCalledWith(expect.anything(), DIVER_ID, {
+        id: BUDDY_ID,
+        firstName: 'Lucas',
+        lastName: 'Bernard',
+        certificationLevelId: N3_ID,
+        baseUpdatedAt: null,
+        deleted: false,
+      });
     });
 
     it.each(['site', 'buddy'] as const)(

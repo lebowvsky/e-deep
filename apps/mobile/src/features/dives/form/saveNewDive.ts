@@ -42,6 +42,7 @@ export async function saveNewDive(
       participationId: newId(),
       diverLevelId: ownLevel?.id ?? UNKNOWN_LEVEL_ID,
       levelIdOf: (code) => levels.find((level) => level.code === code)?.id ?? null,
+      levelCodeOf: (id) => levels.find((level) => level.id === id)?.code ?? null,
     },
   );
 }

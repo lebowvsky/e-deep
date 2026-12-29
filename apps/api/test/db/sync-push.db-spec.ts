@@ -946,6 +946,32 @@ describe('POST /api/sync/push (smoke)', () => {
         expect((await contactState(contact.id)).certificationLevelId).toBe(n3);
       });
 
+      it('two offline dives naming the same new contact: the level of the last one is kept, replays included', async () => {
+        const owner = await device();
+        const { dive } = await pushedDive(owner);
+        const nadia = {
+          id: uuidV7(),
+          firstName: 'Nadia',
+          lastName: 'Benali',
+          levelCode: null,
+          isNew: true,
+        };
+        const records = [nadia, { ...nadia, levelCode: 'N3' }].map((member) => {
+          const eventId = uuidV7();
+          return { ...dive, event: { ...dive.event, id: eventId }, buddies: [member] };
+        });
+        const changes = records.map((record) => ({ kind: 'dive' as const, record }));
+
+        const first = await push(owner, changes);
+        const created = await contactState(nadia.id);
+        const replayed = await push(owner, changes);
+
+        expect(first.results.map(({ status }) => status)).toEqual(['applied', 'applied']);
+        expect(created.certificationLevelId).toBe(await fixtures.levelId('N3'));
+        expect(replayed.results).toEqual(first.results);
+        expect(await contactState(nadia.id)).toEqual(created);
+      });
+
       it('a web creation replayed with another level: 409 identifier-conflict; with the same: replayed', async () => {
         const { owner, contact, n2, withLevel, dive } = await diveWithContact();
         const before = await contactState(contact.id);

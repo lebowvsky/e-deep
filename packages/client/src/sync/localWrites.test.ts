@@ -30,6 +30,7 @@ const CONTEXT: LocalDiveContext = {
   participationId: 'p-local',
   diverLevelId: 'level-n2',
   levelIdOf: (code) => (code === 'N3' ? 'level-n3' : null),
+  levelCodeOf: (id) => (id === 'level-n3' ? 'N3' : null),
 };
 const NEW_BUDDY = { ...syncDiveBuddy('b-new'), firstName: 'Inès', isNew: true };
 
@@ -124,6 +125,30 @@ describe('saveDiveLocally', () => {
       [true, true],
       [false, false],
     ]);
+  });
+
+  it('sends the level of a contact not served yet with every dive that names it', async () => {
+    const store = createMemoryLocalStore({
+      tables: { buddies: [syncBuddy('b1', { certificationLevelId: 'level-n3' })] },
+    });
+    const first = { ...NEW_BUDDY, levelCode: 'N3' };
+    await saveDiveLocally(store, newDive('e1', { buddies: [first] }), CONTEXT);
+    // Its level is left as it is, and the first dive never leaves the device.
+    const team = [{ ...NEW_BUDDY, levelCode: null }, syncDiveBuddy('b1')];
+    await saveDiveLocally(store, newDive('e2', { buddies: team }), CONTEXT);
+    await deleteDiveLocally(store, 'e1');
+
+    const { outbox } = store.snapshot();
+    expect(outbox).toHaveLength(1);
+    // One the server knows keeps the level it has there.
+    expect(outbox[0]?.change).toMatchObject({
+      record: {
+        buddies: [
+          { id: 'b-new', levelCode: 'N3' },
+          { id: 'b1', levelCode: null },
+        ],
+      },
+    });
   });
 
   it('edits a dive on its base, and keeps what the write does not tell', async () => {

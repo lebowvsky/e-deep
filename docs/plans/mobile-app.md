@@ -464,9 +464,12 @@ Règles communes à toutes les phases :
   part sans avertissement à la déconnexion, qui ne compte que les plongées enregistrées ; le
   niveau du plongeur vient du profil, et le serveur garde le dernier mot ; `localWrites` qui refuse garde
   la saisie et son brouillon.
-- **À faire, relevé par la revue du lot 2** : lot 4, ne pas
-  perdre le niveau donné à un binôme encore inconnu du serveur (le push l'ignore si le binôme vient d'être
-  créé par une autre plongée ou par la même) ; lot 5, la suppression d'une création
+- **Lot 4, choix** : le niveau d'un contact connu est affiché mais n'est envoyé que s'il est modifié (vide =
+  gardé, D-21) ; le niveau donné à un contact créé hors ligne par deux plongées n'est plus perdu : le serveur
+  garde celui de la dernière reçue (`createBuddy`, seul changement d'API du lot), et chaque plongée envoie
+  le niveau local d'un contact que le serveur n'a pas encore servi (`saveDiveLocally`) ; une espèce encore dans
+  le champ est ajoutée en le quittant et à l'enregistrement ; pas de suggestion de structure ni d'espèce.
+- **À faire, relevé par la revue du lot 2** : lot 5, la suppression d'une création
   bloquée dont un premier envoi a peut-être abouti (réponse perdue) doit partir au serveur ; M3,
   annoncer ce qu'une resynchronisation complète a abandonné, et relancer l'envoi à la fin d'un 429.
 - **Reporté du durcissement de la session (2026-12-22)**, livré au lot 1 (« aujourd'hui » : avant ce lot) : un 401 masque les données au lieu de les purger (plan fondations §2.5 ; aujourd'hui,

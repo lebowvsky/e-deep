@@ -1,11 +1,11 @@
-import { FIELD_LABELS, type DiveFormField } from '@e-deep/client/dive-form';
+import type { DiveFormField } from '@e-deep/client/dive-form';
 import type { ComponentRef, Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/shared/ui/Icon';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
-import { fieldsToFix } from '../formText';
+import { FIELD_NAMES, fieldsToFix } from '../formText';
 
 interface ErrorSummaryProps {
   /** Takes the focus of the screen readers when a save is refused. */
@@ -33,7 +33,7 @@ export function ErrorSummary({ titleRef, fields, onOpen }: ErrorSummaryProps) {
             style={styles.link}
             onPress={() => onOpen(field)}
           >
-            <Text style={styles.linkLabel}>{FIELD_LABELS[field]}</Text>
+            <Text style={styles.linkLabel}>{FIELD_NAMES[field]}</Text>
           </Pressable>
         ))}
       </View>

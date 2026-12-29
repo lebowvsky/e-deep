@@ -3,21 +3,12 @@ import { splitPlaceLabel } from '@e-deep/client/contracts';
 import { capitalize, formatDiveCount, isSameText } from '@e-deep/client/format';
 import { SITE_TYPES, type SiteType } from '@e-deep/client/model';
 import { searchSites, SITE_TYPE_LABELS } from '@e-deep/client/sites';
-import { useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import {
-  FlatList,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
+import { FlatList, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Chip, ChipGroup } from '@/shared/ui/Chip';
 import { HighlightedText } from '@/shared/ui/HighlightedText';
-import { Icon, type IconName } from '@/shared/ui/Icon';
+import { Icon } from '@/shared/ui/Icon';
 import { IconButton } from '@/shared/ui/IconButton';
 import { Sheet, SheetCloseButton, SheetHeader } from '@/shared/ui/Sheet';
 import { nativeTextVariant, theme } from '@/theme/theme';
@@ -25,6 +16,15 @@ import { nativeTextVariant, theme } from '@/theme/theme';
 import { useCountAnnouncement } from '../../hooks/useCountAnnouncement';
 import type { SiteChoices } from '../siteChoices';
 import { InputField } from './Field';
+import {
+  KEYBOARD_DELAY_MS,
+  PickerIcon,
+  PickerRow,
+  PickerSearch,
+  pickerStyles,
+  SheetAction,
+  useFirstFocus,
+} from './pickerParts';
 
 type SiteValue = DiveFormValues['site'];
 
@@ -33,9 +33,6 @@ interface SitePickerProps {
   onChoose: (site: SiteValue) => void;
   onClose: () => void;
 }
-
-/** Android opens no keyboard for a window that does not have the focus yet, even once shown. */
-const KEYBOARD_DELAY_MS = 150;
 
 /** « Choisir un site » (screen 32), and the creation of one (screen 33). Mount it to open it. */
 export function SitePicker({ choices, onChoose, onClose }: SitePickerProps) {
@@ -103,30 +100,17 @@ function SiteSearch({
       <SheetHeader title="Choisir un site">
         <SheetCloseButton onPress={onClose} />
       </SheetHeader>
-      <View style={styles.search}>
-        <Icon name="search" size={theme.iconSize.xl} />
-        <TextInput
-          ref={inputRef}
-          accessibilityLabel="Rechercher un site"
-          value={query}
-          onChangeText={onQuery}
-          placeholder="Rechercher un site…"
-          placeholderTextColor={theme.color.textLow}
-          cursorColor={theme.color.accent}
-          selectionColor={theme.color.accent}
-          keyboardAppearance="dark"
-          autoCorrect={false}
-          maxLength={BOUNDS.siteNameLength}
-          returnKeyType="search"
-          style={styles.searchInput}
-        />
-        {query === '' ? null : (
-          <IconButton icon="close" label="Effacer la recherche" onPress={() => onQuery('')} />
-        )}
-      </View>
+      <PickerSearch
+        inputRef={inputRef}
+        label="Rechercher un site"
+        placeholder="Rechercher un site…"
+        maxLength={BOUNDS.siteNameLength}
+        query={query}
+        onQuery={onQuery}
+      />
       <FlatList
         style={styles.fill}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={pickerStyles.list}
         automaticallyAdjustKeyboardInsets
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -134,14 +118,14 @@ function SiteSearch({
         keyExtractor={keyOf}
         ListHeaderComponent={
           found.length === 0 ? undefined : (
-            <Text style={styles.listTitle} accessibilityRole="header">
+            <Text style={pickerStyles.listTitle} accessibilityRole="header">
               Mes sites
             </Text>
           )
         }
         renderItem={({ item }) => (
-          <Row
-            icon="site"
+          <PickerRow
+            leading={<PickerIcon name="site" />}
             spoken={[
               item.name,
               item.place?.replaceAll(' · ', ', '),
@@ -150,20 +134,25 @@ function SiteSearch({
               .filter((part) => part !== undefined)
               .join(', ')}
             title={
-              <HighlightedText onSheet text={item.name} query={query} style={styles.rowTitle} />
+              <HighlightedText
+                onSheet
+                text={item.name}
+                query={query}
+                style={pickerStyles.rowTitle}
+              />
             }
             detail={item.place}
-            aside={formatDiveCount(item.diveCount)}
+            aside={<Text style={pickerStyles.rowAside}>{formatDiveCount(item.diveCount)}</Text>}
             onPress={() => onChoose(item)}
           />
         )}
         ListFooterComponent={
           isKnown ? undefined : (
-            <Row
-              icon="add"
+            <PickerRow
+              leading={<PickerIcon name="add" />}
               spoken={name === '' ? 'Créer un site' : `Créer le site ${capitalize(name)}`}
               title={
-                <Text style={styles.rowTitle}>
+                <Text style={pickerStyles.rowTitle}>
                   {name === '' ? 'Créer un site' : `Créer le site « ${capitalize(name)} »`}
                 </Text>
               }
@@ -178,36 +167,6 @@ function SiteSearch({
 }
 
 const keyOf = ({ id }: DiveFormSiteOption) => id;
-
-interface RowProps {
-  icon: IconName;
-  spoken: string;
-  title: ReactNode;
-  detail: string | null;
-  aside?: string;
-  onPress: () => void;
-}
-
-function Row({ icon, spoken, title, detail, aside, onPress }: RowProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={spoken}
-      android_ripple={RIPPLE}
-      style={styles.row}
-      onPress={onPress}
-    >
-      <View style={styles.rowIcon}>
-        <Icon name={icon} size={theme.iconSize.lg} color={theme.color.textHigh} />
-      </View>
-      <View style={styles.rowTexts}>
-        {title}
-        {detail === null ? null : <Text style={styles.rowDetail}>{detail}</Text>}
-      </View>
-      {aside === undefined ? null : <Text style={styles.rowAside}>{aside}</Text>}
-    </Pressable>
-  );
-}
 
 interface NewSiteProps {
   initialName: string;
@@ -226,6 +185,7 @@ function NewSite({ initialName, lastPlace, onBack, onCreate }: NewSiteProps) {
   const [error, setError] = useState<string | undefined>(undefined);
   const [focused, setFocused] = useState<'name' | 'place' | null>(null);
   const nameInput = useRef<ComponentRef<typeof TextInput>>(null);
+  useFirstFocus(nameInput);
   const placeInput = useRef<ComponentRef<typeof TextInput>>(null);
 
   const create = () => {
@@ -269,7 +229,6 @@ function NewSite({ initialName, lastPlace, onBack, onCreate }: NewSiteProps) {
       >
         <InputField
           ref={nameInput}
-          autoFocus
           label="Nom"
           required
           error={error}
@@ -321,88 +280,14 @@ function NewSite({ initialName, lastPlace, onBack, onCreate }: NewSiteProps) {
           <Text style={styles.positionText}>Position à préciser sur le web</Text>
         </View>
       </ScrollView>
-      {/* Drawn in the header, read last. */}
-      <View style={styles.createArea} pointerEvents="box-none">
-        <Pressable
-          accessibilityRole="button"
-          android_ripple={RIPPLE}
-          style={styles.create}
-          onPress={create}
-        >
-          <Text style={styles.createLabel}>Créer</Text>
-        </Pressable>
-      </View>
+      <SheetAction label="Créer" onPress={create} />
     </>
   );
 }
 
-const RIPPLE = { color: theme.ripple };
-
 const styles = StyleSheet.create({
   fill: {
     flex: 1,
-  },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.space[2],
-    minHeight: theme.size.search,
-    marginTop: theme.space[2],
-    marginHorizontal: theme.space[5],
-    paddingLeft: theme.tilePad,
-    borderRadius: theme.radius.pill,
-    outlineWidth: theme.size.avatarRing,
-    outlineColor: theme.color.textHigh,
-    backgroundColor: theme.color.surface1,
-  },
-  searchInput: {
-    ...nativeTextVariant('body'),
-    lineHeight: undefined,
-    flex: 1,
-    minHeight: theme.size.search,
-    color: theme.color.textHigh,
-  },
-  list: {
-    paddingTop: theme.space[4],
-    paddingBottom: theme.space[7],
-    paddingHorizontal: theme.space[5],
-  },
-  listTitle: {
-    ...nativeTextVariant('label'),
-    color: theme.color.textMed,
-  },
-  row: {
-    minHeight: theme.size.cellTwoLines,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.space[3],
-    paddingVertical: theme.space[2],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.color.lineStrong,
-  },
-  rowIcon: {
-    width: theme.size.avatarLg,
-    height: theme.size.avatarLg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: theme.radius.pill,
-    backgroundColor: theme.color.surface3,
-  },
-  rowTexts: {
-    flex: 1,
-  },
-  rowTitle: {
-    ...nativeTextVariant('body'),
-    color: theme.color.textHigh,
-  },
-  rowDetail: {
-    ...nativeTextVariant('caption'),
-    color: theme.color.textMed,
-  },
-  rowAside: {
-    ...nativeTextVariant('secondary'),
-    color: theme.color.textMed,
-    fontVariant: ['tabular-nums'],
   },
   form: {
     gap: theme.space[4],
@@ -423,23 +308,5 @@ const styles = StyleSheet.create({
     ...nativeTextVariant('secondary'),
     flexShrink: 1,
     color: theme.color.textMed,
-  },
-  createArea: {
-    position: 'absolute',
-    // The top of the header, under the grabber of iOS.
-    top: Platform.OS === 'ios' ? theme.space[5] : theme.space[2],
-    right: theme.space[5],
-  },
-  create: {
-    minHeight: theme.hitTarget,
-    justifyContent: 'center',
-    paddingHorizontal: theme.space[5],
-    borderRadius: theme.radius.pill,
-    overflow: 'hidden',
-    backgroundColor: theme.color.accent,
-  },
-  createLabel: {
-    ...nativeTextVariant('bodyStrong'),
-    color: theme.color.accentInk,
   },
 });

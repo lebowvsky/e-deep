@@ -4,30 +4,45 @@ import { nativeTextVariant, theme } from '@/theme/theme';
 
 interface SegmentedControlProps<Value extends string> {
   options: readonly { value: Value; label: string }[];
-  value: Value;
+  /** `null`: nothing chosen yet. */
+  value: Value | null;
   onChange: (value: Value) => void;
+  /** Said before each choice when nothing else names the control: « Gaz, Nitrox 32 ». */
+  label?: string;
+  /** What a press on the selected choice does, if anything. */
+  selectedHint?: string | undefined;
+  /** One choice per line, for an enlarged text. */
+  isStacked?: boolean;
 }
 
-/** One choice among a few, all visible. The segments wrap when the text is enlarged. */
+/** One choice among a few, all visible. The segments wrap when they do not fit. */
 export function SegmentedControl<Value extends string>({
   options,
   value,
   onChange,
+  label,
+  selectedHint,
+  isStacked = false,
 }: SegmentedControlProps<Value>) {
   return (
-    <View style={styles.control} accessibilityRole="radiogroup">
+    <View style={[styles.control, isStacked && styles.stacked]} accessibilityRole="radiogroup">
       {options.map((option, index) => {
         const selected = option.value === value;
         return (
           <Pressable
             key={option.value}
             accessibilityRole="radio"
-            accessibilityLabel={option.label}
+            accessibilityLabel={label === undefined ? option.label : `${label}, ${option.label}`}
+            accessibilityHint={selected ? selectedHint : undefined}
             accessibilityState={{ selected, checked: selected }}
             accessibilityValue={{ text: `${index + 1} sur ${options.length}` }}
             hitSlop={HIT_SLOP}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, selected && styles.selected]}
+            style={[
+              styles.segment,
+              isStacked && styles.stackedSegment,
+              selected && styles.selected,
+            ]}
           >
             <Text style={[styles.label, selected && styles.selectedLabel]}>{option.label}</Text>
           </Pressable>
@@ -49,6 +64,10 @@ const styles = StyleSheet.create({
     borderRadius: theme.size.segmented / 2,
     backgroundColor: theme.color.surface0,
   },
+  stacked: {
+    flexDirection: 'column',
+    flexWrap: 'nowrap',
+  },
   segment: {
     flexGrow: 1,
     minHeight: theme.size.segment,
@@ -56,6 +75,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: theme.space[3],
     borderRadius: theme.radius.pill,
+  },
+  stackedSegment: {
+    minHeight: theme.hitTarget,
   },
   selected: { backgroundColor: theme.color.surface3 },
   label: {

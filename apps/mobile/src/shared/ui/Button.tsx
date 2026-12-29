@@ -1,11 +1,18 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
+import type { ComponentRef, Ref } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, type View } from 'react-native';
 
 import { nativeTextVariant, theme } from '@/theme/theme';
+
+import { Icon, type IconName } from './Icon';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'plain';
 
 interface ButtonProps {
+  ref?: Ref<ComponentRef<typeof View>>;
   label: string;
+  /** What the screen readers say instead of the label. */
+  spoken?: string | undefined;
+  icon?: IconName;
   onPress: () => void;
   variant?: ButtonVariant;
   disabled?: boolean;
@@ -17,7 +24,10 @@ interface ButtonProps {
 
 /** A full-width button of at least `theme.size.button`, its label as its accessible name. */
 export function Button({
+  ref,
   label,
+  spoken,
+  icon,
   onPress,
   variant = 'primary',
   disabled = false,
@@ -27,7 +37,9 @@ export function Button({
   const isDisabled = disabled || busy;
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
+      accessibilityLabel={spoken}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: isDisabled, busy }}
       disabled={isDisabled}
@@ -43,6 +55,9 @@ export function Button({
           color={variant === 'primary' ? theme.color.accentInk : theme.color.textHigh}
         />
       ) : null}
+      {icon === undefined ? null : (
+        <Icon name={icon} size={theme.iconSize.xl} color={theme.color.textHigh} />
+      )}
       <Text style={[styles.label, styles[`${variant}Label`]]}>{label}</Text>
     </Pressable>
   );

@@ -231,6 +231,10 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   `form/` : `useDiveForm` (règles de `@e-deep/client/dive-form`, brouillon, envoi unique), `saveNewDive.ts`,
   `formText.ts` (le nom d'un champ dit tout : valeur, unité, aide ou erreur ; libellé et message sont
   masqués aux lecteurs d'écran), `fieldNodes.ts` (focus et défilement vers un champ).
+  Une section par fichier (`components/sections/`), qui reçoit `FormFields` (`formFields.ts`) ; un champ
+  numérique se déclare dans `numberFields.ts` (unité, décimales, signe). Choix dans une liste :
+  `useChoiceMenu` (`shared/ui/choiceMenu.tsx`). Étape ouverte depuis la recherche d'une sheet :
+  `useFirstFocus`, jamais `autoFocus` (sur Android, la fermeture du clavier reprend le focus).
   Recherche, filtres et tri : `useLogbookSelection`, avec les règles du
   web (`@e-deep/client/dives`), en mémoire tant que le plongeur est connecté ; aucun SQL. La barre de
   recherche est de l'app, pas du système (design, § 9). Une action pas encore livrée n'est pas

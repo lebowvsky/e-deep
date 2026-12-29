@@ -702,7 +702,9 @@ Réponse à la question 6 de la note d'évolution.
 - **Conséquences** :
   - une plongée ancienne affiche le niveau **actuel** du binôme (limite assumée) ;
   - donnée personnelle d'un tiers (`P`, D-07) ;
-  - le niveau entre dans le pull et le push des binômes (D-22).
+  - le niveau entre dans le pull et le push des binômes (D-22) ;
+  - un contact envoyé comme nouveau mais déjà créé (deux plongées saisies hors ligne) garde son nom et
+    prend le niveau de la dernière plongée reçue, s'il y en a un (2026-12-29).
 - **Réversibilité** : élevée. Le snapshot par plongée pourra s'ajouter sur `dive_buddies`, prérempli
   par le niveau du contact.
 

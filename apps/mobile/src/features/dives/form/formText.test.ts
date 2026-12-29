@@ -1,4 +1,11 @@
-import { announcedField, fieldsToFix, spokenDay, spokenField, writtenDay } from './formText';
+import {
+  announcedField,
+  fieldsToFix,
+  spokenDay,
+  spokenField,
+  spokenProposal,
+  writtenDay,
+} from './formText';
 
 it('writes and says a day', () => {
   expect(writtenDay('2026-04-09')).toBe('09/04/2026');
@@ -31,4 +38,12 @@ it.each([
 
 it('counts the fields to fix', () => {
   expect([1, 2].map(fieldsToFix)).toEqual(['1 champ à corriger', '2 champs à corriger']);
+});
+
+it.each([
+  [210, 'proposé : 3 heures 30 après la plongée 127'],
+  [60, 'proposé : 1 heure après la plongée 127'],
+  [45, 'proposé : 45 minutes après la plongée 127'],
+])('says a surface interval of %i minutes', (intervalMin, text) => {
+  expect(spokenProposal({ intervalMin, previousNumber: 127 })).toBe(text);
 });
