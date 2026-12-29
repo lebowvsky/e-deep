@@ -2,6 +2,7 @@
 // what is purged when something fails.
 import { ApiError, isApiHttpError } from '@e-deep/client/http';
 import { AuthError, isAuthFailure } from '@e-deep/client/session';
+import type { HealthPolicyVersion } from '@e-deep/shared';
 
 import type { SqlConnection } from '@/shared/lib/db/connection';
 import { DatabaseKeyMismatchError, openDiverDatabase } from '@/shared/lib/db/database';
@@ -22,7 +23,14 @@ import {
   writeToken,
 } from '@/shared/lib/secureStore/secureStore';
 
-import { deleteAccount, fetchMe, login, logout, logoutEverywhere } from '../api/authApi';
+import {
+  deleteAccount,
+  fetchMe,
+  login,
+  logout,
+  logoutEverywhere,
+  postConsent,
+} from '../api/authApi';
 import { isSessionMe, toStoredProfile, type SessionMe } from '../api/sessionMe';
 import {
   lockSession,
@@ -264,12 +272,16 @@ export interface SessionToCheck {
   /** The diver whose database is open. */
   diverId: string;
   onUnauthenticated: () => void;
+  /**
+   * Changes each time the diver changes their profile: an answer asked before that is out of date,
+   * and asked again.
+   */
+  profileVersion?: () => number;
 }
 
-async function checkWithToken(
-  token: string,
-  { connection, diverId, onUnauthenticated }: SessionToCheck,
-): Promise<CheckedSession> {
+async function checkWithToken(token: string, session: SessionToCheck): Promise<CheckedSession> {
+  const { connection, diverId, onUnauthenticated, profileVersion } = session;
+  const askedAt = profileVersion?.();
   let me: SessionMe;
   try {
     me = await fetchMe(token, onUnauthenticated);
@@ -279,8 +291,8 @@ async function checkWithToken(
     return { status: 'unreachable' };
   }
   if (me.diver.id !== diverId) return { status: 'other-diver' };
-  // A failure leaves the previous profile, replaced at the next check.
-  await writeStoredProfile(connection, toStoredProfile(me)).catch(() => undefined);
+  if (profileVersion?.() !== askedAt) return checkWithToken(token, session);
+  await storeProfile(connection, me);
   return { status: 'verified', me };
 }
 
@@ -296,6 +308,34 @@ export async function checkSession(session: SessionToCheck): Promise<CheckedSess
     return { status: 'session-ended' };
   }
   return await checkWithToken(token, session);
+}
+
+/**
+ * Agrees to the policy `policyVersion`. The caller keeps the profile it resolves to
+ * (`storeProfile`); `null` when the session was over (`onUnauthenticated` called).
+ * @throws ApiError, ApiConfigurationError, SecureStoreError, MalformedSecureValueError: the consent
+ * may still have been recorded, when the answer was lost; the next check tells.
+ */
+export async function requestConsent(
+  policyVersion: HealthPolicyVersion,
+  onUnauthenticated: () => void,
+): Promise<SessionMe | null> {
+  const token = await readToken();
+  if (token === null) {
+    onUnauthenticated();
+    return null;
+  }
+  try {
+    return await postConsent(token, policyVersion, onUnauthenticated);
+  } catch (error) {
+    if (isApiHttpError(error, 401)) return null;
+    throw error;
+  }
+}
+
+/** Keeps the profile for the next launch; a failure leaves the previous one, replaced at the next check. */
+export async function storeProfile(connection: SqlConnection, me: SessionMe): Promise<void> {
+  await writeStoredProfile(connection, toStoredProfile(me)).catch(() => undefined);
 }
 
 /**

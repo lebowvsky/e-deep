@@ -1,10 +1,4 @@
-import {
-  APP_OUTDATED,
-  FINISH_ON_THE_WEB,
-  spokenChanges,
-  spokenTimeAgo,
-  syncStatusOf,
-} from './syncStatus';
+import { APP_OUTDATED, spokenChanges, spokenTimeAgo, syncStatusOf } from './syncStatus';
 
 const NOW = new Date('2026-12-28T12:00:00.000Z');
 const PULLED = '2026-12-28T11:58:00.000000Z';
@@ -63,7 +57,6 @@ describe('syncStatusOf', () => {
     ['unreachable', null, true],
     ['throttled', null, true],
     ['failed', null, true],
-    ['finish-on-web', FINISH_ON_THE_WEB, true],
     ['client-outdated', APP_OUTDATED, false],
   ] as const)('is never « À jour » after a failure (%s)', (issue, note, canRetry) => {
     expect(syncStatusOf({ ...idle, issue }, NOW)).toMatchObject({

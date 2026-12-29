@@ -193,6 +193,13 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   verrouiller (`device-erased`) ; après `failed` (réseau, 500, 503), seulement si le plongeur redemande la suppression. Oublié
   dès que l'API reconnaît la session ou que le plongeur écrit. Tout changement ici : compléter
   `SessionProvider.test.tsx`, « deleting the account ».
+- **Étape du compte** (`accountStepOf(me)`, écrans 54 et 71, `features/consent/`) : `me.onboarding` décide seul, jamais
+  une comparaison de versions. `(tabs)/_layout` affiche alors `AccountStepScreen` à la place des onglets, et `(app)/_layout` ferme
+  les tâches en plein écran (`Stack.Protected`), sauf `delete-account` : **une nouvelle route de `(app)` hors des onglets
+  se déclare dans ce groupe protégé**. `(tabs)` reste toujours en bas de la pile : une modale seule n'aurait plus d'écran
+  où revenir. `session.grantConsent`
+  n'envoie que la version dont le texte est affiché (`isKnownHealthPolicyVersion`) ; `profileVersion` fait redemander
+  une vérification partie avant l'accord. Un 403 de la sync le note aussitôt (`session.requireStep`), puis relit `me`.
 - `signIn` : une garde `useRef` dans `useSignInForm` ; deux appuis dans le même rendu ne lancent
   qu'un login (un second ouvrirait une session serveur jamais révoquée).
 - 401 : tout appel authentifié lit le token par `readToken()` et passe `session.onUnauthenticated`
@@ -207,7 +214,7 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   compte pas). `useSync()` rend l'état et `refresh()` (tirer-pour-rafraîchir, « Réessayer »).
 - `syncController.ts`, sans React : `session.check()`, puis `syncCycle` ; un seul cycle à la fois ;
   relancé une fois si l'app est revenue au premier plan pendant un cycle coupé par le réseau. Ne
-  rejette jamais : l'échec est `issue` (`unreachable`, `finish-on-web`, `client-outdated`,
+  rejette jamais : l'échec est `issue` (`unreachable`, `account-step`, `client-outdated`,
   `throttled`, `failed`). Après un 429, les cycles automatiques attendent `Retry-After`
   (60 s à défaut, 1 s au moins, doublé à chaque 429 de suite jusqu'à 64 s), puis `SyncProvider` en relance un à la fin de l'attente.
 - Cycle `'write'` (après une écriture locale) : pendant un cycle, il en demande un autre à la suite (son push
@@ -250,6 +257,8 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   (`Stack.Toolbar.Menu` y demande `@expo/ui`, non installé).
 - Champs : `shared/ui/Field.tsx` et `fieldText.ts` (nom lu d'un seul tenant) ; mot de passe avec l'œil :
   `features/auth/components/PasswordField.tsx`. Bouton destructif : `variant="danger"`, jamais sur `surface2`.
+- Page du web : `openWebPage()` (`shared/lib/`), adresses dans `shared/config/web.ts`. Focus du lecteur d'écran :
+  `speakFrom()`.
 - Images : `apps/mobile/assets/` (1x à 4x), importées comme un module (`src/assets.d.ts`). Logo : `shared/ui/BrandLogo.tsx`.
 - Connexion (écran 51) : `useSignInForm` rend `alert`, affiché par `AlertBanner`. Un échec y prend le focus du lecteur
   d'écran ; l'attente d'un 429 (`spoken`) est annoncée une fois, jamais à chaque seconde.

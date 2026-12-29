@@ -58,6 +58,8 @@ const SESSION: Session = {
   downloadMark: { read: jest.fn(), write: jest.fn() },
   countUnsynced,
   check: jest.fn(),
+  requireStep: jest.fn(),
+  grantConsent: jest.fn(),
   onUnauthenticated: jest.fn(),
   signIn: jest.fn(),
   signOut,
@@ -204,16 +206,22 @@ describe('with changes not synced', () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 
-  it.each(['finish-on-web', 'client-outdated'] as const)(
-    'offers no sync while it is paused (%s)',
-    async (issue) => {
-      jest.mocked(useSync).mockReturnValue(syncWith(issue));
+  it.each<[string, () => void]>([
+    ['the app is too old', () => jest.mocked(useSync).mockReturnValue(syncWith('client-outdated'))],
+    [
+      'the consent is asked for',
+      () =>
+        jest
+          .mocked(useSession)
+          .mockReturnValue({ ...SESSION, me: meResponse({ onboarding: 'consent-required' }) }),
+    ],
+  ])('offers no sync while it is paused: %s', async (_case, pause) => {
+    pause();
 
-      const { labels } = await askSignOut();
+    const { labels } = await askSignOut();
 
-      expect(labels).toEqual(['Annuler', 'Se déconnecter quand même']);
-    },
-  );
+    expect(labels).toEqual(['Annuler', 'Se déconnecter quand même']);
+  });
 
   it('warns without a number when they cannot be counted', async () => {
     countUnsynced.mockRejectedValue(new Error('database is locked'));

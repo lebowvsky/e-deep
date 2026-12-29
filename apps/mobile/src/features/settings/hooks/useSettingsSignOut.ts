@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import { accountStepOf } from '@/features/auth/api/sessionMe';
 import { confirmSignOut, type SignOutScope } from '@/features/auth/dataLossAlerts';
 import { useSignOut } from '@/features/auth/hooks/useSignOut';
 import { useSession, type SignedInSession } from '@/features/auth/session/SessionProvider';
@@ -29,8 +30,10 @@ export const SIGN_OUT_EVERYWHERE_FAILED =
 export function useSettingsSignOut() {
   const session = useSession();
   const { refresh, issue } = useSync();
-  // Paused until something is done outside the app: nothing can be sent before signing out.
-  const isSyncPaused = issue === 'finish-on-web' || issue === 'client-outdated';
+  // Paused until the diver does something else: nothing can be sent before signing out.
+  const isSyncPaused =
+    issue === 'client-outdated' ||
+    (session.status === 'signed-in' && accountStepOf(session.me) !== null);
   const here = useSignOut(session.signOut);
   const everywhere = useSignOut(session.signOutEverywhere, SIGN_OUT_EVERYWHERE_FAILED);
   const signOuts = { here, everywhere };

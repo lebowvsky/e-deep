@@ -15,3 +15,8 @@ const HEALTH_CONSENT_TEXT = {
 export function healthConsentText(version: HealthPolicyVersion, appName: string): string {
   return HEALTH_CONSENT_TEXT[version](appName);
 }
+
+/** Whether this build has the text of `version`: the API may publish one after an app was built. */
+export function isKnownHealthPolicyVersion(version: string): version is HealthPolicyVersion {
+  return Object.hasOwn(HEALTH_CONSENT_TEXT, version);
+}

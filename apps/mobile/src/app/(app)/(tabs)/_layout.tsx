@@ -1,6 +1,9 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 import { Platform, StyleSheet } from 'react-native';
 
+import { accountStepOf } from '@/features/auth/api/sessionMe';
+import { useSession } from '@/features/auth/session/SessionProvider';
+import { AccountStepScreen } from '@/features/consent/components/AccountStepScreen';
 import { theme } from '@/theme/theme';
 
 const styles = StyleSheet.create({
@@ -20,8 +23,14 @@ const androidColors = {
 /**
  * Native tabs (D91): the system draws the bar, only the labels, the order, the icons and the tint are
  * ours. « Sites » comes with M4.
+ *
+ * What the API asks for first takes their place, a link to any of their screens included.
  */
 export default function TabsLayout() {
+  const session = useSession();
+  if (session.status === 'signed-in' && accountStepOf(session.me) !== null) {
+    return <AccountStepScreen />;
+  }
   return (
     <NativeTabs
       tintColor={theme.color.accent}

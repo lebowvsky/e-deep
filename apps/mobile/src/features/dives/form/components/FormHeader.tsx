@@ -2,10 +2,9 @@ import { Stack } from 'expo-router';
 import { useEffect, useRef, type ComponentRef } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
+import { speakFrom } from '@/shared/lib/speakFrom';
 import { headerTextButton } from '@/shared/ui/headerTextButton';
 import { nativeTextVariant, theme } from '@/theme/theme';
-
-import { speakFrom } from '../fieldNodes';
 
 interface FormHeaderProps {
   title: string;

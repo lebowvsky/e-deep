@@ -19,11 +19,19 @@ interface DiveNoticeState {
   setNotice: (notice: DiveNotice | null) => void;
 }
 
+export const NOTICE_DURATION_MS = 5000;
+
 const DiveNoticeContext = createContext<DiveNoticeState | null>(null);
 
 /** What a screen of a dive leaves for the next one to say (screens 38 and 39). */
 export function DiveNoticeProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<DiveNotice | null>(null);
+  // Here, not in the toast: its screen may be left before the end.
+  useEffect(() => {
+    if (notice === null) return;
+    const timer = setTimeout(() => setNotice(null), NOTICE_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const state = useMemo(() => ({ notice, setNotice }), [notice]);
   return <DiveNoticeContext value={state}>{children}</DiveNoticeContext>;
 }
@@ -33,8 +41,6 @@ export function useDiveNotice(): DiveNoticeState {
   if (state === null) throw new Error('useDiveNotice must be used under DiveNoticeProvider');
   return state;
 }
-
-export const NOTICE_DURATION_MS = 5000;
 
 const NOTICES: Record<DiveNoticeKind, { icon: IconName; color?: string; done: string }> = {
   deleted: { icon: 'delete', done: 'supprimée' },
@@ -50,7 +56,7 @@ interface DiveNoticeToastProps {
 
 /** « Plongée n° 127 supprimée », gone by itself. */
 export function DiveNoticeToast({ kind, isRaised = false }: DiveNoticeToastProps) {
-  const { notice, setNotice } = useDiveNotice();
+  const { notice } = useDiveNotice();
   const { icon, color, done } = NOTICES[kind];
   const number = notice?.kind === kind ? notice.number : null;
   useEffect(() => {
@@ -59,9 +65,7 @@ export function DiveNoticeToast({ kind, isRaised = false }: DiveNoticeToastProps
     AccessibilityInfo.announceForAccessibilityWithOptions(`Plongée ${number} ${done}`, {
       queue: true,
     });
-    const timer = setTimeout(() => setNotice(null), NOTICE_DURATION_MS);
-    return () => clearTimeout(timer);
-  }, [number, done, setNotice]);
+  }, [number, done]);
   return number === null ? null : (
     <Toast
       icon={icon}

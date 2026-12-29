@@ -2,7 +2,12 @@
 import { isRecord, isString } from '@e-deep/client/guards';
 import { ApiError } from '@e-deep/client/http';
 import { AuthError, toAuthFailure } from '@e-deep/client/session';
-import type { DeleteAccountRequest, MobileLoginRequest } from '@e-deep/shared';
+import type {
+  ConsentGrantRequest,
+  DeleteAccountRequest,
+  HealthPolicyVersion,
+  MobileLoginRequest,
+} from '@e-deep/shared';
 
 import { createAppApiClient } from '@/shared/lib/apiClient/apiClient';
 import { isSessionToken } from '@/shared/lib/sessionToken';
@@ -51,6 +56,22 @@ export async function login(credentials: MobileLoginRequest): Promise<LoginSessi
  */
 export async function fetchMe(token: string, onUnauthenticated: () => void): Promise<SessionMe> {
   return createAppApiClient({ token, onUnauthenticated }).get('me', isSessionMe);
+}
+
+/**
+ * `POST /api/me/consents`: agrees to the health data policy `policyVersion`; the profile, up to date.
+ * Agreeing again to the same version changes nothing. A `401` calls `onUnauthenticated` before the
+ * call rejects.
+ * @throws ApiError (`400`, `policyVersion: ['outdated']` for a version no longer current),
+ * ApiConfigurationError
+ */
+export async function postConsent(
+  token: string,
+  policyVersion: HealthPolicyVersion,
+  onUnauthenticated: () => void,
+): Promise<SessionMe> {
+  const body: ConsentGrantRequest = { purpose: 'health_data_processing', policyVersion };
+  return createAppApiClient({ token, onUnauthenticated }).post('me/consents', body, isSessionMe);
 }
 
 /**

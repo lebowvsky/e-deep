@@ -49,7 +49,7 @@ const refusal = (status: number, code: string, headers?: Record<string, string>)
 function sessionOf(
   store: LocalStore,
   check: SyncSession['check'] = () => Promise.resolve(verified),
-): SyncSession & { onUnauthenticated: jest.Mock } {
+): SyncSession & { onUnauthenticated: jest.Mock; requireStep: jest.Mock } {
   let marked = false;
   const downloadMark = {
     read: () => Promise.resolve(marked),
@@ -58,7 +58,13 @@ function sessionOf(
       return Promise.resolve();
     },
   };
-  return { store, downloadMark, check, onUnauthenticated: jest.fn() };
+  return {
+    store,
+    downloadMark,
+    check,
+    requireStep: jest.fn(() => Promise.resolve()),
+    onUnauthenticated: jest.fn(),
+  };
 }
 
 beforeEach(() => {
@@ -113,9 +119,9 @@ describe('createSyncController', () => {
     ['the token is another diver’s', { status: 'other-diver' }, null],
     ['the session has ended', { status: 'session-ended' }, null],
     [
-      'the consent is to be given on the web',
+      'the consent is asked for',
       { status: 'verified', me: meResponse({ onboarding: 'consent-required', consent: null }) },
-      'finish-on-web',
+      'account-step',
     ],
   ])('asks nothing of the sync when %s', async (_case, checked, issue) => {
     const controller = createSyncController();
@@ -130,8 +136,6 @@ describe('createSyncController', () => {
   });
 
   it.each([
-    ['consent-required', refusal(403, 'consent-required'), 'finish-on-web'],
-    ['onboarding-required', refusal(403, 'onboarding-required'), 'finish-on-web'],
     ['client-outdated', refusal(409, 'client-outdated'), 'client-outdated'],
     ['a 500', refusal(500, 'internal'), 'unreachable'],
     ['a page off contract', () => jsonResponse(200, { sites: null }), 'failed'],
@@ -142,6 +146,48 @@ describe('createSyncController', () => {
     await controller.run(sessionOf(createMemoryLocalStore({ syncState: PULLED })), 'automatic');
 
     expect(controller.getSnapshot()).toMatchObject({ issue, lastPulledAt: T1 });
+  });
+
+  it.each([
+    ['consent-required', 'consent-required'],
+    ['onboarding-required', 'profile-required'],
+  ] as const)(
+    'leaves the log at once when the sync itself is refused (%s), then checks again',
+    async (code, onboarding) => {
+      answerPulls(refusal(403, code));
+      const check = jest
+        .fn<Promise<CheckedSession>, []>()
+        .mockResolvedValueOnce(verified)
+        .mockResolvedValue({ status: 'verified', me: meResponse({ onboarding }) });
+      const session = sessionOf(createMemoryLocalStore({ syncState: PULLED }), check);
+      const controller = createSyncController();
+
+      await controller.run(session, 'automatic');
+
+      // Whatever the second check gets.
+      expect(session.requireStep).toHaveBeenCalledWith(onboarding);
+      expect(check).toHaveBeenCalledTimes(2);
+      expect(controller.getSnapshot()).toMatchObject({ issue: 'account-step', lastPulledAt: T1 });
+    },
+  );
+
+  it('syncs at once when the diver agreed while a cycle was finding the consent missing', async () => {
+    answerPulls(page({ events: [] }), page({ events: [] }));
+    let find: (checked: CheckedSession) => void = () => undefined;
+    const check = jest
+      .fn<Promise<CheckedSession>, []>()
+      .mockReturnValueOnce(new Promise((resolve) => (find = resolve)))
+      .mockResolvedValue(verified);
+    const session = sessionOf(createMemoryLocalStore({ syncState: PULLED }), check);
+    const controller = createSyncController();
+
+    const running = controller.run(session, 'automatic');
+    void controller.run(session, 'manual');
+    find({ status: 'verified', me: meResponse({ onboarding: 'consent-required' }) });
+    await running;
+
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(controller.getSnapshot()).toMatchObject({ issue: null });
   });
 
   it('ends the session on a 401 of the pull', async () => {

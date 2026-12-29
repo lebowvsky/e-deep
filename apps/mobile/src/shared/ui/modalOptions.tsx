@@ -15,7 +15,7 @@ const CANCEL = 'Annuler';
 /** Opened by a link, there is nothing under the modal to go back to. */
 function cancel(): void {
   if (router.canGoBack()) router.back();
-  else router.replace('/dives');
+  else router.replace('/');
 }
 
 /** « Annuler » as screen options; disabled while the task can no longer be stopped. */
