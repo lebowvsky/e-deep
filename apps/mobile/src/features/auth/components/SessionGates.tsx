@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { Redirect } from 'expo-router';
 
-import { theme } from '@/theme/theme';
+import { StartupScreen } from '@/shared/ui/StartupScreen';
 
 import { useSession } from '../session/SessionProvider';
 import { SessionUnavailableScreen } from './SessionUnavailableScreen';
 
-/** The screens of a signed-in diver: the sign-in otherwise, a blank screen while it is not known. */
+/** The screens of a signed-in diver: the sign-in otherwise, the start-up screen while it is not known. */
 export function SignedInGate({ children }: { children: ReactNode }) {
   const session = useSession();
   switch (session.status) {
@@ -16,7 +15,7 @@ export function SignedInGate({ children }: { children: ReactNode }) {
     case 'signed-out':
       return <Redirect href="/login" />;
     case 'loading':
-      return <View style={styles.blank} />;
+      return <StartupScreen />;
     case 'unavailable':
       return (
         <SessionUnavailableScreen
@@ -32,13 +31,6 @@ export function SignedInGate({ children }: { children: ReactNode }) {
 export function SignedOutGate({ children }: { children: ReactNode }) {
   const { status } = useSession();
   if (status === 'signed-out') return children;
-  if (status === 'loading') return <View style={styles.blank} />;
+  if (status === 'loading') return <StartupScreen />;
   return <Redirect href="/" />;
 }
-
-const styles = StyleSheet.create({
-  blank: {
-    flex: 1,
-    backgroundColor: theme.color.abyss,
-  },
-});

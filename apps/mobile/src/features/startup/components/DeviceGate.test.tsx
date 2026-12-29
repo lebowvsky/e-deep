@@ -1,4 +1,5 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
+import { hide } from 'expo-splash-screen';
 import { Text } from 'react-native';
 
 import { prepareDevice } from '@/shared/lib/devicePrivacy/prepareDevice';
@@ -7,10 +8,16 @@ import { DeviceGate } from './DeviceGate';
 
 jest.mock('@/shared/lib/devicePrivacy/prepareDevice', () => ({ prepareDevice: jest.fn() }));
 
+jest.mock('expo-splash-screen', () => ({
+  hide: jest.fn(),
+  preventAutoHideAsync: jest.fn(() => Promise.resolve()),
+}));
+
 const app = <Text>Contenu de l’app</Text>;
 
 beforeEach(() => {
   jest.mocked(prepareDevice).mockReset();
+  jest.mocked(hide).mockClear();
 });
 
 describe('DeviceGate', () => {
@@ -19,6 +26,7 @@ describe('DeviceGate', () => {
 
     await render(<DeviceGate>{app}</DeviceGate>);
 
+    expect(screen.getByRole('image', { name: 'E-Deep' })).toBeOnTheScreen();
     expect(screen.queryByText('Contenu de l’app')).not.toBeOnTheScreen();
   });
 
@@ -28,6 +36,8 @@ describe('DeviceGate', () => {
     await render(<DeviceGate>{app}</DeviceGate>);
 
     expect(await screen.findByText('Contenu de l’app')).toBeOnTheScreen();
+    // The session is still to be read.
+    expect(hide).not.toHaveBeenCalled();
   });
 
   it('stops on a failure, without the app, and retries on demand', async () => {
@@ -38,6 +48,7 @@ describe('DeviceGate', () => {
     await render(<DeviceGate>{app}</DeviceGate>);
 
     expect(await screen.findByRole('header', { name: 'Démarrage impossible' })).toBeOnTheScreen();
+    expect(hide).toHaveBeenCalled();
     expect(screen.queryByText('Contenu de l’app')).not.toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: 'Réessayer' }));
@@ -73,6 +84,8 @@ describe('DeviceGate', () => {
 
     await render(<DeviceGate>{app}</DeviceGate>);
 
-    expect(await screen.findByText(/Réessaie ; si le problème persiste/)).toBeOnTheScreen();
+    expect(
+      await screen.findByText(/Réessaie\. Si ça continue, redémarre ton téléphone\./),
+    ).toBeOnTheScreen();
   });
 });

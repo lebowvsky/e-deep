@@ -1,32 +1,53 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, type Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { speakFrom } from '@/shared/lib/speakFrom';
 import { Button } from '@/shared/ui/Button';
-import { textVariant, theme } from '@/theme/theme';
+import { EmptyState } from '@/shared/ui/EmptyState';
+import { StartupScreen } from '@/shared/ui/StartupScreen';
+import { theme } from '@/theme/theme';
 
 import { useDeviceReady } from '../useDeviceReady';
+import { useNativeSplash } from '../useNativeSplash';
 
 /**
  * Renders the app only once the device is prepared (D57): before that, nothing may read SecureStore,
  * which a reinstall check may still clear. A failure stops here, with a retry: the app never runs on
- * secrets left by a previous install, nor with a readable app switcher.
+ * secrets left by a previous install, nor with a readable app switcher (screen 50).
  */
 export function DeviceGate({ children }: { children: ReactNode }) {
   const { status, retry } = useDeviceReady();
+  // Once ready, `StartupEnd` decides.
+  useNativeSplash(status === 'preparing' || status === 'ready');
 
   if (status === 'ready') return children;
-  if (status === 'preparing') return <View style={styles.screen} />;
+  if (status === 'preparing') return <StartupScreen />;
+  return <StartupFailed onRetry={retry} isRetrying={status === 'retrying'} />;
+}
+
+interface StartupFailedProps {
+  onRetry: () => void;
+  isRetrying: boolean;
+}
+
+function StartupFailed({ onRetry, isRetrying }: StartupFailedProps) {
+  const titleRef = useRef<ComponentRef<typeof Text>>(null);
+  useEffect(() => speakFrom(titleRef.current), []);
+
   return (
-    <SafeAreaView style={[styles.screen, styles.failure]}>
-      <Text style={styles.title} accessibilityRole="header">
-        Démarrage impossible
-      </Text>
-      <Text style={styles.text}>
-        L’app n’a pas pu protéger les données de cet appareil. Réessaie ; si le problème persiste,
-        redémarre le téléphone.
-      </Text>
-      <Button label="Réessayer" onPress={retry} busy={status === 'retrying'} />
+    <SafeAreaView style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <EmptyState
+          icon="error"
+          title="Démarrage impossible"
+          message="L’app n’a pas pu préparer cet appareil. Réessaie. Si ça continue, redémarre ton téléphone."
+          titleRef={titleRef}
+          isInList
+        >
+          <Button icon="sync" label="Réessayer" onPress={onRetry} busy={isRetrying} />
+        </EmptyState>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -36,17 +57,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: theme.color.abyss,
   },
-  failure: {
+  content: {
+    flexGrow: 1,
     justifyContent: 'center',
-    gap: theme.space[4],
-    paddingHorizontal: theme.space[6],
-  },
-  title: {
-    ...textVariant('h1'),
-    color: theme.color.textHigh,
-  },
-  text: {
-    ...textVariant('bodyLg'),
-    color: theme.color.textMed,
+    paddingHorizontal: theme.space[4],
   },
 });

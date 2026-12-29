@@ -68,6 +68,36 @@ describe('app.config (D57, D88)', () => {
   );
 
   it.each(['development', 'preview', undefined])(
+    'declares the icons and the splash screen, on the colours of the theme (variant %s)',
+    (value) => {
+      const { icon, ios, android, plugins } = configFor(value);
+      const splash: unknown = plugins?.find((plugin) => plugin[0] === 'expo-splash-screen')?.[1];
+      expect(android?.adaptiveIcon?.backgroundColor).toBe(theme.color.surface1);
+      expect(splash).toMatchObject({
+        image: './assets/splash-icon.png',
+        backgroundColor: theme.color.abyss,
+        imageWidth: theme.size.brandSymbol,
+      });
+
+      const { light, dark, tinted } = { ...(typeof ios?.icon === 'object' ? ios.icon : {}) };
+      const images = [
+        icon,
+        light,
+        dark,
+        tinted,
+        android?.adaptiveIcon?.foregroundImage,
+        android?.adaptiveIcon?.monochromeImage,
+        './assets/splash-icon.png',
+      ];
+      for (const image of images) {
+        expect(image).toMatch(/^\.\/assets\/.+\.png$/);
+        // Throws when the file is missing.
+        expect(jest.requireActual(`../../../${String(image)}`)).toBeDefined();
+      }
+    },
+  );
+
+  it.each(['development', 'preview', undefined])(
     'removes the Android permissions the app does not use (variant %s)',
     (value) => {
       const blocked = configFor(value).android?.blockedPermissions;
