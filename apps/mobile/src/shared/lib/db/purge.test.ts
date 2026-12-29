@@ -3,6 +3,7 @@ import * as SQLite from 'expo-sqlite';
 import { InvalidDiverIdError } from '@/shared/lib/diverId';
 import { LOCAL_DATA, queryClient } from '@/shared/lib/query/queryClient';
 import {
+  clearLock,
   clearSecureStore,
   clearToken,
   MalformedSecureValueError,
@@ -12,8 +13,19 @@ import {
   writeDiverId,
 } from '@/shared/lib/secureStore/secureStore';
 
-import { closeDiverDatabase, openDiverId, withOpeningsRefused } from './database';
-import { DatabasePurgeError, hasLeftoverData, purgeLocalData, switchDiver } from './purge';
+import {
+  closeDiverDatabase,
+  openDiverId,
+  storedDatabaseDivers,
+  withOpeningsRefused,
+} from './database';
+import {
+  closeLocalData,
+  DatabasePurgeError,
+  hasLeftoverData,
+  purgeLocalData,
+  switchDiver,
+} from './purge';
 
 jest.mock('@/shared/lib/secureStore/secureStore', () => {
   const actual: typeof import('@/shared/lib/secureStore/secureStore') = jest.requireActual(
@@ -23,6 +35,7 @@ jest.mock('@/shared/lib/secureStore/secureStore', () => {
     MalformedSecureValueError: actual.MalformedSecureValueError,
     SecureStoreError: actual.SecureStoreError,
     readDiverId: jest.fn(),
+    clearLock: jest.fn(() => Promise.resolve()),
     readDatabaseKey: jest.fn(),
     writeDiverId: jest.fn(() => Promise.resolve()),
     clearToken: jest.fn(() => Promise.resolve()),
@@ -32,6 +45,7 @@ jest.mock('@/shared/lib/secureStore/secureStore', () => {
 jest.mock('./database', () => ({
   databaseFileName: (diverId: string) => `diver-${diverId}.db`,
   openDiverId: jest.fn(() => null),
+  storedDatabaseDivers: jest.fn(() => []),
   closeDiverDatabase: jest.fn(() => Promise.resolve()),
   withOpeningsRefused: jest.fn((purge: () => Promise<void>) => purge()),
 }));
@@ -52,9 +66,51 @@ beforeEach(() => {
   jest.mocked(readDiverId).mockResolvedValue(DIVER_ID);
   jest.mocked(readDatabaseKey).mockResolvedValue(KEY);
   jest.mocked(openDiverId).mockReturnValue(null);
+  jest.mocked(storedDatabaseDivers).mockReturnValue([]);
+});
+
+describe('closeLocalData', () => {
+  it('closes the database and empties the cache, deleting nothing', async () => {
+    queryClient.setQueryData([LOCAL_DATA, 'logbook'], ['a dive']);
+
+    await closeLocalData();
+
+    expect(closeDiverDatabase).toHaveBeenCalledTimes(1);
+    expect(queryClient.getQueryData([LOCAL_DATA, 'logbook'])).toBeUndefined();
+    expect(SQLite.deleteDatabaseAsync).not.toHaveBeenCalled();
+    expect(clearSecureStore).not.toHaveBeenCalled();
+  });
 });
 
 describe('purgeLocalData', () => {
+  it('removes the lock of an expired session with the token', async () => {
+    await purgeLocalData();
+
+    expect(callOrder(clearLock)).toBeLessThan(callOrder(clearToken));
+  });
+
+  it('deletes the files no stored id points to', async () => {
+    jest.mocked(readDiverId).mockResolvedValue(null);
+    jest.mocked(storedDatabaseDivers).mockReturnValue([OTHER_DIVER_ID]);
+
+    await purgeLocalData();
+
+    expect(SQLite.deleteDatabaseAsync).toHaveBeenCalledWith(`diver-${OTHER_DIVER_ID}.db`);
+    expect(callOrder(SQLite.deleteDatabaseAsync)).toBeLessThan(callOrder(clearSecureStore));
+  });
+
+  it('fails without quoting the file system when the files cannot be listed', async () => {
+    jest.mocked(storedDatabaseDivers).mockImplementation(() => {
+      throw new Error(`cannot read diver-${DIVER_ID}.db`);
+    });
+
+    const error: unknown = await purgeLocalData().catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(DatabasePurgeError);
+    expect(error).not.toHaveProperty('message', expect.stringContaining(DIVER_ID));
+    expect(clearSecureStore).not.toHaveBeenCalled();
+  });
+
   it('deletes the token, closes and deletes the database, then clears the secrets', async () => {
     await purgeLocalData();
 
@@ -188,6 +244,25 @@ describe('purgeLocalData', () => {
 });
 
 describe('switchDiver', () => {
+  it('deletes another diver’s orphan file, and keeps the one signing in', async () => {
+    jest.mocked(storedDatabaseDivers).mockReturnValue([DIVER_ID, OTHER_DIVER_ID]);
+
+    await switchDiver(DIVER_ID);
+
+    expect(jest.mocked(SQLite.deleteDatabaseAsync).mock.calls).toEqual([
+      [`diver-${OTHER_DIVER_ID}.db`],
+    ]);
+  });
+
+  it('signs in all the same when an orphan file cannot be deleted', async () => {
+    jest.mocked(storedDatabaseDivers).mockReturnValue([OTHER_DIVER_ID]);
+    jest.mocked(SQLite.deleteDatabaseAsync).mockRejectedValueOnce(new Error('disk I/O error'));
+
+    await switchDiver(DIVER_ID);
+
+    expect(writeDiverId).toHaveBeenCalledWith(DIVER_ID);
+  });
+
   it('purges everything of the previous diver, then stores the new one', async () => {
     await switchDiver(OTHER_DIVER_ID);
 

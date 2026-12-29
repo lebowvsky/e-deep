@@ -1,8 +1,9 @@
 // The diver's SQLCipher database (D57): one file per diver, opened with the key of SecureStore and
 // refused when SQLCipher is not there. SQL runs only here and in ../localStore.
+import { Directory } from 'expo-file-system';
 import * as SQLite from 'expo-sqlite';
 
-import { assertDiverId } from '@/shared/lib/diverId';
+import { assertDiverId, isDiverId } from '@/shared/lib/diverId';
 import {
   drawDatabaseKey,
   readDatabaseKey,
@@ -40,6 +41,22 @@ export class DatabaseKeyMismatchError extends Error {
 
 export function databaseFileName(diverId: string): string {
   return `diver-${assertDiverId(diverId)}.db`;
+}
+
+const DATABASE_FILE = /^diver-(.+)\.db$/;
+
+/**
+ * The divers whose database file is on the device, the one in use included.
+ * @throws what the file system throws.
+ */
+export function storedDatabaseDivers(): string[] {
+  const directory = new Directory(`file://${databaseDirectory()}`);
+  if (!directory.exists) return [];
+  return directory
+    .list()
+    .map(({ name }) => DATABASE_FILE.exec(name)?.[1])
+    .filter((diverId) => diverId !== undefined)
+    .filter(isDiverId);
 }
 
 /** The directory of expo-sqlite's databases (Documents/SQLite on iOS), as a plain path. */

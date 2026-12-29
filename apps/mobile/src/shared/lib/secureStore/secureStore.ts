@@ -1,4 +1,4 @@
-// The only access to expo-secure-store (D57): session token, database key and current diver id.
+// The only access to expo-secure-store (D57): session token, database key, current diver id and lock.
 // Every entry is written `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`: readable in the background after the
 // first unlock (sync), never restored from a backup nor migrated to another device.
 import { getRandomBytes } from 'expo-crypto';
@@ -12,6 +12,7 @@ const ENTRY = {
   token: 'session.token',
   databaseKey: 'db.key',
   diverId: 'diver.id',
+  lock: 'session.lock',
 } as const;
 
 type Entry = keyof typeof ENTRY;
@@ -83,6 +84,25 @@ export function clearToken(): Promise<void> {
   return remove('token');
 }
 
+/** Any other value counts as a lock too: only its absence tells there is none. */
+const LOCKED = '1';
+
+/**
+ * Whether the session expired with its data kept: it stays hidden until the same diver signs in
+ * again. Without a token, this is what tells such data from what a failed purge left behind.
+ */
+export async function isLocked(): Promise<boolean> {
+  return (await read('lock')) !== null;
+}
+
+export function writeLock(): Promise<void> {
+  return write('lock', LOCKED);
+}
+
+export function clearLock(): Promise<void> {
+  return remove('lock');
+}
+
 /**
  * The id of the diver whose database lives on the device, or `null`.
  * @throws MalformedSecureValueError when the stored value is not a lowercase UUID.
@@ -126,10 +146,11 @@ export async function writeDatabaseKey(key: string): Promise<void> {
 }
 
 /**
- * Deletes the three entries: the token first, so the session ends even if a later step fails; the
- * database key last (see `purgeLocalData`).
+ * Deletes every entry: the lock and the token first, so the session ends even if a later step
+ * fails; the database key last (see `purgeLocalData`).
  */
 export async function clearSecureStore(): Promise<void> {
+  await remove('lock');
   await remove('token');
   await remove('diverId');
   await remove('databaseKey');

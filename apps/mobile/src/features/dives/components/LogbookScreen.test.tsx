@@ -50,10 +50,12 @@ const session: Session = {
   store: { transaction: jest.fn() },
   logbook: { read },
   downloadMark: { read: jest.fn(), write: jest.fn() },
+  countUnsynced: () => Promise.resolve(0),
   check: jest.fn(),
   onUnauthenticated: jest.fn(),
   signIn: jest.fn(),
   signOut: jest.fn(),
+  eraseDevice: jest.fn(),
   retry: jest.fn(),
 };
 

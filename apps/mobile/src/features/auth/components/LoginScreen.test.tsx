@@ -2,6 +2,7 @@
 // storage the mocked phase 5 modules (fakeDevice).
 import { act, renderHook, userEvent } from '@testing-library/react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
+import { Alert } from 'react-native';
 
 import { DatabaseNotEncryptedError, openDiverDatabase } from '@/shared/lib/db/database';
 import { purgeLocalData, switchDiver } from '@/shared/lib/db/purge';
@@ -9,6 +10,7 @@ import { writeToken } from '@/shared/lib/secureStore/secureStore';
 
 import { useSignInForm } from '../hooks/useSignInForm';
 import { SessionProvider } from '../session/SessionProvider';
+import { ERASE_FAILED } from './LoginScreen';
 import { installFakeDevice, type FakeDevice } from '../testing/fakeDevice';
 import {
   API_BASE_URL,
@@ -19,6 +21,7 @@ import {
   fakeFetch,
   jsonResponse,
   loginResponse,
+  OTHER_DIVER_ID,
   PASSWORD,
   TOKEN,
   type FakeRoutes,
@@ -37,6 +40,11 @@ jest.mock('@/shared/lib/secureStore/secureStore', () => {
     readToken: jest.fn(),
     writeToken: jest.fn(),
     readDiverId: jest.fn(),
+    readDatabaseKey: jest.fn(),
+    clearToken: jest.fn(),
+    isLocked: jest.fn(),
+    writeLock: jest.fn(),
+    clearLock: jest.fn(),
   };
 });
 jest.mock('@/shared/lib/db/database', () => {
@@ -50,6 +58,7 @@ jest.mock('@/shared/lib/db/database', () => {
   };
 });
 jest.mock('@/shared/lib/db/purge', () => ({
+  closeLocalData: jest.fn(),
   hasLeftoverData: jest.fn(),
   purgeLocalData: jest.fn(),
   switchDiver: jest.fn(),
@@ -139,7 +148,7 @@ describe('LoginScreen', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('E-mail ou mot de passe incorrect.');
     expect(screen.getByRole('button', { name: 'Se connecter' })).toBeEnabled();
-    expect(device).toEqual({ token: null, diverId: null, dbKey: false });
+    expect(device).toEqual({ token: null, diverId: null, dbKey: false, isLocked: false });
   });
 
   it('waits the delay of Retry-After after too many attempts', async () => {
@@ -209,7 +218,7 @@ describe('LoginScreen', () => {
     );
     expect(writeToken).not.toHaveBeenCalled();
     expect(purgeLocalData).toHaveBeenCalled();
-    expect(device).toEqual({ token: null, diverId: null, dbKey: false });
+    expect(device).toEqual({ token: null, diverId: null, dbKey: false, isLocked: false });
     expect(screen).toHavePathname('/login');
   });
 
@@ -224,7 +233,161 @@ describe('LoginScreen', () => {
     );
     expect(switchDiver).not.toHaveBeenCalled();
     expect(writeToken).not.toHaveBeenCalled();
-    expect(device).toEqual({ token: null, diverId: null, dbKey: false });
+    expect(device).toEqual({ token: null, diverId: null, dbKey: false, isLocked: false });
+  });
+});
+
+describe('LoginScreen on an expired session', () => {
+  const ERASE = 'Effacer les données de cet appareil';
+  let alert: jest.SpiedFunction<typeof Alert.alert>;
+
+  beforeEach(() => {
+    alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  });
+
+  const shownAlert = () => {
+    const [title, message, buttons = []] = alert.mock.lastCall ?? [];
+    return {
+      title,
+      message,
+      press: (label: string) =>
+        act(() => {
+          const button = buttons.find(({ text }) => text === label);
+          if (button === undefined) throw new Error(`no button « ${label} »`);
+          button.onPress?.();
+        }),
+    };
+  };
+
+  /** Launches the app on data kept for `diverId`, with `count` changes not synced. */
+  async function openLocked(diverId: string, count: number) {
+    device = installFakeDevice({ diverId, isLocked: true });
+    const connection = await openDiverDatabase(diverId);
+    for (let index = 0; index < count; index += 1) {
+      await connection.runAsync(
+        'INSERT INTO outbox (id_key, change, sent, delete_after_creation) VALUES (?, ?, 0, 0)',
+        [`dive-${index}`, '{}'],
+      );
+    }
+    await openSignIn();
+  }
+
+  it.each([
+    [0, 'Reconnecte-toi : tes données sont gardées sur l’appareil.'],
+    [1, 'Reconnecte-toi : ta modification est gardée sur l’appareil.'],
+    [3, 'Reconnecte-toi : tes 3 modifications sont gardées sur l’appareil.'],
+  ])('says the data is kept, with %i changes (screen 52)', async (count, message) => {
+    await openLocked(DIVER_ID, count);
+
+    expect(screen.getByText('Ta session a expiré')).toBeOnTheScreen();
+    expect(screen.getByText(message)).toBeOnTheScreen();
+    expect(screen.getByLabelText('E-mail')).toHaveDisplayValue('');
+  });
+
+  it('shows no notice without an expired session', async () => {
+    await openSignIn();
+
+    expect(screen.queryByText('Ta session a expiré')).not.toBeOnTheScreen();
+  });
+
+  it('gives the same diver their data back without asking', async () => {
+    await openLocked(DIVER_ID, 3);
+    answer({ 'POST mobile/auth/login': respond(200, loginResponse()) });
+
+    await signIn();
+
+    expect(await screen.findByRole('header', { name: 'Session' })).toBeOnTheScreen();
+    expect(alert).not.toHaveBeenCalled();
+    expect(purgeLocalData).not.toHaveBeenCalled();
+    expect(device).toMatchObject({ token: TOKEN, isLocked: false });
+  });
+
+  it('asks before another account replaces the data, and keeps it on « Annuler » (screen 53)', async () => {
+    await openLocked(OTHER_DIVER_ID, 3);
+    answer({
+      'POST mobile/auth/login': respond(200, loginResponse()),
+      'POST mobile/auth/logout': respond(204),
+    });
+
+    await signIn();
+    const { title, message, press } = shownAlert();
+    expect(title).toBe('Effacer les données de l’ancien compte ?');
+    expect(message).toBe(
+      'Un autre compte a été utilisé sur cet appareil. Ses données locales doivent être effacées pour continuer. Ce qui est déjà synchronisé reste sur son compte.\n\n3 modifications non synchronisées seront perdues.',
+    );
+    await press('Annuler');
+
+    expect(await screen.findByRole('button', { name: 'Se connecter' })).toBeEnabled();
+    expect(screen.getByText('Ta session a expiré')).toBeOnTheScreen();
+    expect(fetchSpy.mock.lastCall?.[0]).toBe(`${API_BASE_URL}/mobile/auth/logout`);
+    expect(switchDiver).not.toHaveBeenCalled();
+    expect(device).toMatchObject({ token: null, diverId: OTHER_DIVER_ID, isLocked: true });
+  });
+
+  it('replaces the data of the previous account once agreed', async () => {
+    await openLocked(OTHER_DIVER_ID, 0);
+    answer({ 'POST mobile/auth/login': respond(200, loginResponse()) });
+
+    await signIn();
+    const { message, press } = shownAlert();
+    expect(message).toBe(
+      'Un autre compte a été utilisé sur cet appareil. Ses données locales doivent être effacées pour continuer. Son carnet reste sur son compte.',
+    );
+    await press('Effacer et continuer');
+
+    expect(await screen.findByRole('header', { name: 'Session' })).toBeOnTheScreen();
+    expect(device).toMatchObject({ token: TOKEN, diverId: DIVER_ID, isLocked: false });
+  });
+
+  it('erases the device once confirmed, and still lets sign in (screen 75)', async () => {
+    await openLocked(DIVER_ID, 1);
+
+    await userEvent.setup().press(screen.getByRole('button', { name: ERASE }));
+    const { title, message, press } = shownAlert();
+    expect(title).toBe('Effacer les données de cet appareil ?');
+    expect(message).toBe(
+      'Ton compte reste intact sur E-Deep. Tout ce qui est sur cet appareil sera effacé.\n\n1 modification non synchronisée sera perdue.',
+    );
+    expect(purgeLocalData).not.toHaveBeenCalled();
+    await press('Effacer quand même');
+
+    expect(purgeLocalData).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Ta session a expiré')).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Se connecter' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: ERASE })).toBeEnabled();
+  });
+
+  it('says so when the device could not be erased, the notice still there', async () => {
+    await openLocked(DIVER_ID, 0);
+    jest.mocked(purgeLocalData).mockRejectedValueOnce(new Error('disk I/O error'));
+
+    await userEvent.setup().press(screen.getByRole('button', { name: ERASE }));
+    await shownAlert().press('Effacer');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(ERASE_FAILED);
+    expect(screen.getByText('Ta session a expiré')).toBeOnTheScreen();
+  });
+});
+
+describe('LoginScreen when an erase stops halfway', () => {
+  it('no longer says the data is kept once the lock is gone', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    device = installFakeDevice({ diverId: DIVER_ID, isLocked: true });
+    await openSignIn();
+    jest.mocked(purgeLocalData).mockImplementationOnce(() => {
+      device.isLocked = false;
+      return Promise.reject(new Error('disk I/O error'));
+    });
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: 'Effacer les données de cet appareil' }));
+    await act(() => {
+      alert.mock.lastCall?.[2]?.[1]?.onPress?.();
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(ERASE_FAILED);
+    expect(screen.queryByText('Ta session a expiré')).not.toBeOnTheScreen();
   });
 });
 

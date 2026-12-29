@@ -311,9 +311,17 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   `44-site-detail-android` déroulent tout le contenu.
 - **S4, tokens proposés** : [`pages/synchronisation-sites.md`](pages/synchronisation-sites.md) § 1.
 - **S5, session expirée (52)** : la maquette suit le plan (fondations, § 2.5) : données et file gardées,
-  masquées jusqu'à la reconnexion. L'app M0 efface tout au premier 401 ; à changer avec la sync (M3).
-- **S5, autre compte (53)** : l'app M0 efface l'ancien compte sans demander ; la maquette demande avant.
-  L'ancien compte n'est jamais nommé.
+  masquées jusqu'à la reconnexion. Livré en M2, lot 1. Textes ajoutés : « tes données sont gardées sur
+  l'appareil » (aucune modification, ou nombre inconnu) et « ta modification est gardée… » (une seule).
+  Le lien d'effacement suit le bouton, au lieu du bas de l'écran, tant que `51` n'est pas redessiné.
+- **S5, autre compte (53)** : la maquette demande avant d'effacer (livré en M2, lot 1). L'ancien compte
+  n'est jamais nommé.
+- **M2, connexion impossible (55)** : porte aussi la note de `56` sur les données effacées, car la base peut
+  garder des modifications.
+- **M2, textes sans maquette** : « Tout n'a pas pu être synchronisé. Réessaie, ou déconnecte-toi quand
+  même. » (72, après « Synchroniser d'abord ») ; « L'effacement n'a pas abouti. Réessaie. » (75) ; « Les
+  modifications non synchronisées seront perdues. » (nombre inconnu). Android : trois boutons au plus, à
+  l'ordre du système.
 - **S5, nouvel accord (71)** : « Se déconnecter » en lien discret sous « Refuser », comme sur le web.
   « Refuser » ouvre la suppression du compte (74), il ne supprime rien tout seul. La synchronisation est
   en pause : avec des modifications en attente, la confirmation n'a pas « Synchroniser d'abord ».

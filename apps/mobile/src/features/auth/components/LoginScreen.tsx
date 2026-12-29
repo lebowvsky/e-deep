@@ -1,18 +1,32 @@
 import { useRef, type ComponentProps, type ComponentRef, type Ref } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/shared/ui/Button';
-import { textVariant, theme } from '@/theme/theme';
+import { nativeTextVariant, textVariant, theme } from '@/theme/theme';
 
 import { useSignInForm, type SignInField } from '../hooks/useSignInForm';
+import { confirmErase } from '../dataLossAlerts';
+import { useSignOut } from '../hooks/useSignOut';
+import { useSession } from '../session/SessionProvider';
 import { AlertBanner } from './AlertBanner';
+import { SessionExpiredBanner } from './SessionExpiredBanner';
+
+export const ERASE_FAILED = 'L’effacement n’a pas abouti. Réessaie.';
 
 type TextInputHandle = ComponentRef<typeof TextInput>;
 
 /**
- * The sign-in (D51). No mockup yet: a functional screen on the theme only, to be redrawn from the
- * phase D mockups.
+ * The sign-in (D51), with the notice of an expired session (screen 52) and « Effacer les données de
+ * cet appareil » (screen 75). The rest is still to be redrawn from screen 51.
  */
 export function LoginScreen() {
   const emailRef = useRef<TextInputHandle>(null);
@@ -20,6 +34,10 @@ export function LoginScreen() {
   const focusField = (field: SignInField) =>
     (field === 'email' ? emailRef : passwordRef).current?.focus();
   const form = useSignInForm(focusField);
+  const session = useSession();
+  const lock = session.status === 'signed-out' ? session.lock : null;
+  const erasure = useSignOut(session.eraseDevice, ERASE_FAILED);
+  const isBusy = form.isSubmitting || erasure.isSigningOut;
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -34,6 +52,8 @@ export function LoginScreen() {
             Connexion
           </Text>
 
+          {lock !== null ? <SessionExpiredBanner unsyncedCount={lock.unsyncedCount} /> : null}
+          {erasure.failure !== null ? <AlertBanner message={erasure.failure} /> : null}
           {form.message !== null ? <AlertBanner message={form.message} /> : null}
 
           <Field
@@ -63,15 +83,25 @@ export function LoginScreen() {
             autoComplete="current-password"
             textContentType="password"
             returnKeyType="go"
-            onSubmitEditing={form.submit}
+            onSubmitEditing={erasure.isSigningOut ? undefined : form.submit}
           />
 
           <Button
             label="Se connecter"
             onPress={form.submit}
             busy={form.isSubmitting}
-            disabled={form.isLocked}
+            disabled={form.isLocked || erasure.isSigningOut}
           />
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isBusy, busy: erasure.isSigningOut }}
+            disabled={isBusy}
+            onPress={() => confirmErase(lock === null ? 0 : lock.unsyncedCount, erasure.signOut)}
+            style={({ pressed }) => [styles.erase, (pressed || isBusy) && styles.dimmed]}
+          >
+            <Text style={styles.eraseLabel}>Effacer les données de cet appareil</Text>
+          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -124,6 +154,20 @@ const styles = StyleSheet.create({
   title: {
     ...textVariant('h1'),
     color: theme.color.textHigh,
+  },
+  erase: {
+    minHeight: theme.hitTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  eraseLabel: {
+    ...nativeTextVariant('secondary'),
+    textAlign: 'center',
+    textDecorationLine: 'underline',
+    color: theme.color.textMed,
+  },
+  dimmed: {
+    opacity: theme.opacity.busy,
   },
   field: {
     gap: theme.space[2],

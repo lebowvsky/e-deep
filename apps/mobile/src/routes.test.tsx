@@ -35,6 +35,11 @@ jest.mock('@/shared/lib/secureStore/secureStore', () => {
     readToken: jest.fn(),
     writeToken: jest.fn(),
     readDiverId: jest.fn(),
+    readDatabaseKey: jest.fn(),
+    clearToken: jest.fn(),
+    isLocked: jest.fn(),
+    writeLock: jest.fn(),
+    clearLock: jest.fn(),
   };
 });
 jest.mock('@/shared/lib/db/database', () => {
@@ -48,6 +53,7 @@ jest.mock('@/shared/lib/db/database', () => {
   };
 });
 jest.mock('@/shared/lib/db/purge', () => ({
+  closeLocalData: jest.fn(),
   hasLeftoverData: jest.fn(),
   purgeLocalData: jest.fn(),
   switchDiver: jest.fn(),

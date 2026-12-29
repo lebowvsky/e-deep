@@ -54,7 +54,8 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 - **SQL et SecureStore seulement par `src/shared/lib/{db,localStore}/` et
   `src/shared/lib/secureStore/`** : aucun fichier hors de `db/` et `secureStore/` n'importe
   `expo-sqlite` ni `expo-secure-store`.
-- `secureStore/` : token de session, clé de base et id du plongeur courant, chacun écrit en
+- `secureStore/` : token de session, clé de base, id du plongeur courant et verrou (`session.lock` : session
+  expirée, données gardées), chacun écrit en
   `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY` ; une valeur mal formée lève une erreur, jamais remplacée en
   silence ; aucun message d'erreur ne contient de valeur. La clé : `readDatabaseKey`,
   `drawDatabaseKey` (32 octets, en mémoire seulement) et `writeDatabaseKey`.
@@ -95,10 +96,12 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   demandée ensuite est refusée (`ConnectionClosingError`) : une sync en cours n'écrit plus rien. Une
   feature n'ouvre jamais la base : elle reçoit `session.store`.
 - `db/purge.ts` : `purgeLocalData()`, une seule à la fois (un appel pendant une purge reçoit
-  celle-ci), **dans cet ordre** : token (`clearToken()`), base fermée, cache TanStack
-  vidé, base supprimée, puis id du plongeur et clé (en dernier : une purge interrompue retrouve la
-  base). Le futur cache de tuiles se branche après la base. `switchDiver()` (purge si un autre plongeur se connecte, ou si une clé
-  est stockée sans id de plongeur), à appeler avant d'écrire le nouveau token. `hasLeftoverData()` :
+  celle-ci), **dans cet ordre** : verrou, token (`clearToken()`), base fermée, cache TanStack
+  vidé, base supprimée, ainsi que tout autre `diver-*.db` (`storedDatabaseDivers()` : fichier dont l'id et la
+  clé sont perdus), puis id du plongeur et clé (en dernier : une purge interrompue retrouve la
+  base). `closeLocalData()` ferme la base et vide le cache sans rien supprimer. Le futur cache de tuiles se branche après la base. `switchDiver()` (purge si un autre plongeur se connecte, ou si une clé
+  est stockée sans id de plongeur ; supprime les bases orphelines), à appeler avant d'écrire le nouveau
+  token et après l'accord du plongeur (« Session »). `hasLeftoverData()` :
   id du plongeur ou clé stockés (mal formés compris).
 - `devicePrivacy/` : `prepareDevice()` au démarrage, derrière `DeviceGate` dans le layout racine :
   marqueur de réinstallation (`Paths.document/.e-deep-installed`, absent = SecureStore vidé ; exclu
@@ -130,12 +133,26 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   redirigent selon le statut ; `/_dev/*` restent hors de ces groupes.
 - `signIn` : login, guard de la réponse (hors contrat = rien n'est stocké ; si elle porte un token
   bien formé, il est révoqué), puis **dans cet ordre** `switchDiver`, `openDiverDatabase`
-  (`DatabaseNotEncryptedError` = refus), `writeToken`. Tout échec après le login révoque le token
-  puis purge.
-- Démarrage : pas de token → connexion, après une purge (échec ignoré, retentée au lancement
+  (`DatabaseNotEncryptedError` = refus), `writeToken`, `clearLock`. Tout échec après le login révoque le
+  token puis purge, sauf sur les données verrouillées du même plongeur : elles restent verrouillées,
+  et ne sont purgées que si rien ne pourra les relire (id ou clé mal formés, clé d'une autre base).
+- **Session expirée** (`session/sessionLock.ts`) : un 401 ne purge pas. `lockSession()` écrit le verrou,
+  **puis** efface le token (sans verrou ni token = purge à finir), compte les modifications non
+  synchronisées (`localStore/unsynced.ts`), ferme la base et vide le cache. État : `signed-out` avec
+  `lock`. Au lancement, le verrou se lit avant le token ; un token resté là est effacé et révoqué ; clé
+  ou id absents = purge. Verrou impossible à écrire : le token reste et vaut verrou.
+- **Autre plongeur sur des données verrouillées** : `signIn` demande l'accord (`confirmDiverChange`) avant
+  `switchDiver` ; un refus révoque la nouvelle session et ne change rien.
+- Alertes avant toute perte (`features/auth/dataLossAlerts.ts`, écrans 53, 72, 75) : nombre de
+  modifications perdues, ou message sans nombre s'il est inconnu. `eraseDevice()` : « Effacer les
+  données de cet appareil », sur la connexion. Toute écriture locale compte dans `countUnsynced`.
+- `session/sessionLock.storage.test.ts` : les vrais modules de stockage, arrêtés après chaque écriture
+  SecureStore. Le compléter à tout changement d'ordre.
+- Démarrage (sans verrou) : pas de token → connexion, après une purge (échec ignoré, retentée au lancement
   suivant) si `hasLeftoverData()` ; token → base du plongeur stocké, dont le profil connecte
-  **aussitôt, sans réseau** ; sans profil lisible → `GET /api/me` d'abord ; 401 → purge ; token sans
-  id de plongeur, plongeur différent de l'id stocké, valeur stockée mal formée (token, id, clé), base non chiffrée ou clé qui ne la lit
+  **aussitôt, sans réseau** ; sans profil lisible → `GET /api/me` d'abord ; 401 ou token mal formé → session
+  expirée ; token sans
+  id de plongeur, plongeur différent de l'id stocké, id ou clé mal formés, base non chiffrée ou clé qui ne la lit
   pas (NOTADB) → révocation du token (au mieux, 3 s) puis purge, déconnecté ; réseau ou 5xx →
   « Connexion impossible » (token gardé, réessayer ou se déconnecter) ; autre échec local
   (SecureStore, SQLite) → « Données illisibles » (token gardé, réessayer ou se déconnecter). Aucune
@@ -146,7 +163,7 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 - **Déconnecté seulement sur preuve** (`purgeSession()`) : la purge a réussi, ou, après son échec,
   une relecture réussie du token rend exactement `null`. Sinon (`SignOutError`) : une déconnexion
   demandée laisse connecté avec « La déconnexion n'a pas abouti. Réessaie. », bouton toujours
-  actif ; une purge imposée (401, données inutilisables) bloque sur « Déconnexion inachevée »
+  actif ; une purge imposée (token d'un autre plongeur, données inutilisables) bloque sur « Déconnexion inachevée »
   (`unavailable`, `sign-out`), dont « Réessayer » purge à nouveau, sans jamais recharger la session.
 - Toute purge d'une session que l'API n'a pas terminée révoque d'abord son token
   (`logout(token).catch(() => undefined)`). Jamais de token dans une erreur.
@@ -155,9 +172,9 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 - `signIn` : une garde `useRef` dans `useSignInForm` ; deux appuis dans le même rendu ne lancent
   qu'un login (un second ouvrirait une session serveur jamais révoquée).
 - 401 : tout appel authentifié lit le token par `readToken()` et passe `session.onUnauthenticated`
-  (état `signed-in` de `useSession()`) à `createAppApiClient` : purge et retour à la connexion
-  (masquage au lieu de la purge : M2). Ce rappel est lié à sa session (un 401 arrivé après sa fin, ou
-  après une nouvelle connexion, ne fait rien) et plusieurs 401 simultanés ne font qu'une purge.
+  (état `signed-in` de `useSession()`) à `createAppApiClient` : session expirée et retour à la
+  connexion. Ce rappel est lié à sa session (un 401 arrivé après sa fin, ou
+  après une nouvelle connexion, ne fait rien) et plusieurs 401 simultanés ne verrouillent qu'une fois.
 
 ## Synchronisation (`src/features/sync/`)
 

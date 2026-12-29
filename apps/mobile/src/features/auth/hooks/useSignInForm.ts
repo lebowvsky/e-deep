@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { currentPasswordError, emailError, serverFieldError } from '@e-deep/client/session';
 
 import { announce } from '@/shared/lib/announce';
+import { confirmDiverChange } from '../dataLossAlerts';
 import { useSession } from '../session/SessionProvider';
 import { signInMessage, toSignInFailure, type SignInFailure } from '../signInFailure';
 import { useCountdown } from './useCountdown';
@@ -14,7 +15,10 @@ export type SignInField = 'email' | 'password';
  * `focusField` moves the focus to the first field refused by the checks.
  */
 export function useSignInForm(focusField: (field: SignInField) => void) {
-  const { signIn } = useSession();
+  const session = useSession();
+  const { signIn } = session;
+  const unsyncedCount =
+    session.status === 'signed-out' ? (session.lock?.unsyncedCount ?? null) : null;
   const [email, setEmailValue] = useState('');
   const [password, setPasswordValue] = useState('');
   const [checks, setChecks] = useState<Record<SignInField, string | null>>({
@@ -64,8 +68,13 @@ export function useSignInForm(focusField: (field: SignInField) => void) {
     setIsSubmitting(true);
     const submitted = { email: email.trim(), password };
     try {
+      const isSignedIn = await signIn(submitted.email, submitted.password, () =>
+        confirmDiverChange(unsyncedCount),
+      );
       // On success the session changes and the sign-in route is left: nothing more to do here.
-      await signIn(submitted.email, submitted.password);
+      if (isSignedIn) return;
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
     } catch (error) {
       const refused = toSignInFailure(error, submitted, Date.now());
       setFailure(refused);

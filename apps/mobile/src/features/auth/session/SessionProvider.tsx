@@ -11,15 +11,17 @@ import {
 } from 'react';
 
 import type { SqlConnection } from '@/shared/lib/db/connection';
-import { isClosing } from '@/shared/lib/db/transaction';
+import { purgeLocalData } from '@/shared/lib/db/purge';
+import { ConnectionClosingError, isClosing } from '@/shared/lib/db/transaction';
 import { createDownloadMark, type DownloadMark } from '@/shared/lib/localStore/downloadMark';
 import { createLogbook, type Logbook } from '@/shared/lib/localStore/logbook';
 import { createSqliteLocalStore } from '@/shared/lib/localStore/sqliteLocalStore';
+import { countUnsynced } from '@/shared/lib/localStore/unsynced';
 
 import type { SessionMe } from '../api/sessionMe';
+import { lockSession, readLockedDiverId, type SessionLock } from './sessionLock';
 import {
   checkSession,
-  purgeSession,
   restoreSession,
   signInDiver,
   signOutDiver,
@@ -39,14 +41,19 @@ export interface SignedInSession {
   /** Whether this device once held the whole log. */
   downloadMark: DownloadMark;
   /**
+   * The local changes a sign-out would lose.
+   * @throws ConnectionClosingError once the session has ended, or a SQLite error.
+   */
+  countUnsynced: () => Promise<number>;
+  /**
    * Asks the API whose session this is, before any sync: refreshes `me`, or ends the session when
    * the token is not this diver's.
    * @throws SecureStoreError, MalformedSecureValueError when the token cannot be read.
    */
   check: () => Promise<CheckedSession>;
   /**
-   * To pass as `onUnauthenticated` to every authenticated call of this session: a 401 purges
-   * and returns to the sign-in. Bound to this session: a 401 arriving after it has ended (a
+   * To pass as `onUnauthenticated` to every authenticated call of this session: a 401 hides
+   * the data, kept on the device, and returns to the sign-in. Bound to this session: a 401 arriving after it has ended (a
    * late answer) changes nothing.
    */
   onUnauthenticated: () => void;
@@ -54,7 +61,8 @@ export interface SignedInSession {
 
 export type SessionState =
   | { status: 'loading' }
-  | { status: 'signed-out' }
+  /** `lock`: the last session expired, its data is kept for the diver who signs in again. */
+  | { status: 'signed-out'; lock: SessionLock | null }
   | ({ status: 'signed-in' } & SignedInSession)
   /**
    * A token is stored but the session could not be loaded (`network`, `storage`: retry or sign out),
@@ -63,13 +71,26 @@ export type SessionState =
   | { status: 'unavailable'; reason: UnavailableReason };
 
 export interface SessionActions {
-  /** @throws what `signInDiver` throws; the state only changes on success. */
-  signIn: (email: string, password: string) => Promise<void>;
+  /**
+   * `confirmDiverChange`: asked before the data of an expired session gives way to another diver's.
+   * Resolves to `false`, nothing changed, when it is refused.
+   * @throws what `signInDiver` throws.
+   */
+  signIn: (
+    email: string,
+    password: string,
+    confirmDiverChange: () => Promise<boolean>,
+  ) => Promise<boolean>;
   /**
    * Ends signed out, even when the API failed, once the token is verifiably gone.
    * @throws SignOutError when it may still be on the device: the state does not change.
    */
   signOut: () => Promise<void>;
+  /**
+   * Signed out: deletes everything the app keeps on the device.
+   * @throws what `purgeLocalData` throws, when it may not all be gone; the next launch purges the rest.
+   */
+  eraseDevice: () => Promise<void>;
   /** Loads the session again after `unavailable` (a 401 or unusable data then purge again). */
   retry: () => void;
 }
@@ -78,7 +99,7 @@ export type Session = SessionState & SessionActions;
 
 const SessionContext = createContext<Session | null>(null);
 
-const SIGNED_OUT: SessionState = { status: 'signed-out' };
+const SIGNED_OUT: SessionState = { status: 'signed-out', lock: null };
 
 /**
  * The session of the app, read once the device is prepared (it sits under `DeviceGate`). Nothing of
@@ -92,33 +113,46 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const openConnection = useRef<SqlConnection | null>(null);
   // The end of a session in progress, which a sign-out joins: a second one would settle later, and
   // could purge the next session.
-  const ending = useRef<Promise<void> | null>(null);
+  const ending = useRef<Promise<SessionState> | null>(null);
 
-  // A 401 on an authenticated call: purge, then back to the sign-in. `purgeLocalData` is shared by
-  // concurrent callers. Signed out only once the token is verifiably gone; otherwise a blocking
-  // screen, whose retry ends it again.
-  // `end`: how the device is purged; a session the API has not ended is also revoked.
-  const endSession = useCallback((end: () => Promise<void> = purgeSession): Promise<void> => {
+  // Ends the current session: `end` gives what is shown next.
+  const endWith = useCallback((end: () => Promise<SessionState>): Promise<SessionState> => {
     generation.current += 1;
-    const run = end().then(
-      () => setState(SIGNED_OUT),
-      () => setState({ status: 'unavailable', reason: 'sign-out' }),
-    );
-    const settled = run.finally(() => {
-      if (ending.current === settled) ending.current = null;
-    });
+    const settled = end()
+      .then((next) => {
+        setState(next);
+        return next;
+      })
+      .finally(() => {
+        if (ending.current === settled) ending.current = null;
+      });
     ending.current = settled;
     return settled;
   }, []);
+
+  // Data this session must not keep: revoked and purged. Signed out only once the token is verifiably
+  // gone; otherwise a blocking screen, whose retry ends it again.
+  const purgeAndEnd = useCallback(
+    () =>
+      endWith(() =>
+        signOutDiver().then(
+          () => SIGNED_OUT,
+          () => ({ status: 'unavailable', reason: 'sign-out' }) as const,
+        ),
+      ),
+    [endWith],
+  );
 
   // A handler for the session starting now; the 401s that follow the first one find it ended.
   const bindSession = useCallback((): (() => void) => {
     generation.current += 1;
     const own = generation.current;
     return () => {
-      if (generation.current === own) void endSession();
+      if (generation.current !== own) return;
+      // A 401: the data is hidden and kept, its changes may not be on the server yet.
+      void endWith(async () => ({ status: 'signed-out', lock: await lockSession() }));
     };
-  }, [endSession]);
+  }, [endWith]);
 
   // `onUnauthenticated` was just bound: the current generation is this session's.
   const signedInState = useCallback(
@@ -138,7 +172,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             previous.status === 'signed-in' ? { ...previous, me: checked.me } : previous,
           );
         }
-        if (checked.status === 'other-diver') await endSession(signOutDiver);
+        if (checked.status === 'other-diver') await purgeAndEnd();
         return checked;
       };
       return {
@@ -147,11 +181,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         store: createSqliteLocalStore(connection),
         logbook: createLogbook(connection),
         downloadMark: createDownloadMark(connection),
+        countUnsynced: () =>
+          generation.current === own
+            ? countUnsynced(connection)
+            : Promise.reject(new ConnectionClosingError()),
         check,
         onUnauthenticated,
       };
     },
-    [endSession],
+    [purgeAndEnd],
   );
 
   useEffect(() => {
@@ -174,16 +212,46 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [attempt, bindSession, signedInState]);
 
+  // The notice of an expired session goes with its data; kept when that cannot be told.
+  const forgetLostLock = useCallback(async () => {
+    const diverId = await readLockedDiverId().catch(() => undefined);
+    if (diverId === null) setState(SIGNED_OUT);
+  }, []);
+
   const signIn = useCallback(
-    async (email: string, password: string) => {
-      const opened = await signInDiver(email, password);
+    async (email: string, password: string, confirmDiverChange: () => Promise<boolean>) => {
+      let opened: OpenSession | null;
+      try {
+        opened = await signInDiver(email, password, confirmDiverChange);
+      } catch (error) {
+        // The failure may have purged the data of an expired session.
+        await forgetLostLock();
+        throw error;
+      }
+      if (opened === null) return false;
       setState(signedInState(opened, bindSession()));
+      return true;
     },
-    [bindSession, signedInState],
+    [bindSession, forgetLostLock, signedInState],
   );
 
+  const eraseDevice = useCallback(async () => {
+    try {
+      await purgeLocalData();
+    } catch (error) {
+      await forgetLostLock();
+      throw error;
+    }
+    setState(SIGNED_OUT);
+  }, [forgetLostLock]);
+
   const signOut = useCallback(async () => {
-    if (ending.current !== null) return ending.current;
+    if (ending.current !== null) {
+      const ended = await ending.current;
+      // The session expired meanwhile: its data was kept, the diver asked for the opposite.
+      if (ended.status === 'signed-out' && ended.lock !== null) await eraseDevice();
+      return;
+    }
     // The session ends now: a 401 of one of its calls arriving meanwhile starts no second purge.
     const own = generation.current;
     const next = own + 1;
@@ -201,19 +269,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       throw error;
     }
     setState(SIGNED_OUT);
-  }, []);
+  }, [eraseDevice]);
 
   // A session that had to end is ended again, never loaded: its stored profile would show the log.
   const mustEnd = state.status === 'unavailable' && state.reason === 'sign-out';
   const retry = useCallback(() => {
     setState({ status: 'loading' });
-    if (mustEnd) void endSession(signOutDiver);
+    if (mustEnd) void purgeAndEnd();
     else setAttempt((previous) => previous + 1);
-  }, [mustEnd, endSession]);
+  }, [mustEnd, purgeAndEnd]);
 
   const session = useMemo<Session>(
-    () => ({ ...state, signIn, signOut, retry }),
-    [state, signIn, signOut, retry],
+    () => ({ ...state, signIn, signOut, eraseDevice, retry }),
+    [state, signIn, signOut, eraseDevice, retry],
   );
   return <SessionContext value={session}>{children}</SessionContext>;
 }

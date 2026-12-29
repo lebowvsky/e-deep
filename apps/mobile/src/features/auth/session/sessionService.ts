@@ -8,9 +8,17 @@ import {
   DatabaseNotEncryptedError,
   openDiverDatabase,
 } from '@/shared/lib/db/database';
-import { hasLeftoverData, purgeLocalData, switchDiver } from '@/shared/lib/db/purge';
+import {
+  closeLocalData,
+  hasLeftoverData,
+  purgeLocalData,
+  switchDiver,
+} from '@/shared/lib/db/purge';
 import { readStoredProfile, writeStoredProfile } from '@/shared/lib/localStore/storedProfile';
 import {
+  clearLock,
+  clearToken,
+  isLocked,
   MalformedSecureValueError,
   readDiverId,
   readToken,
@@ -19,6 +27,13 @@ import {
 
 import { fetchMe, login, logout } from '../api/authApi';
 import { isSessionMe, toStoredProfile, type SessionMe } from '../api/sessionMe';
+import {
+  lockSession,
+  markExpired,
+  readLockedData,
+  readLockedDiverId,
+  type SessionLock,
+} from './sessionLock';
 
 /** Who is signed in, and their open database. */
 export interface OpenSession {
@@ -28,28 +43,53 @@ export interface OpenSession {
 
 /**
  * Signs in and prepares the device for the diver, in this order: the diver id (purging a previous
- * diver), the encrypted database and the profile it keeps, the token last. A crash between two steps leaves at worst a diver
- * id without a token (signed out at the next launch), never a token without its diver id. Any
- * failure after the sign-in purges what was written: no half session is left behind.
+ * diver), the encrypted database and the profile it keeps, the token, and the lock of an expired
+ * session last. A crash between two steps leaves at worst a diver id without a token (signed out at
+ * the next launch) or a session still locked, never a token without its diver id.
+ *
+ * Data kept by an expired session: another diver only takes its place once `confirmDiverChange`
+ * agrees; otherwise the new session is revoked, nothing changes and the result is `null`.
+ *
+ * Any failure after the sign-in revokes the new session. It also purges what was written, no half
+ * session is left behind, unless the device holds this diver's own locked data: that stays locked,
+ * and is only purged when it can never be read again.
  * @throws AuthError, ApiError, ApiConfigurationError (the sign-in); then InvalidDiverIdError,
  * DatabaseNotEncryptedError, DatabaseKeyMismatchError, UnreadableDatabaseResetError,
  * MalformedSecureValueError, SecureStoreError, DatabasePurgeError (`switchDiver` purging another
  * diver) or another SQLite error.
  */
-export async function signInDiver(email: string, password: string): Promise<OpenSession> {
+export async function signInDiver(
+  email: string,
+  password: string,
+  confirmDiverChange: () => Promise<boolean>,
+): Promise<OpenSession | null> {
   const { token, me } = await login({ email, password });
+  // Until it is known whose data the device holds, none of it may be purged.
+  let keepsData = true;
   try {
+    const lockedDiverId = await readLockedDiverId();
+    keepsData = lockedDiverId === me.diver.id;
+    if (lockedDiverId !== null && !keepsData && !(await confirmDiverChange())) {
+      await logout(token).catch(() => undefined);
+      return null;
+    }
     await switchDiver(me.diver.id);
     const connection = await openDiverDatabase(me.diver.id);
     await writeStoredProfile(connection, toStoredProfile(me));
     await writeToken(token);
+    await clearLock();
     return { me, connection };
   } catch (error) {
     // The session just opened on the API is revoked too (best effort, short timeout), so no valid
     // token outlives the purge. The first failure is the one to report; a failed purge is caught
     // again at the next sign-in.
     await logout(token).catch(() => undefined);
-    await purgeLocalData().catch(() => undefined);
+    if (keepsData && !isLostLocalData(error)) {
+      await markExpired().catch(() => undefined);
+      await closeLocalData().catch(() => undefined);
+    } else {
+      await purgeLocalData().catch(() => undefined);
+    }
     throw error;
   }
 }
@@ -63,14 +103,15 @@ export type UnavailableReason =
   | 'sign-out';
 
 export type RestoredSession =
-  | { status: 'signed-out' }
+  /** `lock`: the last session expired, its data is kept for the diver who signs in again. */
+  | { status: 'signed-out'; lock: SessionLock | null }
   | ({ status: 'signed-in' } & OpenSession)
   /** `GET /api/me` answered 401: `onUnauthenticated` was called and ends the session. */
   | { status: 'session-ended' }
   /** The session could not be loaded, or could not be ended; the token is kept. */
   | { status: 'unavailable'; reason: UnavailableReason };
 
-const SIGNED_OUT: RestoredSession = { status: 'signed-out' };
+const SIGNED_OUT: RestoredSession = { status: 'signed-out', lock: null };
 
 /**
  * The sign-out did not complete: the session token could not be read, or may still be on the device
@@ -123,6 +164,15 @@ function isUnusableLocalData(error: unknown): boolean {
 }
 
 /**
+ * The part of it that no later version of the app could read either: the diver id or the key is
+ * malformed, or the key is not the database's. An expired session keeps everything else; a build
+ * without SQLCipher, in particular, leaves the file as it is.
+ */
+function isLostLocalData(error: unknown): boolean {
+  return error instanceof MalformedSecureValueError || error instanceof DatabaseKeyMismatchError;
+}
+
+/**
  * Ends a session the API has not ended: its token is revoked first when there is one (best effort,
  * short timeout), so no valid token outlives the purge. Signed out only when the token is verifiably
  * gone (`purgeSession`); otherwise `unavailable` (`sign-out`), whose retry runs this again.
@@ -137,6 +187,23 @@ async function endLocally(token: string | null): Promise<RestoredSession> {
   return SIGNED_OUT;
 }
 
+/** The session that expired in an earlier run; its data is purged only when it can never be read. */
+async function restoreLock(): Promise<RestoredSession> {
+  // A sign-in cut short just before it removed the lock leaves a valid token: revoked, in the
+  // background, once off the device.
+  const token = await readToken().catch(() => null);
+  await clearToken().catch(() => undefined);
+  if (token !== null) void logout(token).catch(() => undefined);
+  try {
+    const lock = await readLockedData();
+    return lock === null ? await endLocally(null) : { status: 'signed-out', lock };
+  } catch (error) {
+    return isLostLocalData(error)
+      ? await endLocally(null)
+      : { status: 'signed-out', lock: { unsyncedCount: null } };
+  }
+}
+
 /**
  * The session at launch: none without a token (what a failed purge left behind is purged again); with
  * one, the stored diver's database is opened. The profile it holds signs in at once, without the
@@ -147,11 +214,16 @@ async function endLocally(token: string | null): Promise<RestoredSession> {
 export async function restoreSession(onUnauthenticated: () => void): Promise<RestoredSession> {
   let token: string | null;
   try {
+    // Before the token, which an expired session may have kept (`lockSession`).
+    if (await isLocked()) return await restoreLock();
     token = await readToken();
   } catch (error) {
-    return isUnusableLocalData(error)
-      ? await endLocally(null)
-      : { status: 'unavailable', reason: 'storage' };
+    if (!(error instanceof MalformedSecureValueError)) {
+      return { status: 'unavailable', reason: 'storage' };
+    }
+    // Only the token is lost: the diver signs in again and finds their data.
+    const lock = await lockSession();
+    return lock === null ? await endLocally(null) : { status: 'signed-out', lock };
   }
   if (token === null) {
     // A diver id or a key without a token: a purge failed after deleting the token. Retried now; a
