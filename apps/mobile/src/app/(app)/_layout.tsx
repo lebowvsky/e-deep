@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { accountStepOf } from '@/features/auth/api/sessionMe';
 import { SignedInGate } from '@/features/auth/components/SessionGates';
 import { useSession } from '@/features/auth/session/SessionProvider';
+import { LogStartupEnd } from '@/features/dives/components/LogStartupEnd';
 import { DiveNoticeProvider } from '@/features/dives/DiveNotice';
 import { SyncProvider } from '@/features/sync/SyncProvider';
 import { queryClient } from '@/shared/lib/query/queryClient';
@@ -16,6 +17,7 @@ export default function SignedInLayout() {
     <SignedInGate>
       <QueryClientProvider client={queryClient}>
         <SyncProvider>
+          <LogStartupEnd />
           <DiveNoticeProvider>
             <SignedInStack />
           </DiveNoticeProvider>

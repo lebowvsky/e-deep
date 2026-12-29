@@ -2,7 +2,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 import { theme } from '@/theme/theme';
 
-import appConfig, { dataExtractionRules } from '../../../app.config';
+import appConfig, { darkAppTheme, dataExtractionRules } from '../../../app.config';
 
 const context: ConfigContext = {
   projectRoot: '/app',
@@ -58,12 +58,16 @@ describe('app.config (D57, D88)', () => {
   });
 
   it.each(['development', 'preview', undefined])(
-    'excludes Android backups and paints the root view color.abyss (variant %s)',
+    'excludes Android backups, paints the root view color.abyss and is in French (variant %s)',
     (value) => {
       const config = configFor(value);
       expect(config.android?.allowBackup).toBe(false);
       expect(config.userInterfaceStyle).toBe('dark');
       expect(config.backgroundColor).toBe(theme.color.abyss);
+      expect(config.ios?.infoPlist).toMatchObject({
+        CFBundleDevelopmentRegion: 'fr',
+        CFBundleLocalizations: ['fr'],
+      });
     },
   );
 
@@ -133,12 +137,23 @@ describe('app.config (D57, D88)', () => {
     });
   });
 
+  it('gives the Android theme a dark parent, whatever the setting of the phone', () => {
+    const themeWith = (parent: string) => ({
+      resources: { style: [{ $: { name: 'AppTheme', parent }, item: [] }] },
+    });
+    expect(darkAppTheme(themeWith('Theme.AppCompat.DayNight.NoActionBar'))).toEqual(
+      themeWith('Theme.AppCompat.NoActionBar'),
+    );
+    expect(() => darkAppTheme({ resources: {} })).toThrow('AppTheme is missing');
+  });
+
   it.each(['development', 'preview', undefined])(
-    'registers the Android data extraction mods (variant %s)',
+    'registers the Android mods: data extraction, dark theme (variant %s)',
     (value) => {
       const config = configFor(value);
       expect(config).toHaveProperty('mods.android.manifest');
       expect(config).toHaveProperty('mods.android.dangerous');
+      expect(config).toHaveProperty('mods.android.styles');
     },
   );
 });

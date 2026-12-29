@@ -2,6 +2,8 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { nativeTextVariant, theme } from '@/theme/theme';
 
+import { Icon } from './Icon';
+
 interface SegmentedControlProps<Value extends string> {
   options: readonly { value: Value; label: string }[];
   /** `null`: nothing chosen yet. */
@@ -45,6 +47,8 @@ export function SegmentedControl<Value extends string>({
               selected && styles.selected,
             ]}
           >
+            {/* The background alone is too close to the one of the control (1.69:1). */}
+            {selected ? <Icon name="check" color={theme.color.textHigh} /> : null}
             <Text style={[styles.label, selected && styles.selectedLabel]}>{option.label}</Text>
           </Pressable>
         );
@@ -72,6 +76,8 @@ const styles = StyleSheet.create({
   },
   segment: {
     flexGrow: 1,
+    flexDirection: 'row',
+    gap: theme.space[1],
     minHeight: theme.size.segment,
     alignItems: 'center',
     justifyContent: 'center',
