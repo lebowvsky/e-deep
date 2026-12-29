@@ -19,7 +19,9 @@ export interface SyncStatus {
   detail: string | null;
   /** Under the badge. */
   note: string | null;
-  /** What a screen reader says for the badge, its detail and what a press opens. */
+  /** What a screen reader says for the badge alone. */
+  stateSpoken: string;
+  /** The same with its detail and what a press opens. */
   spoken: string;
   canRetry: boolean;
 }
@@ -77,12 +79,14 @@ export function syncStatusOf(
           ...status,
           label: 'Resynchronisation complète…',
           note: 'Plus longue que d’habitude. Tu peux lire ton carnet pendant ce temps.',
+          stateSpoken: 'Resynchronisation complète en cours',
           spoken: `Resynchronisation complète en cours, ${SEE_DETAILS}`,
         }
       : {
           ...status,
           label: 'Synchronisation…',
           note: null,
+          stateSpoken: 'Synchronisation en cours',
           spoken: `Synchronisation en cours, ${SEE_DETAILS}`,
         };
   }
@@ -93,6 +97,7 @@ export function syncStatusOf(
       label: 'Échec de la synchronisation',
       detail: null,
       note: noteOf(issue) ?? keptNote(changes),
+      stateSpoken: 'Échec de la synchronisation',
       spoken: `Échec de la synchronisation, ${SEE_DETAILS}`,
       canRetry: issue !== 'client-outdated',
     };
@@ -101,6 +106,7 @@ export function syncStatusOf(
     const status = {
       detail: null,
       note: null,
+      stateSpoken: spokenChanges(changes),
       spoken: `${spokenChanges(changes)}, ${SEE_SYNC_DETAILS}`,
       canRetry: false,
     } as const;
@@ -124,6 +130,7 @@ export function syncStatusOf(
     label: 'À jour',
     detail: timeAgo,
     note: null,
+    stateSpoken: 'À jour',
     spoken: `À jour, ${spokenTimeAgo(timeAgo)}, ${SEE_SYNC_DETAILS}`,
     canRetry: false,
   };

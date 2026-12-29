@@ -1,4 +1,4 @@
-import { useRef, type ComponentProps, type ComponentRef, type Ref } from 'react';
+import { useRef, useState, type ComponentProps, type ComponentRef, type Ref } from 'react';
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -18,6 +18,7 @@ import { confirmErase } from '../dataLossAlerts';
 import { useSignOut } from '../hooks/useSignOut';
 import { useSession } from '../session/SessionProvider';
 import { AlertBanner } from './AlertBanner';
+import { NoticeBanner } from './NoticeBanner';
 import { SessionExpiredBanner } from './SessionExpiredBanner';
 
 export const ERASE_FAILED = 'L’effacement n’a pas abouti. Réessaie.';
@@ -25,7 +26,8 @@ export const ERASE_FAILED = 'L’effacement n’a pas abouti. Réessaie.';
 type TextInputHandle = ComponentRef<typeof TextInput>;
 
 /**
- * The sign-in (D51), with the notice of an expired session (screen 52) and « Effacer les données de
+ * The sign-in (D51), with the notice of an expired session (screen 52) or of a sign-out
+ * everywhere (screen 73, until the diver types), and « Effacer les données de
  * cet appareil » (screen 75). The rest is still to be redrawn from screen 51.
  */
 export function LoginScreen() {
@@ -36,6 +38,12 @@ export function LoginScreen() {
   const form = useSignInForm(focusField);
   const session = useSession();
   const lock = session.status === 'signed-out' ? session.lock : null;
+  const done = session.status === 'signed-out' ? session.done : undefined;
+  const [hasTyped, setHasTyped] = useState(false);
+  const typing = (setValue: (value: string) => void) => (value: string) => {
+    setHasTyped(true);
+    setValue(value);
+  };
   const erasure = useSignOut(session.eraseDevice, ERASE_FAILED);
   const isBusy = form.isSubmitting || erasure.isSigningOut;
 
@@ -53,6 +61,13 @@ export function LoginScreen() {
           </Text>
 
           {lock !== null ? <SessionExpiredBanner unsyncedCount={lock.unsyncedCount} /> : null}
+          {done !== undefined && !hasTyped ? (
+            <NoticeBanner
+              tone="success"
+              title="Tous tes appareils sont déconnectés"
+              message="Reconnecte-toi pour continuer sur cet appareil."
+            />
+          ) : null}
           {erasure.failure !== null ? <AlertBanner message={erasure.failure} /> : null}
           {form.message !== null ? <AlertBanner message={form.message} /> : null}
 
@@ -61,7 +76,7 @@ export function LoginScreen() {
             label="E-mail"
             error={form.emailError}
             value={form.email}
-            onChangeText={form.setEmail}
+            onChangeText={typing(form.setEmail)}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
@@ -76,7 +91,7 @@ export function LoginScreen() {
             label="Mot de passe"
             error={form.passwordError}
             value={form.password}
-            onChangeText={form.setPassword}
+            onChangeText={typing(form.setPassword)}
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}

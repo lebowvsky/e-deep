@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import { confirmSignOut } from '@/features/auth/dataLossAlerts';
+import { confirmSignOut, type SignOutScope } from '@/features/auth/dataLossAlerts';
 import { useSignOut } from '@/features/auth/hooks/useSignOut';
 import { useSession, type SignedInSession } from '@/features/auth/session/SessionProvider';
 import { useSync } from '@/features/sync/SyncProvider';
@@ -19,8 +19,11 @@ const isAllSent = (session: SignedInSession): Promise<boolean> =>
     () => false,
   );
 
+export const SIGN_OUT_EVERYWHERE_FAILED =
+  'La déconnexion de tes appareils n’a pas abouti. Vérifie ta connexion, puis réessaie.';
+
 /**
- * « Se déconnecter » of the settings (screen 72): asks first, with what would be lost. « Synchroniser
+ * « Se déconnecter » and « Déconnecter tous les appareils » (screens 72 and 73): ask first, with what would be lost. « Synchroniser
  * d’abord » signs out once nothing is left to send, and stays signed in otherwise.
  */
 export function useSettingsSignOut() {
@@ -28,8 +31,11 @@ export function useSettingsSignOut() {
   const { refresh, issue } = useSync();
   // Paused until something is done outside the app: nothing can be sent before signing out.
   const isSyncPaused = issue === 'finish-on-web' || issue === 'client-outdated';
-  const { isSigningOut, failure, signOut } = useSignOut(session.signOut);
-  const [isPreparing, setIsPreparing] = useState(false);
+  const here = useSignOut(session.signOut);
+  const everywhere = useSignOut(session.signOutEverywhere, SIGN_OUT_EVERYWHERE_FAILED);
+  const signOuts = { here, everywhere };
+  /** What is being prepared: its button is the busy one. */
+  const [preparing, setPreparing] = useState<SignOutScope | null>(null);
   const [syncFailure, setSyncFailure] = useState<string | null>(null);
   // Set synchronously: two presses within one render must not open two alerts.
   const isPreparingRef = useRef(false);
@@ -44,23 +50,25 @@ export function useSettingsSignOut() {
     }
   };
 
-  const prepare = async (work: () => Promise<void>) => {
+  const prepare = async (scope: SignOutScope, work: () => Promise<void>) => {
     if (isPreparingRef.current) return;
     isPreparingRef.current = true;
-    setIsPreparing(true);
+    setPreparing(scope);
+    here.forgetFailure();
+    everywhere.forgetFailure();
     setSyncFailure(null);
     await work();
     isPreparingRef.current = false;
-    setIsPreparing(false);
+    setPreparing(null);
   };
 
-  const syncThenSignOut = () =>
-    prepare(async () => {
+  const syncThenSignOut = (scope: SignOutScope) =>
+    prepare(scope, async () => {
       await refresh();
       const count = await countUnsynced();
       // The sign-in screen takes over, and says the data is kept.
       if (count === 'session-ended') return;
-      if (count === 0) return signOut();
+      if (count === 0) return signOuts[scope].signOut();
       const isOnlyToRead =
         count !== null && session.status === 'signed-in' && (await isAllSent(session));
       const message = isOnlyToRead ? LOST_CHANGE_UNREAD : SYNC_INCOMPLETE;
@@ -68,19 +76,22 @@ export function useSettingsSignOut() {
       announce(message);
     });
 
-  const ask = () =>
-    prepare(async () => {
+  const ask = (scope: SignOutScope) =>
+    prepare(scope, async () => {
       const count = await countUnsynced();
       if (count === 'session-ended') return;
-      confirmSignOut(count, {
-        onSync: isSyncPaused ? null : () => void syncThenSignOut(),
-        onSignOut: signOut,
+      confirmSignOut(scope, count, {
+        onSync: isSyncPaused ? null : () => void syncThenSignOut(scope),
+        onSignOut: signOuts[scope].signOut,
       });
     });
 
+  const busy: SignOutScope | null =
+    preparing ?? (here.isSigningOut ? 'here' : everywhere.isSigningOut ? 'everywhere' : null);
   return {
-    isBusy: isPreparing || isSigningOut,
-    failure: failure ?? syncFailure,
-    askSignOut: () => void ask(),
+    /** Neither can be pressed while one runs. */
+    busy,
+    failure: busy === null ? (here.failure ?? everywhere.failure ?? syncFailure) : null,
+    askSignOut: (scope: SignOutScope) => void ask(scope),
   };
 }

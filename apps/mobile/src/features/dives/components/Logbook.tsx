@@ -70,16 +70,17 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
   /** The open sheet, and the section it opens on. */
   const [sheet, setSheet] = useState<{ section?: SheetSection | undefined } | null>(null);
   const [isSyncOpen, setIsSyncOpen] = useState(false);
+  const isFocused = useIsFocused();
   const updateNotice = useUpdateNotice(sync.issue);
   // Not under an open sheet: it would leave with the log.
   const isUpdateRequired = updateNotice.isShown && !isSyncOpen && sheet === null;
   const { isRequested, requestSync } = useRequestedSync(
     sync,
     session.logbook.countChanges,
-    isUpdateRequired,
+    // From another tab, the failure is still said here: the settings leave it to the log.
+    isUpdateRequired && isFocused,
   );
   const { data: lostChanges = NO_LOST_CHANGES } = useLostChanges(session);
-  const isFocused = useIsFocused();
   useLostChangeAnnouncement(
     lostChanges,
     isFocused && !isSearching && !isUpdateRequired && !isSyncOpen && sheet === null,

@@ -1,14 +1,24 @@
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AlertBanner } from '@/features/auth/components/AlertBanner';
-import { Icon } from '@/shared/ui/Icon';
+import { useSession } from '@/features/auth/session/SessionProvider';
+import { appVersion } from '@/shared/config/version';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
 import { useSettingsSignOut } from '../hooks/useSettingsSignOut';
+import { AccountCell } from './AccountCell';
+import { ActionCell, cellStyles, Section } from './SettingsCells';
+import { SyncSection } from './SyncSection';
 
-/** The « Réglages » tab, reduced to the sign-out until M5 (screen 70). */
+const NO_VERSION = '—';
+
+/** The « Réglages » tab (screen 70). */
 export function SettingsScreen() {
-  const { isBusy, failure, askSignOut } = useSettingsSignOut();
+  const session = useSession();
+  const { busy, failure, askSignOut } = useSettingsSignOut();
+  const version = appVersion() ?? NO_VERSION;
+  // Only rendered under `SignedInGate`; the narrowing is for the types.
+  if (session.status !== 'signed-in') return null;
 
   return (
     <ScrollView
@@ -16,34 +26,40 @@ export function SettingsScreen() {
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
     >
+      <Section
+        title="Compte"
+        help="Pour modifier ton profil ou ton mot de passe, passe par edeep-diving.com."
+      >
+        <AccountCell me={session.me} />
+      </Section>
+      <SyncSection session={session} />
       {failure !== null ? <AlertBanner message={failure} /> : null}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle} accessibilityRole="header">
-          Session
-        </Text>
-        <View style={styles.group}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: isBusy, busy: isBusy }}
-            disabled={isBusy}
-            android_ripple={RIPPLE}
-            onPress={askSignOut}
-            style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
-          >
-            {isBusy ? (
-              <ActivityIndicator color={theme.color.textMed} />
-            ) : (
-              <Icon name="signOut" size={theme.iconSize.xxl} />
-            )}
-            <Text style={styles.cellLabel}>Se déconnecter</Text>
-          </Pressable>
+      <Section title="Session">
+        <ActionCell
+          icon="signOut"
+          label="Se déconnecter"
+          isBusy={busy === 'here'}
+          isDisabled={busy !== null}
+          isSeparated
+          onPress={() => askSignOut('here')}
+        />
+        <ActionCell
+          icon="allDevices"
+          label="Déconnecter tous les appareils"
+          isBusy={busy === 'everywhere'}
+          isDisabled={busy !== null}
+          onPress={() => askSignOut('everywhere')}
+        />
+      </Section>
+      <Section title="À propos">
+        <View accessible accessibilityLabel={`Version ${version}`} style={cellStyles.cell}>
+          <Text style={[cellStyles.label, styles.versionLabel]}>Version</Text>
+          <Text style={styles.version}>{version}</Text>
         </View>
-      </View>
+      </Section>
     </ScrollView>
   );
 }
-
-const RIPPLE = { color: theme.ripple } as const;
 
 const styles = StyleSheet.create({
   screen: {
@@ -56,33 +72,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.space[4],
     paddingBottom: theme.space[5],
   },
-  section: {
-    gap: theme.space[2],
-  },
-  sectionTitle: {
-    ...nativeTextVariant('label'),
-    color: theme.color.textMed,
-    paddingHorizontal: theme.space[1],
-  },
-  group: {
-    overflow: 'hidden',
-    borderRadius: theme.radius.lg,
-    backgroundColor: theme.color.surface1,
-  },
-  cell: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.space[3],
-    minHeight: theme.size.cell,
-    paddingVertical: theme.space[3],
-    paddingHorizontal: theme.space[4],
-  },
-  pressed: {
-    backgroundColor: theme.color.surface2,
-  },
-  cellLabel: {
+  versionLabel: { flexGrow: 1 },
+  version: {
     ...nativeTextVariant('body'),
-    flexShrink: 1,
-    color: theme.color.textHigh,
+    color: theme.color.textMed,
+    fontVariant: ['tabular-nums'],
   },
 });

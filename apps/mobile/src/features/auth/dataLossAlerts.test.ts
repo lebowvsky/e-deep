@@ -17,7 +17,7 @@ const labels = () => alert.mock.lastCall?.[2]?.map(({ text }) => text);
 it('makes the sync the main button of Android, which gives them their role by position', () => {
   Platform.OS = 'android';
 
-  confirmSignOut(3, { onSync: jest.fn(), onSignOut: jest.fn() });
+  confirmSignOut('here', 3, { onSync: jest.fn(), onSignOut: jest.fn() });
 
   expect(labels()).toEqual(['Se déconnecter quand même', 'Annuler', 'Synchroniser d’abord']);
 });

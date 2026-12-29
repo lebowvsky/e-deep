@@ -10,7 +10,7 @@ import { spokenChanges } from './syncStatus';
  * The sync the diver asks for (pull to refresh, « Réessayer »), and what the screen readers say of it
  * without moving the focus: its start and its outcome only when it was asked for, a failure always.
  * `countChanges`: what the sync has left to send, « À jour » only when that is nothing.
- * `isFailureShown`: another screen has just taken over to say it, and its title is being read.
+ * `isFailureShown`: another screen says it.
  */
 export function useRequestedSync(
   { isRunning, issue, refresh }: Sync,

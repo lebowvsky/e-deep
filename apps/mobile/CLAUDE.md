@@ -83,8 +83,8 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   mêmes scénarios sur le faux en mémoire de `@e-deep/client/testing` et sur le SQLite de Node
   (`testing/nodeConnection.ts`, `node:sqlite`) ; SQLCipher se vérifie sur `/_dev/db` (« Base
   locale »). Ligne illisible : `MalformedLocalRowError`, sans citer de valeur.
-- `localStore/storedProfile.ts` : le profil minimal (`toStoredProfile` : id, prénom, consentement,
-  onboarding ; ni email ni nom), dans la base chiffrée seulement. Illisible = absent, redemandé à
+- `localStore/storedProfile.ts` : le profil minimal (`toStoredProfile` : id, prénom, nom, email,
+  niveau, consentement, onboarding), dans la base chiffrée seulement ; nom et email absents d'un profil plus ancien. Illisible = absent, redemandé à
   l'API.
 - `localStore/logbook.ts` : lecture du carnet (plongée, site, binômes) et **numéro de plongée**, calculé
   en SQL dans l'ordre de l'API (instant, puis id, D26) ; exposé par `session.logbook`. Une feature
@@ -183,6 +183,10 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   (`logout(token).catch(() => undefined)`). Jamais de token dans une erreur.
 - `signOut` : lecture du token (échec = `SignOutError`, rien n'est purgé ; mal formé = rien à
   révoquer), `POST /api/mobile/auth/logout` au mieux (3 s, échec ignoré), puis `purgeSession()`.
+- `signOutEverywhere` (écran 73) : `POST /api/auth/logout-all` d'abord, purge ensuite, sans second `logout` ; un échec ou
+  un 401 ne purge rien. Pendant l'appel, `localWrites` refuse avec `WritesPausedError` : la session peut continuer,
+  l'écran dit de réessayer (contrairement à `ConnectionClosingError`, muette). Après le 204, purge en échec =
+  « Déconnexion inachevée ». `signed-out` porte alors `done`, dit par la connexion jusqu'à la première saisie.
 - `signIn` : une garde `useRef` dans `useSignInForm` ; deux appuis dans le même rendu ne lancent
   qu'un login (un second ouvrirait une session serveur jamais révoquée).
 - 401 : tout appel authentifié lit le token par `readToken()` et passe `session.onUnauthenticated`
@@ -216,6 +220,8 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   `ConflictSheet` depuis la fiche) ; `logbook.readConflict()` lit ma version, `conflictText.ts` compare **tous** les
   champs de la saisie : un champ ajouté au formulaire s'y ajoute, avec son cas dans `conflictText.test.ts`.
   `useConflictChoice` passe les versions vues (`SeenVersions`) : si elles ont changé, rien n'est écrit.
+- Réglages (écran 70, `features/settings/`) : `SyncSection` ouvre la même sheet que le carnet. Les deux onglets sont
+  montés ensemble : le carnet annonce les échecs de sync, les réglages non.
 - Avis (écran 63) : `LostChangeNotices.tsx`, `lostChangeText.ts`, `logbook.readLostChanges()` : brouillons de conflit
   dont la plongée n'est plus dans le carnet (supprimée ailleurs, ou `purged`), gardés jusqu'à `dismissLostChange`.
   Ils comptent dans `countUnsynced`, pas dans `countChanges()`.

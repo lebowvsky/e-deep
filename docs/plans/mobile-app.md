@@ -574,6 +574,18 @@ Règles communes à toutes les phases :
   suppression du compte, ordre révocation serveur puis purge locale).
 - **RGPD** : droit à l'effacement (art. 17) dans l'app ; retrait du consentement = suppression du
   compte, comme sur le web (§9.6).
+- **Lots** (validés par le porteur le 2026-12-29) : 1. réglages (70), « Déconnecter tous les appareils » (73) ; 2. 🔒 suppression du compte (74) ; 3. 🔒 nouvel accord (71), compte à finir sur le web (54), revue sécurité, clôture.
+- **Décidé le 2026-12-29** : nom et e-mail gardés pour les réglages hors ligne, dans la base chiffrée seulement ;
+  nouvel accord bloquant même hors ligne, dès que le serveur l'a demandé ; suppression sans réponse du serveur : le
+  dire, laisser réessayer, et effacer l'appareil si la session est ensuite refusée ; lien vers la politique gardé
+  sur 71, liens légaux de « À propos » masqués jusqu'à ce que leurs textes existent (à écrire avant tout nouvel
+  accord) ; écran 76 reporté : carte au M4, licences au M7. D'ici là, les réglages montrent la version, sans numéro de
+  build (il demande `expo-application`). « Effacer les données de cet appareil » reste sur la connexion seulement
+  (critique, problème 2).
+- **Lot 1, choix** : `signOutEverywhere` attend le 204 de `logout-all` avant d'effacer quoi que ce soit ; un 401 garde
+  les données, comme ailleurs. Une fois le 204 reçu, une purge en échec donne « Déconnexion inachevée », jamais un
+  retour à la session ; une réponse arrivée après une nouvelle connexion est ignorée. Une réponse perdue est dite
+  comme un échec : l'appel suivant reçoit un 401 et garde les données.
 
 ### M6 : accessibilité et finitions
 

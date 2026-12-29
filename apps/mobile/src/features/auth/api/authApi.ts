@@ -58,3 +58,15 @@ export async function logout(token: string): Promise<void> {
     'mobile/auth/logout',
   );
 }
+
+/**
+ * `POST /api/auth/logout-all` (204): ends every session of the account, on the web too, this one
+ * included. A `401` calls `onUnauthenticated` before the call rejects.
+ * @throws ApiError, ApiConfigurationError
+ */
+export async function logoutEverywhere(
+  token: string,
+  onUnauthenticated: () => void,
+): Promise<void> {
+  await createAppApiClient({ token, onUnauthenticated }).postNoContent('auth/logout-all');
+}
