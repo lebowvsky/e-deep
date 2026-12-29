@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import type { SignedInSession } from '@/features/auth/session/SessionProvider';
+import type { LocalConflict } from '@/shared/lib/localStore/logbook';
 import { LOCAL_DATA } from '@/shared/lib/query/queryClient';
 
 import { toLoggedDive, toSelfMember, type LogbookDive } from '../toLoggedDive';
@@ -18,6 +19,28 @@ export function useUnlistedChanges({ me, logbook }: Pick<SignedInSession, 'me' |
   return useQuery({
     queryKey: [LOCAL_DATA, 'unlisted-changes', me.diver.id],
     queryFn: () => logbook.readUnlistedChanges(),
+  });
+}
+
+export interface DiveConflict {
+  /** The version of this device; `null` when it is a deletion. */
+  mine: LogbookDive | null;
+  writtenAt: number | null;
+  givenLevels: LocalConflict['givenLevels'];
+}
+
+/** What the diver has to choose about a dive, `null` when there is nothing; read again like the log. */
+export function useConflict({ me, logbook }: Pick<SignedInSession, 'me' | 'logbook'>, id: string) {
+  return useQuery({
+    queryKey: [LOCAL_DATA, 'conflict', me.diver.id, id],
+    queryFn: async (): Promise<DiveConflict | null> => {
+      const conflict = await logbook.readConflict(id);
+      if (conflict === null) return null;
+      const { mine, ...rest } = conflict;
+      return { mine: mine === null ? null : toLoggedDive(mine, toSelfMember(me.diver)), ...rest };
+    },
+    // Never the versions of an earlier conflict while those of this one are read.
+    gcTime: 0,
   });
 }
 

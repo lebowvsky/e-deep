@@ -117,6 +117,7 @@ describe('applyPushResults', () => {
     expect(conflictDrafts.get('s1')).toEqual({
       id: 's1',
       change: sent.change,
+      writtenAt: null,
       reason: 'conflict',
       current: { kind: 'site', row: current },
     });
@@ -348,7 +349,7 @@ describe('applyPushResults, in depth', () => {
     expect(tables.events.get('e1')).toEqual(currentEvent);
     expect(tables.participations.size).toBe(0);
     expect([...conflictDrafts.values()]).toEqual([
-      { id: 'e1', change: latest.change, reason: 'conflict', current },
+      { id: 'e1', change: latest.change, reason: 'conflict', current, writtenAt: null },
     ]);
   });
 
@@ -379,6 +380,7 @@ describe('applyPushResults, in depth', () => {
     expect(conflictDrafts.get('e1')).toEqual({
       id: 'e1',
       change: sent.change,
+      writtenAt: null,
       reason: 'stale-restore',
       current,
     });
@@ -421,6 +423,7 @@ describe('applyPushResults, in depth', () => {
     expect(conflictDrafts.get('s1')).toEqual({
       id: 's1',
       change: sent.change,
+      writtenAt: null,
       reason: 'conflict',
       current: null,
     });

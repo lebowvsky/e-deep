@@ -2,13 +2,20 @@
 import type {
   SyncBuddyRecord,
   SyncChange,
+  SyncDiveBuddy,
   SyncEventRecord,
   SyncLevel,
   SyncParticipationRecord,
   SyncSiteRecord,
 } from '@e-deep/shared';
 import { refusedFieldErrors, type DiveFormFieldErrors } from '@e-deep/client/dive-form';
-import { isSyncLevel, syncIdKey as key, type OutboxServerCopy } from '@e-deep/client/sync';
+import {
+  isSyncLevel,
+  NEVER_SERVED,
+  newSiteRow,
+  syncIdKey as key,
+  type OutboxServerCopy,
+} from '@e-deep/client/sync';
 
 import type { SqlConnection } from '../db/connection';
 import { inTransaction } from '../db/transaction';
@@ -17,12 +24,12 @@ import {
   integerOf,
   isStoredBlockReason,
   isStoredChange,
-  isStoredDraft,
   isStoredServerCopy,
   jsonOf,
   nullableJsonOf,
   RECORD_GUARDS,
   textOf,
+  toConflictDraft,
 } from './rows';
 
 /** `level`: as their contact card declares it (D-21), `null` when unknown. */
@@ -87,6 +94,19 @@ export interface UnlistedChange {
   siteName: string | null;
 }
 
+/** The version of this device of a dive changed elsewhere, waiting for the diver's choice. */
+export interface LocalConflict {
+  /** `null`: the diver deleted the dive here. */
+  mine: LocalDive | null;
+  /** Epoch milliseconds, on the clock of the device; `null` when it was not kept. */
+  writtenAt: number | null;
+  /**
+   * The levels this version gives to buddies the server already has. The device no longer knows the
+   * server's: their rows hold the level given here (D-21).
+   */
+  givenLevels: ReadonlyArray<{ firstName: string; lastName: string; levelCode: string }>;
+}
+
 export interface Logbook {
   /**
    * Every dive, the latest first, read in one transaction.
@@ -109,6 +129,11 @@ export interface Logbook {
    * @throws MalformedLocalRowError
    */
   readUnlistedChanges: () => Promise<UnlistedChange[]>;
+  /**
+   * What the diver has to choose about a dive of the log; `null` when there is nothing (any more).
+   * @throws MalformedLocalRowError
+   */
+  readConflict: (diveId: string) => Promise<LocalConflict | null>;
 }
 
 /** A write waiting to be sent says more than the conflict it follows. */
@@ -188,7 +213,7 @@ function toUnlistedChange(
 ): UnlistedChange | null {
   const isDraft = integerOf(row, 'is_draft') === 1;
   const change = isDraft
-    ? jsonOf(row, 'change', isStoredDraft).change
+    ? toConflictDraft(row, 'change').change
     : jsonOf(row, 'change', isStoredChange);
   if (change.kind === 'site') return null;
   const dive = unlistedDiveOf(change, nullableJsonOf(row, 'server_copy', isStoredServerCopy));
@@ -200,6 +225,33 @@ function toUnlistedChange(
     startedAt: dive?.startedAt ?? null,
     siteName: dive === null ? null : (siteNames.get(key(dive.siteId)) ?? dive.siteName),
   };
+}
+
+const CONFLICT = `
+  SELECT d.draft, p.record AS participation
+    FROM conflict_drafts d
+    JOIN participations p ON p.event_key = d.id_key
+   WHERE d.id_key = ? AND d.id_key NOT IN (SELECT id_key FROM outbox)`;
+
+/** A buddy as the version of this device names them: with their own row while the device has it. */
+function namedBuddy(
+  { id, firstName, lastName, levelCode }: SyncDiveBuddy,
+  row: SyncBuddyRecord | null,
+  levels: readonly SyncLevel[],
+): LocalBuddy {
+  const buddy = row ?? {
+    id,
+    firstName,
+    lastName,
+    certificationLevelId: null,
+    updatedAt: NEVER_SERVED,
+    deletedAt: null,
+  };
+  const level =
+    levels.find((known) =>
+      levelCode === null ? known.id === buddy.certificationLevelId : known.code === levelCode,
+    ) ?? null;
+  return { ...buddy, level };
 }
 
 export function createLogbook(connection: SqlConnection): Logbook {
@@ -251,6 +303,63 @@ export function createLogbook(connection: SqlConnection): Logbook {
             ...unsentIn(row, teamStateOf(buddyIds, missingBuddyIds)),
           };
         });
+      }),
+    readConflict: (diveId) =>
+      inTransaction(connection, async () => {
+        const row = await connection.getFirstAsync(CONFLICT, [key(diveId)]);
+        if (row === null) return null;
+        const { change, writtenAt } = toConflictDraft(row, 'draft');
+        if (change.kind === 'site') return null;
+        if (change.kind === 'dive-delete') return { mine: null, writtenAt, givenLevels: [] };
+
+        const { event, participation, observations, site, buddies } = change.record;
+        const levels = await levelsIn();
+        const served = jsonOf(row, 'participation', RECORD_GUARDS.participations);
+        const siteRow = await connection.getFirstAsync(
+          'SELECT record FROM sites WHERE id_key = ?',
+          [key(site.id)],
+        );
+        const named: LocalBuddy[] = [];
+        const givenLevels: Array<LocalConflict['givenLevels'][number]> = [];
+        for (const buddy of buddies) {
+          const buddyRow = await connection.getFirstAsync(
+            'SELECT record FROM buddies WHERE id_key = ?',
+            [key(buddy.id)],
+          );
+          const known =
+            buddyRow === null ? null : jsonOf(buddyRow, 'record', RECORD_GUARDS.buddies);
+          const shown = namedBuddy(buddy, known, levels);
+          named.push(shown);
+          const { firstName, lastName } = shown;
+          const { levelCode } = buddy;
+          if (levelCode !== null && shown.updatedAt !== NEVER_SERVED) {
+            givenLevels.push({ firstName, lastName, levelCode });
+          }
+        }
+        const { updatedAt } = served;
+        return {
+          writtenAt,
+          givenLevels,
+          mine: {
+            // The numbers of the log count the version of the server.
+            number: 0,
+            event: { ...event, updatedAt, deletedAt: null },
+            participation: {
+              ...served,
+              ...participation,
+              buddyIds: buddies.map(({ id }) => id),
+              observations,
+            },
+            site:
+              siteRow === null ? newSiteRow(site) : jsonOf(siteRow, 'record', RECORD_GUARDS.sites),
+            buddies: named.sort((a, b) => (key(a.id) < key(b.id) ? -1 : 1)),
+            missingBuddyIds: [],
+            diverLevel: levels.find(({ id }) => id === served.certificationLevelId) ?? null,
+            unsent: null,
+            toFix: null,
+            isServed: true,
+          },
+        };
       }),
     countChanges: () =>
       inTransaction(connection, async () => {

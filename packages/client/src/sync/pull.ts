@@ -80,7 +80,8 @@ export async function pullAll({
   retainState = true,
   onPage,
 }: PullAllOptions): Promise<PullOutcome> {
-  let { cursor } = await store.transaction((tx) => tx.readSyncState());
+  const { cursor: startCursor } = await store.transaction((tx) => tx.readSyncState());
+  let cursor = startCursor;
   let summary = EMPTY_PULL_SUMMARY;
   let hasMore = true;
 
@@ -93,7 +94,7 @@ export async function pullAll({
       if (reason === null) throw error;
       return { kind: reason, summary };
     }
-    const counts = await applyPage(store, page, { retainState });
+    const counts = await applyPage(store, page, { retainState, startCursor });
     summary = addPulledPage(summary, counts);
     onPage?.(page, counts);
     cursor = page.nextCursor;

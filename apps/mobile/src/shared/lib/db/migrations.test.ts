@@ -47,6 +47,25 @@ describe('migrateDatabase', () => {
     ]);
   });
 
+  it('keeps the changes waiting on a device of an earlier version', async () => {
+    await migrateDatabase(connection);
+    // Back to version 3: the outbox without its dates.
+    await connection.execAsync(
+      'ALTER TABLE outbox DROP COLUMN written_at; PRAGMA user_version = 3;',
+    );
+    await connection.runAsync(
+      `INSERT INTO outbox (id_key, change, sent, delete_after_creation) VALUES ('e1', '{}', 0, 0)`,
+      [],
+    );
+
+    await migrateDatabase(connection);
+
+    expect(await connection.getAllAsync('SELECT id_key, written_at FROM outbox', [])).toEqual([
+      { id_key: 'e1', written_at: null },
+    ]);
+    expect(await versionOf()).toEqual({ user_version: SCHEMA_VERSION });
+  });
+
   it('leaves nothing of a migration that fails midway', async () => {
     // In the way of one of the last statements of the script.
     await connection.execAsync('CREATE TABLE conflict_drafts (id INTEGER);');

@@ -8,7 +8,7 @@ import type { LogbookDive } from './toLoggedDive';
 import { isAbandonable } from './unsentText';
 
 /** What the diver can do about a blocked change. */
-export type SyncItemAction = 'fix' | 'abandon' | 'open';
+export type SyncItemAction = 'fix' | 'abandon' | 'choose' | 'open';
 
 export interface SyncItem {
   /** Of the dive. */
@@ -72,7 +72,7 @@ function blockedDive(dive: LogbookDive): Pick<BlockedItem, 'detail' | 'icon' | '
       detail: 'Modifiée ailleurs. Ta modification ou ta suppression n’a pas été appliquée.',
       icon: 'warning',
       tone: 'warning',
-      action: 'open',
+      action: 'choose',
     };
   }
   const refused = { icon: 'syncFailed', tone: 'danger' } as const;

@@ -103,10 +103,15 @@ export interface OutboxEntry {
    * server has no such dive (the entry goes).
    */
   deleteAfterCreation: boolean;
+  /**
+   * When `putOutbox` wrote it, on the clock of the device (epoch milliseconds), only ever shown to
+   * the diver: the protocol compares server instants. `null`: written before it was kept.
+   */
+  writtenAt: number | null;
 }
 
-/** What `LocalStoreTransaction.putOutbox` writes: an entry but its `seq`, drawn, and `blocked`. */
-export type OutboxWrite = Omit<OutboxEntry, 'seq' | 'blocked'>;
+/** What `LocalStoreTransaction.putOutbox` writes: the store draws `seq` and dates the entry. */
+export type OutboxWrite = Omit<OutboxEntry, 'seq' | 'blocked' | 'writtenAt'>;
 
 /** A reject that leaves the diver a choice between the local and the server version (§2.4). */
 export type ConflictReason = 'conflict' | 'stale-restore';
@@ -123,6 +128,8 @@ export interface ConflictDraft {
   reason: ConflictReason;
   /** The server state the push answered with; `null` when it sent none. */
   current: SyncRecord | null;
+  /** Of the entry it comes from (`OutboxEntry.writtenAt`). */
+  writtenAt: number | null;
 }
 
 /** The tables whose rows carry the `updatedAt` an outbox entry is based on. */

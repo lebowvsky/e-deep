@@ -10,12 +10,14 @@ import {
   diveDeleteChange,
   siteChange,
   syncBuddy,
+  syncDiveBuddy,
   syncEvent,
   syncLevel,
   syncParticipation,
   syncSite,
   T1,
 } from '@e-deep/client/testing';
+import type { SyncChange } from '@e-deep/shared';
 
 import { migrateDatabase } from '../db/migrations';
 import { createLogbook } from './logbook';
@@ -217,7 +219,13 @@ describe('createLogbook', () => {
     await addDive('dive', '2026-04-09T12:00:00+02:00');
     const change = diveDeleteChange('dive', T1);
     await store.transaction((tx) =>
-      tx.putConflictDraft({ id: 'dive', change, reason: 'conflict', current: null }),
+      tx.putConflictDraft({
+        id: 'dive',
+        change,
+        reason: 'conflict',
+        writtenAt: null,
+        current: null,
+      }),
     );
     const logbook = createLogbook(connection);
 
@@ -256,6 +264,7 @@ describe('createLogbook', () => {
         id: 'elsewhere',
         change: diveChange('elsewhere', 'site', T1),
         reason: 'stale-restore',
+        writtenAt: null,
         current: null,
       });
       // Its creation may have reached the server: it is sent again, then deleted.
@@ -306,6 +315,94 @@ describe('createLogbook', () => {
     const { waiting, blocked } = await logbook.countChanges();
     const listed = (await logbook.read()).filter(({ unsent }) => unsent !== null);
     expect(waiting + blocked).toBe(changes.length + listed.length);
+  });
+
+  describe('the version of this device of a dive changed elsewhere', () => {
+    const putDraft = (change: SyncChange, writtenAt: number | null = 1000) =>
+      store.transaction((tx) =>
+        tx.putConflictDraft({
+          id: 'dive',
+          change,
+          reason: 'conflict',
+          current: null,
+          writtenAt,
+        }),
+      );
+    const readConflict = () => createLogbook(connection).readConflict('DIVE');
+
+    it('is read like a dive, its contacts by their own rows or by their names', async () => {
+      const [n2, n3] = [syncLevel('l2', { code: 'N2' }), syncLevel('l3', { code: 'N3' })];
+      await addDive('dive', '2026-04-09T12:00:00+02:00');
+      await store.transaction(async (tx) => {
+        await tx.replaceLevels([n2, n3]);
+        await tx.upsert('buddies', syncBuddy('b2', { certificationLevelId: 'l2' }));
+      });
+      const gone = { ...syncDiveBuddy('b1'), firstName: 'Inès', levelCode: 'N3' };
+      const site = { id: 'site-gone', name: 'Les Moines', isNew: false };
+      await putDraft(
+        diveChange('dive', 'site-gone', T1, {
+          site,
+          buddies: [{ ...syncDiveBuddy('b2'), levelCode: 'N2' }, gone],
+          observations: [{ label: 'Mérou', count: 2 }],
+        }),
+      );
+
+      await expect(readConflict()).resolves.toMatchObject({
+        writtenAt: 1000,
+        // Not the one the server has never served: it is new, with its level.
+        givenLevels: [{ levelCode: 'N2' }],
+        mine: {
+          event: { id: 'dive', siteId: 'site-gone' },
+          participation: { id: 'p-dive', maxDepthM: 18.5, observations: [{ label: 'Mérou' }] },
+          site: { name: 'Les Moines' },
+          buddies: [
+            { id: 'b1', firstName: 'Inès', level: n3 },
+            { id: 'b2', level: n2 },
+          ],
+        },
+      });
+    });
+
+    it('is `null` when the diver deleted the dive', async () => {
+      await addDive('dive', '2026-04-09T12:00:00+02:00');
+      await putDraft(diveDeleteChange('dive', T1));
+      await expect(readConflict()).resolves.toEqual({
+        mine: null,
+        writtenAt: 1000,
+        givenLevels: [],
+      });
+    });
+
+    it('has no date in a draft stored before it was kept', async () => {
+      await addDive('dive', '2026-04-09T12:00:00+02:00');
+      const draft = { id: 'dive', reason: 'conflict', current: null };
+      await connection.runAsync('INSERT INTO conflict_drafts (id_key, draft) VALUES (?, ?)', [
+        'dive',
+        JSON.stringify({ ...draft, change: diveDeleteChange('dive', T1) }),
+      ]);
+      await expect(readConflict()).resolves.toEqual({
+        mine: null,
+        writtenAt: null,
+        givenLevels: [],
+      });
+    });
+
+    it('is nothing to choose once settled, or while a later write waits', async () => {
+      await addDive('dive', '2026-04-09T12:00:00+02:00');
+      await expect(readConflict()).resolves.toBeNull();
+      const change = diveChange('dive', 'site', T1);
+      await putDraft(change);
+      await store.transaction((tx) =>
+        tx.putOutbox({
+          id: 'dive',
+          change,
+          serverCopy: null,
+          sent: false,
+          deleteAfterCreation: false,
+        }),
+      );
+      await expect(readConflict()).resolves.toBeNull();
+    });
   });
 
   it('reads every site, dived or not, and the levels', async () => {

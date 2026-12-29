@@ -8,7 +8,12 @@ import { useSession, type Session } from '@/features/auth/session/SessionProvide
 import { DIVER_ID, meResponse } from '@/features/auth/testing/sessionFixtures';
 import { useSync, type Sync } from '@/features/sync/SyncProvider';
 import { APP_OUTDATED } from '@/features/sync/syncStatus';
-import type { LocalChanges, LocalDive, UnlistedChange } from '@/shared/lib/localStore/logbook';
+import type {
+  LocalChanges,
+  LocalConflict,
+  LocalDive,
+  UnlistedChange,
+} from '@/shared/lib/localStore/logbook';
 import { MalformedLocalRowError } from '@/shared/lib/localStore/rows';
 import { queryClient } from '@/shared/lib/query/queryClient';
 
@@ -36,6 +41,7 @@ jest.mock('@/features/sync/SyncProvider', () => ({ useSync: jest.fn() }));
 const read = jest.fn<Promise<LocalDive[]>, []>();
 const countChanges = jest.fn<Promise<LocalChanges>, []>();
 const readUnlistedChanges = jest.fn<Promise<UnlistedChange[]>, []>();
+const readConflict = jest.fn<Promise<LocalConflict | null>, [string]>();
 const refresh = jest.fn<Promise<void>, []>();
 let announce: jest.SpiedFunction<typeof AccessibilityInfo.announceForAccessibility>;
 
@@ -54,7 +60,14 @@ const session: Session = {
   me: meResponse(),
   store: { transaction: jest.fn() },
   localWrites: { transaction: jest.fn() },
-  logbook: { read, countChanges, readSites: jest.fn(), readLevels: jest.fn(), readUnlistedChanges },
+  logbook: {
+    read,
+    countChanges,
+    readSites: jest.fn(),
+    readLevels: jest.fn(),
+    readUnlistedChanges,
+    readConflict,
+  },
   drafts: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
   downloadMark: { read: jest.fn(), write: jest.fn() },
   countUnsynced: () => Promise.resolve(0),
@@ -620,7 +633,7 @@ describe('the details of the sync (screen 61)', () => {
   });
 
   it('opens the dive when the sheet has nothing better to offer', async () => {
-    read.mockResolvedValue([{ ...last, unsent: 'changed-elsewhere' }]);
+    read.mockResolvedValue([{ ...last, unsent: 'refused', isServed: false }]);
     countChanges.mockResolvedValue({ waiting: 0, blocked: 1 });
     await openDetails();
     await userEvent.setup().press(screen.getByRole('button', { name: 'Voir la plongée 3' }));
@@ -629,6 +642,26 @@ describe('the details of the sync (screen 61)', () => {
       pathname: '/dives/[id]',
       params: { id: 'e3' },
     });
+  });
+
+  it('compares the two versions of a dive changed elsewhere, and comes back', async () => {
+    read.mockResolvedValue([{ ...last, unsent: 'changed-elsewhere' }]);
+    readConflict.mockResolvedValue({ mine: null, writtenAt: null, givenLevels: [] });
+    countChanges.mockResolvedValue({ waiting: 0, blocked: 1 });
+    const speakFrom = jest
+      .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation(() => undefined);
+    await openDetails();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Choisir une version, plongée 3' }));
+
+    expect(
+      await screen.findByRole('header', { name: 'Deux versions différentes' }),
+    ).toBeOnTheScreen();
+    expect(speakFrom).toHaveBeenCalledTimes(1);
+    await user.press(screen.getByRole('button', { name: 'Fermer, décider plus tard' }));
+    expect(speakFrom).toHaveBeenCalledTimes(2);
+    expect(screen.getByLabelText('Bloquées, 1')).toBeOnTheScreen();
   });
 
   it('syncs now, and says it is busy meanwhile', async () => {

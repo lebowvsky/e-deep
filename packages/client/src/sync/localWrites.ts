@@ -42,7 +42,11 @@ async function servedBaseOf(
 }
 
 /** The row of a site the diver has just named: with the dive, the server creates it (`quick`, RG-34). */
-function newSiteRow({ id, name, details }: SyncDiveWrite['site']): SyncSiteRecord {
+export function newSiteRow({
+  id,
+  name,
+  details,
+}: Pick<SyncDiveWrite['site'], 'id' | 'name' | 'details'>): SyncSiteRecord {
   return {
     id,
     name,
@@ -124,54 +128,61 @@ function buddyRow(
  */
 export function saveDiveLocally(
   store: LocalStore,
+  dive: SyncDiveWrite,
+  context: LocalDiveContext,
+): Promise<void> {
+  return store.transaction((tx) => saveDiveIn(tx, dive, context));
+}
+
+/** `saveDiveLocally`, in a transaction that does more. */
+export async function saveDiveIn(
+  tx: LocalStoreTransaction,
   { baseUpdatedAt, ...dive }: SyncDiveWrite,
   { participationId, diverLevelId, levelIdOf, levelCodeOf }: LocalDiveContext,
 ): Promise<void> {
   const eventId = dive.event.id;
-  return store.transaction(async (tx) => {
-    const site = await tx.read('sites', dive.site.id);
-    const levels = await unsentLevels(tx, eventId);
-    const buddies = await Promise.all(
-      dive.buddies.map(async (buddy) => ({
-        buddy: { ...buddy, levelCode: buddy.levelCode ?? levels.get(syncIdKey(buddy.id)) ?? null },
-        stored: await tx.read('buddies', buddy.id),
-      })),
-    );
-    // An edit begun before the creation was sent: it builds on what the server answered since.
-    const base = baseUpdatedAt === NEVER_SERVED ? await servedBaseOf(tx, eventId) : baseUpdatedAt;
-    // Before the rows: the entry takes its server copy from them.
-    await recordDiveWrite(
-      tx,
-      {
-        ...dive,
-        site: { ...dive.site, isNew: !isServed(site) },
-        buddies: buddies.map(({ buddy, stored }) => sentBuddy(buddy, stored, levelCodeOf)),
-      },
-      base,
-    );
+  const site = await tx.read('sites', dive.site.id);
+  const levels = await unsentLevels(tx, eventId);
+  const buddies = await Promise.all(
+    dive.buddies.map(async (buddy) => ({
+      buddy: { ...buddy, levelCode: buddy.levelCode ?? levels.get(syncIdKey(buddy.id)) ?? null },
+      stored: await tx.read('buddies', buddy.id),
+    })),
+  );
+  // An edit begun before the creation was sent: it builds on what the server answered since.
+  const base = baseUpdatedAt === NEVER_SERVED ? await servedBaseOf(tx, eventId) : baseUpdatedAt;
+  // Before the rows: the entry takes its server copy from them.
+  await recordDiveWrite(
+    tx,
+    {
+      ...dive,
+      site: { ...dive.site, isNew: !isServed(site) },
+      buddies: buddies.map(({ buddy, stored }) => sentBuddy(buddy, stored, levelCodeOf)),
+    },
+    base,
+  );
 
-    if (site === null) await tx.upsert('sites', newSiteRow(dive.site));
-    for (const { buddy, stored } of buddies) {
-      const row = buddyRow(buddy, stored, levelIdOf);
-      if (row !== stored) await tx.upsert('buddies', row);
-    }
-    const event = await tx.read('events', eventId);
-    await tx.upsert('events', {
-      ...dive.event,
-      updatedAt: event?.updatedAt ?? NEVER_SERVED,
-      deletedAt: null,
-    });
-    const participation = await tx.readParticipationOf(eventId);
-    await tx.upsert('participations', {
-      ...dive.participation,
-      id: participation?.id ?? participationId,
-      eventId,
-      certificationLevelId: participation?.certificationLevelId ?? diverLevelId,
-      buddyIds: dive.buddies.map(({ id }) => id),
-      observations: dive.observations,
-      updatedAt: participation?.updatedAt ?? NEVER_SERVED,
-      deletedAt: null,
-    });
+  if (site === null) await tx.upsert('sites', newSiteRow(dive.site));
+  for (const { buddy, stored } of buddies) {
+    const row = buddyRow(buddy, stored, levelIdOf);
+    if (row !== stored) await tx.upsert('buddies', row);
+  }
+  const event = await tx.read('events', eventId);
+  await tx.upsert('events', {
+    ...dive.event,
+    updatedAt: event?.updatedAt ?? NEVER_SERVED,
+    deletedAt: null,
+  });
+  const participation = await tx.readParticipationOf(eventId);
+  await tx.upsert('participations', {
+    ...dive.participation,
+    id: participation?.id ?? participationId,
+    eventId,
+    certificationLevelId: participation?.certificationLevelId ?? diverLevelId,
+    buddyIds: dive.buddies.map(({ id }) => id),
+    observations: dive.observations,
+    updatedAt: participation?.updatedAt ?? NEVER_SERVED,
+    deletedAt: null,
   });
 }
 
@@ -180,7 +191,7 @@ export function saveDiveLocally(
  * brought to the device go; a level it gave to a buddy of the server is no longer known, so a full
  * resync brings the server's back.
  */
-async function undoContacts(
+export async function undoContacts(
   tx: LocalStoreTransaction,
   { site, buddies }: SyncDiveWrite,
 ): Promise<void> {

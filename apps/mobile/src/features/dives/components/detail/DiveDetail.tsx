@@ -41,6 +41,8 @@ interface DiveDetailProps {
   onEdit: (section?: DiveFormSection) => void;
   /** Gives up the version the server refused. */
   onAbandon: () => void;
+  /** Compares the two versions of a dive changed elsewhere. */
+  onChoose: () => void;
 }
 
 /** Every field of a dive (screens 20 and 21), and what is left to send of it (screen 23). */
@@ -51,6 +53,7 @@ export function DiveDetail({
   onHeadLayout,
   onEdit,
   onAbandon,
+  onChoose,
 }: DiveDetailProps) {
   const incomplete = canEdit(dive) ? incompleteSections(dive) : [];
   const completionOf = (section: CompletedSection): Completion | undefined =>
@@ -60,7 +63,7 @@ export function DiveDetail({
   return (
     <>
       <Head dive={dive} onLayout={onHeadLayout} />
-      <UnsentBanner dive={dive} onFix={() => onEdit()} onAbandon={onAbandon} />
+      <UnsentBanner dive={dive} onFix={() => onEdit()} onAbandon={onAbandon} onChoose={onChoose} />
       <DiveMeasures dive={dive} isRecord={insights.isPersonalBest} />
       <DiveRunCard dive={dive} completion={completionOf('run')} />
       <DiveTeamCard team={dive.team} sharedDives={insights.sharedDives} />

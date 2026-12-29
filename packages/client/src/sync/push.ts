@@ -204,6 +204,7 @@ async function settle(
         change: latest.change,
         reason: result.reason === 'stale-restore' ? 'stale-restore' : 'conflict',
         current: result.current,
+        writtenAt: latest.writtenAt,
       });
       await tx.removeOutbox(latest.id, latest.seq);
       if (result.current !== null) await applyServerRecord(tx, result.current);

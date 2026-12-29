@@ -134,6 +134,12 @@ diverId, request, mode)`, un seul chemin d'écriture avec le web.
   une création, `unknown` après un `applied` sur une entrée réécrite. L'abandon
   (`abandonLocalWrite`) restaure la copie, supprime les lignes d'une création, ou, copie inconnue,
   remet l'état retenu à zéro (resynchronisation complète au cycle suivant).
+- Conflit d'une plongée (`conflicts.ts`) : `reapplyConflictDraft` réécrit ma version (ou ma suppression) sur la
+  version du serveur **vue par le plongeur**, base du push ; `keepServerVersion` supprime le brouillon et les
+  contacts qu'il avait seul apportés. `'gone'` : rien d'écrit (déjà choisi, réécrite depuis, ou plus celle vue).
+  `writtenAt` (outbox, brouillon) : heure de l'appareil, **affichage seulement**, jamais comparée.
+- Une demande de resynchronisation complète (`INITIAL_SYNC_STATE`) faite pendant un pull lui survit : la dernière
+  page ne retient l'état que si le curseur de départ est encore là (`startCursor`).
 - Suppression d'une création déjà envoyée (`sent`) : l'entrée garde la création avec
   `deleteAfterCreation` ; le résultat de la création donne la base du `dive-delete` qui suit. Si la
   création est bloquée (un premier envoi a pu aboutir, réponse perdue) : `deletionProbe`, un `dive-delete`

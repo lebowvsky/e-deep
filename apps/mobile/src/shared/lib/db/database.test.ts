@@ -178,6 +178,10 @@ describe('openDiverDatabase', () => {
       expect.stringContaining('CREATE TABLE form_drafts'),
       'PRAGMA user_version = 3;',
       'COMMIT;',
+      'BEGIN IMMEDIATE;',
+      expect.stringContaining('ADD COLUMN written_at'),
+      'PRAGMA user_version = 4;',
+      'COMMIT;',
     ]);
   });
 

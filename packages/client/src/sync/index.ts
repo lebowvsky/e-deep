@@ -3,6 +3,13 @@
 // `SyncApi` port, and `syncCycle`, the cycle the app runs.
 export { applyPage, type AppliedPageCounts, type ApplyPageOptions } from './applyPage';
 export { INITIAL_SYNC_STATE, retainedStateAfter, type SyncState } from './cursor';
+export {
+  keepServerVersion,
+  reapplyConflictDraft,
+  type ConflictLevels,
+  type ConflictOutcome,
+  type SeenVersions,
+} from './conflicts';
 export type {
   ConflictDraft,
   ConflictReason,
@@ -20,6 +27,7 @@ export type {
 export {
   abandonDiveLocally,
   deleteDiveLocally,
+  newSiteRow,
   saveDiveLocally,
   type LocalDiveContext,
 } from './localWrites';

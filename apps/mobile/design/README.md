@@ -424,6 +424,15 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   modifications n'ont pas pu être lues. » ; « Échec de la synchronisation » sous la date. Une plongée sortie du
   carnet est nommée par son site et sa date. « Synchroniser maintenant » est masqué quand l'app est trop
   ancienne.
+- **M3, lot 2 : conflit (62)** : ouvert par « Choisir une version », depuis le détail de la sync (même sheet) et
+  depuis le bandeau de la fiche (remplace « Voir la plongée » de 61). Bouton secondaire de l'app, avec son contour.
+  Suppression en conflit : « … a été modifiée ailleurs, alors que tu l'as supprimée ici. », la version du serveur
+  montre date, profondeur et durée, la mienne « Plongée supprimée ». Sans maquette : « Aucune différence à
+  afficher. » ; « Niveau donné à Prénom Nom » (dans « Ma version » seulement, l'appareil ne connaît plus le niveau
+  du serveur) ; « N membre(s) à synchroniser » dans la palanquée ; « Ta version n'a pas pu être lue. » ; « Il n'y a
+  plus rien à choisir. » ; alerte « Ton choix n'a pas abouti », « Les deux versions sont toujours là. Réessaie. » ;
+  annonces « Ta version est réappliquée », « Version du serveur gardée », « Les versions ont changé, rien n'a été
+  fait ». Pas d'heure sous « Ma version » pour un conflit d'avant ce lot.
 - **Texte agrandi** : les icônes gardent leur taille sur les deux plateformes (critique, A6).
 - **M1, lot 3 : Android** : les couleurs de la barre d'onglets sont fixées par l'app (sinon Material prend
   celles de l'appareil, claires). Ouvert : l'alerte de déconnexion s'affiche en clair sur l'émulateur

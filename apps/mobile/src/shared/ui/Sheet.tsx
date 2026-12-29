@@ -1,5 +1,13 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
+import {
+  AccessibilityInfo,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { nativeTextVariant, theme } from '@/theme/theme';
@@ -48,17 +56,25 @@ export function Sheet({ onClose, onShow, children }: SheetProps) {
 
 interface SheetHeaderProps {
   title: string;
+  /** For a content that replaces another in an open sheet: screen readers go to its title. */
+  isReplacing?: boolean;
   /** Before the title: a way back. */
   leading?: ReactNode;
   /** After the title: actions. */
   children?: ReactNode;
 }
 
-export function SheetHeader({ title, leading, children }: SheetHeaderProps) {
+export function SheetHeader({ title, isReplacing = false, leading, children }: SheetHeaderProps) {
+  const titleRef = useRef<ComponentRef<typeof Text>>(null);
+  useEffect(() => {
+    if (isReplacing && titleRef.current) {
+      AccessibilityInfo.sendAccessibilityEvent(titleRef.current, 'focus');
+    }
+  }, [isReplacing]);
   return (
     <View style={styles.header}>
       {leading}
-      <Text style={styles.title} accessibilityRole="header">
+      <Text ref={titleRef} style={styles.title} accessibilityRole="header">
         {title}
       </Text>
       {children}
@@ -66,11 +82,17 @@ export function SheetHeader({ title, leading, children }: SheetHeaderProps) {
   );
 }
 
-export function SheetCloseButton({ onPress }: { onPress: () => void }) {
+interface SheetCloseButtonProps {
+  /** What closing means, when « Fermer » does not say it all. */
+  spoken?: string;
+  onPress: () => void;
+}
+
+export function SheetCloseButton({ spoken = 'Fermer', onPress }: SheetCloseButtonProps) {
   return (
     <IconButton
       icon="close"
-      label="Fermer"
+      label={spoken}
       isRound={Platform.OS === 'ios'}
       onSheet
       onPress={onPress}

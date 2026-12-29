@@ -212,6 +212,10 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
 - Détail de la sync (écran 61) : `features/dives/components/SyncDetailsSheet.tsx`, ouvert par la ligne d'état ;
   `syncDetails.ts` le met en mots, depuis le carnet et `logbook.readUnlistedChanges()` (changements dont la plongée
   n'est plus dans le carnet). Ses totaux doivent rester ceux de `countChanges()`.
+- Conflit (écran 62) : `components/ConflictChoice.tsx`, contenu d'une sheet (celle du détail de la sync, ou
+  `ConflictSheet` depuis la fiche) ; `logbook.readConflict()` lit ma version, `conflictText.ts` compare **tous** les
+  champs de la saisie : un champ ajouté au formulaire s'y ajoute, avec son cas dans `conflictText.test.ts`.
+  `useConflictChoice` passe les versions vues (`SeenVersions`) : si elles ont changé, rien n'est écrit.
 
 ## Navigation et écrans
 

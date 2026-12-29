@@ -277,6 +277,7 @@ export function outboxEntry(
     serverCopy: baseUpdatedAtOf(change) === null ? null : { kind: 'unknown' },
     sent: false,
     deleteAfterCreation: false,
+    writtenAt: null,
     ...overrides,
   };
 }

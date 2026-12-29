@@ -15,16 +15,17 @@ import type { SqlConnection, SqlValue } from '@/shared/lib/db/connection';
 import { inTransaction } from '@/shared/lib/db/transaction';
 
 import {
+  columnOf,
   integerOf,
   isStoredBlockReason,
   isStoredChange,
-  isStoredDraft,
   isStoredServerCopy,
   jsonOf,
   nullableJsonOf,
   nullableTextOf,
   RECORD_GUARDS,
   textOf,
+  toConflictDraft,
 } from './rows';
 
 const jsonOrNull = (value: object | null): string | null =>
@@ -39,6 +40,7 @@ function toOutboxEntry(row: unknown): OutboxEntry {
     serverCopy: nullableJsonOf(row, 'server_copy', isStoredServerCopy),
     sent: integerOf(row, 'sent') === 1,
     deleteAfterCreation: integerOf(row, 'delete_after_creation') === 1,
+    writtenAt: columnOf(row, 'written_at') === null ? null : integerOf(row, 'written_at'),
   };
 }
 
@@ -83,7 +85,7 @@ const UPSERTS: {
 };
 
 /** The operations of one transaction, already begun on `connection`. */
-function transactionOn(connection: SqlConnection): LocalStoreTransaction {
+function transactionOn(connection: SqlConnection, now: () => number | null): LocalStoreTransaction {
   const run = async (sql: string, ...params: SqlValue[]): Promise<number> =>
     (await connection.runAsync(sql, params)).changes;
   const first = (sql: string, ...params: SqlValue[]) => connection.getFirstAsync(sql, params);
@@ -190,13 +192,14 @@ function transactionOn(connection: SqlConnection): LocalStoreTransaction {
       // Deleted then inserted, not updated: only an insertion draws a new `seq`.
       await run('DELETE FROM outbox WHERE id_key = ?', key(id));
       const row = await first(
-        `INSERT INTO outbox (id_key, change, blocked, server_copy, sent, delete_after_creation)
-         VALUES (?, ?, NULL, ?, ?, ?) RETURNING seq`,
+        `INSERT INTO outbox (id_key, change, blocked, server_copy, sent, delete_after_creation, written_at)
+         VALUES (?, ?, NULL, ?, ?, ?, ?) RETURNING seq`,
         key(id),
         JSON.stringify(change),
         jsonOrNull(serverCopy),
         Number(sent),
         Number(deleteAfterCreation),
+        now(),
       );
       return integerOf(row, 'seq');
     },
@@ -228,7 +231,7 @@ function transactionOn(connection: SqlConnection): LocalStoreTransaction {
 
     async listConflictDrafts() {
       const rows = await all('SELECT draft FROM conflict_drafts');
-      return rows.map((row) => jsonOf(row, 'draft', isStoredDraft));
+      return rows.map((row) => toConflictDraft(row, 'draft'));
     },
     async putConflictDraft(draft) {
       await run(
@@ -264,14 +267,17 @@ function scopedTo(connection: SqlConnection): { scoped: SqlConnection; end: () =
   };
 }
 
-/** The `LocalStore` of the database opened (and migrated) by `openDiverDatabase`. */
-export function createSqliteLocalStore(connection: SqlConnection): LocalStore {
+/** The `LocalStore` of the database opened (and migrated) by `openDiverDatabase`; `now` dates the entries. */
+export function createSqliteLocalStore(
+  connection: SqlConnection,
+  now: () => number | null = Date.now,
+): LocalStore {
   return {
     transaction: (work) =>
       inTransaction(connection, async () => {
         const { scoped, end } = scopedTo(connection);
         try {
-          return await work(transactionOn(scoped));
+          return await work(transactionOn(scoped, now));
         } finally {
           end();
         }

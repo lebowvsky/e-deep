@@ -11,10 +11,11 @@ interface UnsentBannerProps {
   dive: LogbookDive;
   onFix: () => void;
   onAbandon: () => void;
+  onChoose: () => void;
 }
 
 /** Between the tags and the measures of a dive the server does not have as it is (screen 23). */
-export function UnsentBanner({ dive, onFix, onAbandon }: UnsentBannerProps) {
+export function UnsentBanner({ dive, onFix, onAbandon, onChoose }: UnsentBannerProps) {
   const { unsent } = dive;
   if (unsent === null) return null;
   const { tone, icon, title } = UNSENT_TEXT[unsent];
@@ -31,6 +32,9 @@ export function UnsentBanner({ dive, onFix, onAbandon }: UnsentBannerProps) {
           <Text style={styles.message}>{unsentMessage(unsent, dive)}</Text>
         </View>
         {unsent === 'to-fix' ? <InlineLink label="Corriger" onPress={onFix} /> : null}
+        {unsent === 'changed-elsewhere' ? (
+          <InlineLink label="Choisir une version" onPress={onChoose} />
+        ) : null}
         {isAbandonable(dive) ? (
           <InlineLink label="Abandonner cette modification" onPress={onAbandon} />
         ) : null}

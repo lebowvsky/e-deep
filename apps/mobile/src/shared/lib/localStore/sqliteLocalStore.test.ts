@@ -43,7 +43,10 @@ const UPPER = '0193A1B2-C3D4-7E5F-8A9B-0C1D2E3F4A5B';
 const LOWER = UPPER.toLowerCase();
 
 let connection: ReturnType<typeof openNodeConnection>;
+/** What dates the entries. */
+let clock: number | null;
 beforeEach(async () => {
+  clock = null;
   connection = openNodeConnection();
   await migrateDatabase(connection);
 });
@@ -84,8 +87,8 @@ function contentOf(store: LocalStore) {
 }
 
 describe.each([
-  ['memory', () => createMemoryLocalStore()],
-  ['SQLite', () => createSqliteLocalStore(connection)],
+  ['memory', () => createMemoryLocalStore({}, () => clock)],
+  ['SQLite', () => createSqliteLocalStore(connection, () => clock)],
 ])('LocalStore (%s)', (_name, createStore) => {
   let store: LocalStore;
   beforeEach(() => {
@@ -102,6 +105,25 @@ describe.each([
       outbox: [],
       drafts: [],
     });
+  });
+
+  it('dates each write, and keeps the date in the draft of a conflict', async () => {
+    const write = writeOf(diveChange('e1', 's1', T1));
+    const { api } = scriptedSyncApi({
+      pushes: [
+        syncPushAnswer([{ status: 'rejected', id: 'e1', reason: 'conflict', current: null }]),
+      ],
+    });
+    clock = 1000;
+    await store.transaction((tx) => tx.putOutbox(write));
+    clock = 2000;
+    const seq = await store.transaction((tx) => tx.putOutbox(write));
+    await store.transaction((tx) => tx.markOutboxSent('e1', seq));
+    expect((await contentOf(store)).outbox).toMatchObject([{ writtenAt: 2000 }]);
+
+    clock = 3000;
+    await pushOutbox({ api, store, lastPulledAt: T1 });
+    expect((await contentOf(store)).drafts).toMatchObject([{ writtenAt: 2000 }]);
   });
 
   it('gives back each record as it was written, and replaces it', async () => {
@@ -206,6 +228,7 @@ describe.each([
         id: LOWER,
         change: siteChange('s1', T1),
         reason: 'conflict',
+        writtenAt: null,
         current: { kind: 'site', row: siteTombstone('s1') },
       });
       await tx.removeConflictDraft(UPPER);
@@ -278,7 +301,7 @@ describe('the protocol on both stores', () => {
   /** Runs `scenario` on each store and expects the same content; returns it. */
   async function sameOnBoth(scenario: (store: LocalStore) => Promise<unknown>) {
     const memory = createMemoryLocalStore();
-    const sqlite = createSqliteLocalStore(connection);
+    const sqlite = createSqliteLocalStore(connection, () => null);
     const outcomes = [await scenario(memory), await scenario(sqlite)];
     expect(outcomes[1]).toEqual(outcomes[0]);
     const content = await contentOf(sqlite);
@@ -348,7 +371,13 @@ describe('the protocol on both stores', () => {
             syncPushAnswer(
               changes.map((change) => {
                 if (change.kind === 'dive') {
-                  return { status: 'rejected', id: 'e1', reason: 'conflict', current };
+                  return {
+                    status: 'rejected',
+                    id: 'e1',
+                    reason: 'conflict',
+                    writtenAt: null,
+                    current,
+                  };
                 }
                 return change.kind === 'site'
                   ? { status: 'applied', id: 's2', updatedAt: T3 }
