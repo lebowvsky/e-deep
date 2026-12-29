@@ -17,7 +17,7 @@ import { UpdateRequired } from '@/features/sync/components/UpdateRequired';
 import type { Sync } from '@/features/sync/SyncProvider';
 import { useRequestedSync } from '@/features/sync/useRequestedSync';
 import { useUpdateNotice } from '@/features/sync/useUpdateNotice';
-import type { LostChange } from '@/shared/lib/localStore/logbook';
+import type { LostChange, MergedSite } from '@/shared/lib/localStore/logbook';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { iosSymbolOf } from '@/shared/ui/Icon';
@@ -27,15 +27,15 @@ import { theme } from '@/theme/theme';
 import { foundDives } from '../diveText';
 import { DiveNoticeToast } from '../DiveNotice';
 import { useCountAnnouncement } from '../hooks/useCountAnnouncement';
-import { useLocalChanges, useLogbook, useLostChanges } from '../hooks/useLogbook';
+import { useLocalChanges, useLogbook, useLostChanges, useMergedSites } from '../hooks/useLogbook';
 import { useLogbookSelection } from '../hooks/useLogbookSelection';
-import { useLostChangeAnnouncement } from '../hooks/useLostChangeAnnouncement';
+import { useNoticeAnnouncement } from '../hooks/useNoticeAnnouncement';
 import type { LogbookRow } from '../logbookRows';
 import type { LogbookDive } from '../toLoggedDive';
 import { DiveCard } from './DiveCard';
 import { FilterBar } from './FilterBar';
 import { FiltersSheet, type SheetSection } from './FiltersSheet';
-import { LostChangeNotices } from './LostChangeNotices';
+import { LogNotices } from './LogNotices';
 import { MonthHeader } from './MonthHeader';
 import { NewDiveFab } from './NewDiveFab';
 import { NoResults } from './NoResults';
@@ -47,6 +47,7 @@ import { UnreadableLog } from './UnreadableLog';
 const NO_DIVES: LoggedDive[] = [];
 const NO_LOG: LogbookDive[] = [];
 const NO_LOST_CHANGES: LostChange[] = [];
+const NO_MERGED_SITES: MergedSite[] = [];
 const NEW_DIVE = '/dives/new';
 const SEARCHED = 'Site, plongeur, note…';
 const keyOf = (row: LogbookRow) => row.key;
@@ -82,8 +83,10 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
     isUpdateRequired && isFocused,
   );
   const { data: lostChanges = NO_LOST_CHANGES } = useLostChanges(session);
-  useLostChangeAnnouncement(
+  const { data: mergedSites = NO_MERGED_SITES } = useMergedSites(session);
+  useNoticeAnnouncement(
     lostChanges,
+    mergedSites,
     isFocused && !isSearching && !isUpdateRequired && !isSyncOpen && sheet === null,
   );
   useCountAnnouncement(selection.query, foundDives(selection.summary.count));
@@ -180,7 +183,9 @@ export function Logbook({ session, sync }: { session: SignedInSession; sync: Syn
                 onOpen={() => setIsSyncOpen(true)}
               />
             )}
-            {isSearching ? null : <LostChangeNotices session={session} changes={lostChanges} />}
+            {isSearching ? null : (
+              <LogNotices session={session} lostChanges={lostChanges} mergedSites={mergedSites} />
+            )}
             {hasDives ? (
               <>
                 {isSearching ? null : (

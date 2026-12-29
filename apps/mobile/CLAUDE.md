@@ -235,9 +235,10 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   `useConflictChoice` passe les versions vues (`SeenVersions`) : si elles ont changé, rien n'est écrit.
 - Réglages (écran 70, `features/settings/`) : `SyncSection` ouvre la même sheet que le carnet. Les deux onglets sont
   montés ensemble : le carnet annonce les échecs de sync, les réglages non.
-- Avis (écran 63) : `LostChangeNotices.tsx`, `lostChangeText.ts`, `logbook.readLostChanges()` : brouillons de conflit
-  dont la plongée n'est plus dans le carnet (supprimée ailleurs, ou `purged`), gardés jusqu'à `dismissLostChange`.
-  Ils comptent dans `countUnsynced`, pas dans `countChanges()`.
+- Avis (écran 63) : `LogNotices.tsx`, `noticeText.ts`. Deux sources : `logbook.readLostChanges()`, brouillons de conflit
+  dont la plongée n'est plus dans le carnet (supprimée ailleurs, ou `purged`), gardés jusqu'à `dismissLostChange`,
+  comptés dans `countUnsynced`, pas dans `countChanges()` ; `logbook.readMergedSites()`, sites fusionnés sur le web
+  (table `site_merges`, écrite par la sync), gardés jusqu'à `dismissSiteMerge`, comptés nulle part.
 - App trop ancienne (écran 64) : `useUpdateNotice` et `UpdateRequired.tsx`, à la place du Carnet, une fois par
   lancement ; jamais une `Modal`.
 
@@ -278,7 +279,7 @@ et ces documents : le dépôt gagne, s'arrêter et signaler.
   calculs) et `features/sites/map/clusters.ts`. Pièges : sur Android, un bouton React Native placé dans un `Marker` ne
   reçoit aucun appui (`onPress` du `Marker` seulement) ; la carte native est masquée aux lecteurs d'écran, donc tout ce
   qu'elle montre a son bouton dans `MarkerButtons`. `LogManager` ne doit rien écrire : ses messages contiennent les zones
-  regardées. Toujours `MapAttribution` (D96). En test, mocker `@maplibre/maplibre-react-native` par
+  regardées. Toujours `MapAttribution` (D96). `MiniMap` : carte fixe d'une fiche, absente sans réseau. En test, mocker `@maplibre/maplibre-react-native` par
   `@/shared/ui/map/testing/maplibre`, et `@/shared/lib/mapCache` pour qui purge.
 - `features/dives/` : `useLogbook` (base locale → `LogbookDive`, la plongée entière), seule lecture du carnet :
   le détail (`components/detail/`) y prend la sienne, sans autre requête. `LogGate` : rien du carnet

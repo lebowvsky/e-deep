@@ -1,6 +1,7 @@
 // The same scenarios on the store in memory, on which the protocol is tested (Vitest,
 // packages/client), and on the SQL one: they must answer alike.
 import {
+  dismissSiteMerge,
   abandonLocalWrite,
   applyPage,
   fullResync,
@@ -82,6 +83,7 @@ function contentOf(store: LocalStore) {
       syncState: await tx.readSyncState(),
       outbox: await tx.listOutbox(),
       drafts: byId(await tx.listConflictDrafts()),
+      siteMerges: await tx.listSiteMerges(),
     };
   });
 }
@@ -104,6 +106,7 @@ describe.each([
       syncState: INITIAL_SYNC_STATE,
       outbox: [],
       drafts: [],
+      siteMerges: [],
     });
   });
 
@@ -338,6 +341,23 @@ describe('the protocol on both stores', () => {
     expect(content.events).toEqual([syncEvent('e1', 's2')]);
     expect(content.participations).toEqual([syncParticipation('p1', 'e1')]);
     expect(content.syncState).toEqual({ cursor: 'cursor-2', lastPulledAt: T3 });
+    expect(content.siteMerges).toEqual([{ id: 's1', name: syncSite('s1').name, intoId: 's2' }]);
+  });
+
+  it('tells the merges in their order, a chain by its end, until they are read', async () => {
+    const { siteMerges } = await sameOnBoth(async (store) => {
+      const sites = ['s1', 's2', 's3', 's4'].map((id) => syncSite(id));
+      await applyPage(store, syncPage({ sites }));
+      await applyPage(store, syncPage({ sites: [siteTombstone('s2', 's3')] }));
+      await applyPage(store, syncPage({ sites: [siteTombstone('s1', 's3')] }));
+      await applyPage(store, syncPage({ sites: [siteTombstone('s3', 's4')] }));
+      await dismissSiteMerge(store, 'S1');
+    });
+
+    expect(siteMerges.map(({ id, intoId }) => [id, intoId])).toEqual([
+      ['s2', 's4'],
+      ['s3', 's4'],
+    ]);
   });
 
   it('records local writes, pushes them, and settles each result', async () => {

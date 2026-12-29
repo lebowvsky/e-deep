@@ -442,7 +442,7 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
   pendant une recherche. Sans maquette : suppression faite des deux côtés (« … a été supprimée ailleurs : tu l'avais
   aussi supprimée ici. ») ; site ou date inconnus, omis ; alerte « L'avis n'a pas pu être retiré », « Réessaie. » ;
   déconnexion quand il ne reste qu'un avis à lire (« Une modification n'a pas pu être appliquée : lis l'avis en haut
-  du Carnet, ou déconnecte-toi quand même. »). « Site fusionné » : au M4. Remplace « Supprimée ailleurs » dans 61.
+  du Carnet, ou déconnecte-toi quand même. »). Remplace « Supprimée ailleurs » dans 61.
 - **M3, lot 3 : app trop ancienne (64)** : dans l'onglet Carnet, onglets visibles, « J'ai compris » pour revenir au
   carnet ; « Mettre à jour » masqué jusqu'à la publication. Sans modification en attente : « Ton carnet reste sur
   l'appareil. » Avant le premier téléchargement : ni cette phrase ni bouton. Icône absente de la critique § 3.4 :
@@ -474,12 +474,16 @@ ce paragraphe prime sur les captures et sur le code (§ 1).
 - **M4, lot 1 : sites (43)** : pas de choix « Carte / Liste » avant la carte (lot 2). Sans maquette : groupe « Sans
   région » en dernier, pour les sites sans région ni localité ; recherche sans résultat, « Aucun site trouvé »,
   « Aucun de tes sites ne correspond à « … ». » et « Effacer la recherche ». Un nom proche est trouvé malgré une faute.
-- **M4, lot 1 : fiche (44)** : la carte « Position » ne montre que les coordonnées jusqu'aux mini-cartes (lot 3).
-  Profondeur max ici : en turquoise seulement si c'est le record du carnet entier, sinon datée. Sans plongée, pas de
+- **M4, lot 1 : fiche (44)** : profondeur max ici en turquoise seulement si c'est le record du carnet entier, sinon datée. Sans plongée, pas de
   chiffres. Sans maquette : « Site introuvable », « Ce site n'existe plus : il a été supprimé, ou fusionné avec un
   autre, sur le web. », « Retour aux sites » (« Retour au carnet » depuis le Carnet).
 - **M4, lot 1 : détail (20)** : le titre ouvre la fiche du site, avec un chevron ; pas tant que le site n'est pas reçu.
   Une plongée ouverte depuis l'onglet Sites y reste : plongées voisines, retour, modification, suppression.
+- **M4, lot 3 : mini-cartes (20, 44)** : le vrai fond de carte, mention OpenFreeMap entière, à gauche. Sans maquette :
+  sans réseau, pas de mini-carte (les coordonnées et le nom restent) ; pendant le chargement, un cadre vide. Détail :
+  la ligne du site ouvre sa fiche ; pas de mini-carte pour un site sans position.
+- **M4, lot 3 : site fusionné (63)** : un avis par site, sous ceux des plongées, masqués pendant une recherche. Sans
+  maquette : aucune plongée sur le site gardé, le message s'arrête à « … sur le web. ». « Voir le site » garde l'avis.
 - **Démarrage (50)** : le symbole reste aussi affiché pendant la lecture de la session, à la place d'un écran vide.
 - **Boutons partagés** : un bouton occupé garde ses couleurs ; désactivé, le bouton principal passe sur `surface1` avec
   un libellé `textMed`, pas `textMuted` (`71`), car ce libellé porte parfois l'attente (`51`).

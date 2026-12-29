@@ -9,6 +9,7 @@ import { ENTRY_TYPE_LABELS } from '@e-deep/client/model';
 import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { Icon } from '@/shared/ui/Icon';
+import { MiniMap } from '@/shared/ui/map/MiniMap';
 import { Tag } from '@/shared/ui/Tag';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
@@ -24,7 +25,7 @@ import {
 } from '../../detailText';
 import type { LogbookDive } from '../../toLoggedDive';
 import { canEdit } from '../../unsentText';
-import { DetailCard, FactRows, type Completion } from './DetailCard';
+import { DetailCard, detailStyles, FactRows, type Completion } from './DetailCard';
 import { DiveMeasures } from './DiveMeasures';
 import { DivePager } from './DivePager';
 import { DiveRunCard } from './DiveRunCard';
@@ -79,13 +80,11 @@ export function DiveDetail({
       </DetailCard>
       <NotesCard dive={dive} completion={completionOf('notes')} />
       <DetailCard title="Site">
-        <View accessible>
-          <Text style={styles.siteName}>{dive.site.name}</Text>
-          {dive.site.place !== null ? (
-            <Text style={styles.sitePlace}>{dive.site.place}</Text>
-          ) : null}
+        {dive.site.position === null ? null : <MiniMap position={dive.site.position} />}
+        <SiteRow dive={dive} onOpen={onOpenSite} />
+        <View style={detailStyles.separated}>
+          <FactRows facts={siteFacts(insights.site)} />
         </View>
-        <FactRows facts={siteFacts(insights.site)} />
       </DetailCard>
       <Text style={styles.sharing}>
         Site, date et palanquée sont partagés entre les plongeurs. Tes mesures, ton équipement et
@@ -150,6 +149,43 @@ function Head({
         ) : null}
       </View>
     </View>
+  );
+}
+
+/** The site, and the way to its page. */
+function SiteRow({
+  dive: { site, isSiteKnown },
+  onOpen,
+}: {
+  dive: LogbookDive;
+  onOpen: () => void;
+}) {
+  const texts = (
+    <View style={styles.siteTexts}>
+      <Text style={styles.siteName}>{site.name}</Text>
+      {site.place !== null ? <Text style={styles.sitePlace}>{site.place}</Text> : null}
+    </View>
+  );
+  const spoken =
+    site.place === null ? site.name : `${site.name}, ${site.place.replaceAll(' · ', ', ')}`;
+  if (!isSiteKnown) {
+    return (
+      <View accessible accessibilityLabel={spoken}>
+        {texts}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={spoken}
+      accessibilityHint="Ouvre la fiche du site"
+      onPress={onOpen}
+      style={styles.siteRow}
+    >
+      {texts}
+      <Icon name="open" size={theme.iconSize.lg} color={theme.color.textLow} />
+    </Pressable>
   );
 }
 
@@ -230,6 +266,15 @@ const styles = StyleSheet.create({
   nothing: {
     ...nativeTextVariant('body'),
     color: theme.color.textLow,
+  },
+  siteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space[2],
+    minHeight: theme.hitTarget,
+  },
+  siteTexts: {
+    flex: 1,
   },
   siteName: {
     ...nativeTextVariant('bodyStrong'),

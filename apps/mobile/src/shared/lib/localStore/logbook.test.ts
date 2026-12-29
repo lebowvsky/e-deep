@@ -25,6 +25,7 @@ import { createLogbook } from './logbook';
 import { MalformedLocalRowError } from './rows';
 import { createSqliteLocalStore } from './sqliteLocalStore';
 import { openNodeConnection } from './testing/nodeConnection';
+import { countUnsynced } from './unsynced';
 
 let connection: ReturnType<typeof openNodeConnection>;
 let store: LocalStore;
@@ -355,6 +356,35 @@ describe('createLogbook', () => {
       waiting: 1,
       blocked: 1,
     });
+  });
+
+  it('tells the sites merged on the web, once the site that stays is there', async () => {
+    await store.transaction(async (tx) => {
+      await tx.upsert('sites', syncSite('INTO'));
+      await tx.putSiteMerge({ id: 'first', name: 'Revellata', intoId: 'into' });
+      await tx.putSiteMerge({ id: 'second', name: 'La Biblio', intoId: 'site' });
+      await tx.putSiteMerge({ id: 'third', name: 'Le Danger', intoId: 'not-yet' });
+    });
+    await addDive('dive', '2026-04-09T10:12:00+02:00', [], 'into');
+
+    const logbook = createLogbook(connection);
+    await expect(logbook.readMergedSites()).resolves.toEqual([
+      {
+        id: 'first',
+        name: 'Revellata',
+        into: { id: 'INTO', name: syncSite('INTO').name },
+        hasDives: true,
+      },
+      {
+        id: 'second',
+        name: 'La Biblio',
+        into: { id: 'site', name: syncSite('site').name },
+        hasDives: false,
+      },
+    ]);
+    // Nothing of the diver is waiting there.
+    await expect(logbook.countChanges()).resolves.toEqual({ waiting: 0, blocked: 0 });
+    await expect(countUnsynced(connection)).resolves.toBe(0);
   });
 
   it('refuses a stored draft it could not name', async () => {

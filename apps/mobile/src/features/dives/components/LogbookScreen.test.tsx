@@ -22,6 +22,7 @@ import type {
   LocalConflict,
   LocalDive,
   LostChange,
+  MergedSite,
   UnlistedChange,
 } from '@/shared/lib/localStore/logbook';
 import { MalformedLocalRowError } from '@/shared/lib/localStore/rows';
@@ -52,6 +53,7 @@ const read = jest.fn<Promise<LocalDive[]>, []>();
 const countChanges = jest.fn<Promise<LocalChanges>, []>();
 const readUnlistedChanges = jest.fn<Promise<UnlistedChange[]>, []>();
 const readLostChanges = jest.fn<Promise<LostChange[]>, []>();
+const readMergedSites = jest.fn<Promise<MergedSite[]>, []>();
 /** What the diver writes on. */
 let device: MemoryLocalStore;
 const readConflict = jest.fn<Promise<LocalConflict | null>, [string]>();
@@ -83,6 +85,7 @@ const session: Session = {
     readLevels: jest.fn(),
     readUnlistedChanges,
     readLostChanges,
+    readMergedSites,
     readConflict,
   },
   drafts: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
@@ -180,6 +183,7 @@ beforeEach(() => {
   read.mockResolvedValue(DIVES);
   readUnlistedChanges.mockResolvedValue([]);
   readLostChanges.mockResolvedValue([]);
+  readMergedSites.mockResolvedValue([]);
   device = createMemoryLocalStore();
   countChanges.mockResolvedValue({ waiting: 0, blocked: 0 });
   refresh.mockResolvedValue(undefined);
@@ -562,6 +566,7 @@ it('keeps nothing of another diver in the same cache entry', async () => {
     ['local', 'logbook', DIVER_ID],
     ['local', 'changes', DIVER_ID],
     ['local', 'lost-changes', DIVER_ID],
+    ['local', 'merged-sites', DIVER_ID],
   ]);
 });
 
@@ -791,6 +796,39 @@ describe('a change lost with its dive (screen 63)', () => {
     expect(alert.mock.lastCall?.[0]).toBe('L’avis n’a pas pu être retiré');
     expect(screen.getByText('Plongée supprimée ailleurs')).toBeOnTheScreen();
   });
+});
+
+it('tells a site merged on the web, until read (screen 63)', async () => {
+  device = createMemoryLocalStore();
+  await device.transaction((tx) =>
+    tx.putSiteMerge({ id: 'old', name: 'Revellata', intoId: 'kept' }),
+  );
+  readMergedSites.mockResolvedValue([
+    {
+      id: 'old',
+      name: 'Revellata',
+      into: { id: 'kept', name: 'Pointe de la Revellata' },
+      hasDives: true,
+    },
+  ]);
+  await render(page());
+
+  expect(await screen.findByText('Site fusionné')).toBeOnTheScreen();
+  expect(announceQueued).toHaveBeenCalledWith(
+    'Site fusionné. Le site Revellata a été fusionné avec Pointe de la Revellata sur le web. Tes plongées y sont déjà rattachées.',
+    { queue: true },
+  );
+  const user = userEvent.setup();
+  await user.press(screen.getByRole('button', { name: 'Voir le site, Pointe de la Revellata' }));
+  expect(mockRouter.navigate).toHaveBeenCalledWith({
+    pathname: '/dives/sites/[id]',
+    params: { id: 'kept' },
+  });
+  expect(device.snapshot().siteMerges).toHaveLength(1);
+
+  await user.press(screen.getByRole('button', { name: 'J’ai compris' }));
+  expect(device.snapshot().siteMerges).toEqual([]);
+  expect(UP_TO_DATE.sendLocalWrite).toHaveBeenCalledTimes(1);
 });
 
 describe('an app too old to sync (screen 64)', () => {

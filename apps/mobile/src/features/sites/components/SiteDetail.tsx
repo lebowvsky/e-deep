@@ -5,6 +5,7 @@ import { DetailCard, FactRows } from '@/features/dives/components/detail/DetailC
 import { MeasureTile } from '@/features/dives/components/detail/DiveMeasures';
 import { useIsLargeText } from '@/shared/lib/useIsLargeText';
 import { Icon } from '@/shared/ui/Icon';
+import { MiniMap } from '@/shared/ui/map/MiniMap';
 import { Tag } from '@/shared/ui/Tag';
 import { nativeTextVariant, theme } from '@/theme/theme';
 
@@ -119,10 +120,13 @@ function Position({ position }: Pick<LocalSite, 'position'>) {
   }
   const { text, spoken } = positionText(position);
   return (
-    <View style={styles.position} accessible accessibilityLabel={spoken}>
-      <Icon name="site" size={theme.iconSize.lg} />
-      <Text style={styles.coordinates}>{text}</Text>
-    </View>
+    <>
+      <MiniMap position={position} />
+      <View style={styles.position} accessible accessibilityLabel={spoken}>
+        <Icon name="site" size={theme.iconSize.lg} />
+        <Text style={styles.coordinates}>{text}</Text>
+      </View>
+    </>
   );
 }
 

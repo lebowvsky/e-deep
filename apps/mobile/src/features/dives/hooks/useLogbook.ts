@@ -30,6 +30,14 @@ export function useLostChanges({ me, logbook }: Pick<SignedInSession, 'me' | 'lo
   });
 }
 
+/** The sites merged on the web, still to be told; read again like the log. */
+export function useMergedSites({ me, logbook }: Pick<SignedInSession, 'me' | 'logbook'>) {
+  return useQuery({
+    queryKey: [LOCAL_DATA, 'merged-sites', me.diver.id],
+    queryFn: () => logbook.readMergedSites(),
+  });
+}
+
 export interface DiveConflict {
   /** The version of this device; `null` when it is a deletion. */
   mine: LogbookDive | null;

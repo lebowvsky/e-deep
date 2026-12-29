@@ -29,6 +29,7 @@ const SYMBOLS = {
   remove: { ios: 'minus', android: 'remove' },
   showAll: { ios: 'arrow.up.left.and.arrow.down.right', android: 'fit_screen' },
   dives: { ios: 'water.waves', android: 'waves' },
+  merged: { ios: 'arrow.triangle.merge', android: 'merge' },
   // Not in the table of the critique (`wifi-off` and `list` in the mockups).
   offline: { ios: 'wifi.slash', android: 'wifi_off' },
   list: { ios: 'list.bullet', android: 'list' },

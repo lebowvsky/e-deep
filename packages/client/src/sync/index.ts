@@ -21,6 +21,7 @@ export type {
   OutboxEntry,
   OutboxServerCopy,
   OutboxWrite,
+  SiteMerge,
   StampedTable,
   SyncRecordByTable,
   SyncTable,
@@ -83,6 +84,7 @@ export {
   withServedEvent,
   withServedParticipation,
 } from './serverCopy';
+export { dismissSiteMerge } from './siteMerges';
 export { sameSyncId, syncIdKey } from './syncIds';
 export { latestInstant, NEVER_SERVED } from './syncInstants';
 export {

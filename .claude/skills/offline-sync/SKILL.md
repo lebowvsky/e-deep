@@ -105,7 +105,8 @@ diverId, request, mode)`, un seul chemin d'écriture avec le web.
 
 - Pas de React, de DOM, de `fetch` global ni de `crypto` global (D47, D48) : tout est injecté.
 - Pull (3b) : port `LocalStore` (`transaction` ; `upsert` et `delete` par table, suppression en
-  cascade, `repointEvents` pour un site fusionné, `replaceLevels`, état retenu), `applyPage`
+  cascade, `repointEvents` pour un site fusionné, `replaceLevels`, état retenu), `mergeSiteIn`
+  (`siteMerges.ts` : seule façon d'appliquer une fusion, laisse un avis à lire), `applyPage`
   (vivants parents d'abord, tombstones enfants d'abord), `retainedStateAfter`, `pullAll` (rend
   `completed`, `full-sync-required` ou `client-outdated`), `createHttpSyncApi` avec la garde
   `isSyncPullResponse` ; faux `createMemoryLocalStore` dans `./testing`.
